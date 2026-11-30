@@ -83,7 +83,8 @@ def install_captured_case(monkeypatch, directory: Path, source: Path, *, mode="n
     # Use the production reader, including enterprise workbook normalization.
     # No direct pandas Excel read may bypass the captured root/decryption policy.
     from src.inline_domain.infrastructure.spc.spc_repository import _z622_monitoring
-    pairs = _z622_monitoring()[["step_id", "param_name"]]
+    monitoring = _z622_monitoring()
+    pairs = monitoring.loc[monitoring.factory.eq("ARRAY"), ["step_id", "param_name"]]
     calls = []
 
     def read_sql(query, _connection, *, params=None, chunksize=None, **_kwargs):
@@ -91,7 +92,12 @@ def install_captured_case(monkeypatch, directory: Path, source: Path, *, mode="n
         if "dwd_imp_dv_param_spec" in sql:
             assert params["prod_code"] == "Z622" and "known_before" in params
             return pd.read_parquet(ROOT / "output/tmp/z622-analysis/specs.parquet")
-        assert "array_pds_result_t" in sql, "Unexpected source access in captured pipeline"
+        if "array_pds_result_t" not in sql:
+            assert "eda.spc_tzbjx_oled" in sql and "eda.spc_tzbjx_tsp" in sql
+            # This historical capture contains only PDS facts. The new branches
+            # are covered by a separate mixed-source test.
+            empty = original.iloc[:0].copy()
+            return iter([empty]) if chunksize else empty
         sql_words = " ".join(sql.split())
         assert "p.glass_start_time >= :start_time" in sql_words
         assert "p.glass_start_time < :end_time" in sql_words

@@ -60,7 +60,9 @@ def test_membership_signature_is_stable_across_protected_workbook_views(tmp_path
     assert build_spc_sheet_membership_policy_signature() != signature
 
 
-def test_z622_lot_changes_invalidate_only_z622_membership(tmp_path, monkeypatch):
+def test_z622_lot_and_analysis_changes_invalidate_only_z622_membership(tmp_path, monkeypatch):
+    from src.inline_domain.infrastructure.spc import spc_repository
+
     rules = tmp_path / "spc_outlier_filters.xlsx"
     rules.write_bytes(b"workbook")
     lots = ["L3ZB6BE03", "L3ZB6BE04"]
@@ -74,5 +76,8 @@ def test_z622_lot_changes_invalidate_only_z622_membership(tmp_path, monkeypatch)
     lots.reverse()
     assert build_spc_sheet_membership_policy_signature("Z622") == z622
     lots.pop()
-    assert build_spc_sheet_membership_policy_signature("Z622") != z622
+    new_lot_signature = build_spc_sheet_membership_policy_signature("Z622")
+    assert new_lot_signature != z622
+    monkeypatch.setattr(spc_repository, "Z622_ANALYSIS_POLICY", "updated-z622-analysis")
+    assert build_spc_sheet_membership_policy_signature("Z622") != new_lot_signature
     assert build_spc_sheet_membership_policy_signature("Z576") == other

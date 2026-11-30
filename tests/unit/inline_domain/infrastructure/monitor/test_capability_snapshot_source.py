@@ -116,16 +116,30 @@ def test_missing_metadata_does_not_become_an_authoritative_zero(tmp_path, polici
         _source(tmp_path, metadata).read_weekly_totals("P", ["2026-W45"], metric="cpk", as_of="2026-11-17")
 
 
-def test_z622_uses_normal_snapshot_and_capability_path(tmp_path, policies):
+def test_z622_validates_source_and_uses_current_catalog_with_captured_specs(tmp_path, policies, monkeypatch):
+    from src.inline_domain.infrastructure.spc import spc_repository
+
     facts, metadata = _frames()
     facts["prod_code"] = "Z622"
     metadata["specs"]["prod_code"] = "Z622"
+    current_catalog = metadata["catalog"]
+    metadata["catalog"] = current_catalog.loc[~current_catalog.ref_param_name.eq("CD")]
+    monkeypatch.setattr(spc_repository, "_z622_source_signature", lambda: "current-source")
+    monkeypatch.setattr(spc_repository, "build_z622_metadata_repository", lambda: SimpleNamespace(
+        get_parameter_catalog=lambda product: current_catalog,
+    ))
     _snapshot(tmp_path, facts).rename(tmp_path / "inline_measurements_Z622.parquet")
     (tmp_path / "inline_measurements_P.policy").rename(tmp_path / "inline_measurements_Z622.policy")
     (tmp_path / "inline_measurements_P.snapshot.json").rename(tmp_path / "inline_measurements_Z622.snapshot.json")
     source = _source(tmp_path, metadata)
     with pytest.raises(SnapshotCapabilityInputError, match="completed"):
         source.read_weekly_totals("Z622", ["2026-W47"], metric="cpk", as_of="2026-11-17")
+    with pytest.raises(SnapshotCapabilityInputError, match="does not match"):
+        source.read_weekly_totals("Z622", ["2026-W45"], metric="cpm", as_of="2026-11-17")
+    manifest_path = tmp_path / "inline_measurements_Z622.snapshot.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["z622_source_signature"] = "current-source"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     result = source.read_weekly_totals("Z622", ["2026-W45"], metric="cpm", as_of="2026-11-17")
     assert result.total_projects.tolist() == [1]
 

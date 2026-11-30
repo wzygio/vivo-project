@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     import pandas as pd
 
     from src.inline_domain.application.monitor.sheet_alert_query import SheetAlertQuery
+    from src.inline_domain.application.ports.measurement_snapshot import MeasurementMetadataPort
     from src.inline_domain.application.shared.decoration_ports import DecorationPort
 
 
@@ -320,7 +321,9 @@ def build_spc_sheet_membership_policy_signature(product: str | None = None) -> s
         str(rules.resolve()), stat.st_mtime_ns,
     )
     if product == "Z622":
-        components += (ConfigLoader.get_z622_pds_lot_ids(),)
+        from src.inline_domain.infrastructure.spc.spc_repository import Z622_ANALYSIS_POLICY, Z622_SOURCE_POLICY
+
+        components += (Z622_SOURCE_POLICY, Z622_ANALYSIS_POLICY, ConfigLoader.get_z622_pds_lot_ids())
     return hashlib.sha256(json.dumps(components, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
@@ -349,6 +352,11 @@ def build_spc_sheet_membership_coverage(product: str):
 
         path = inline_measurement_directory(ConfigLoader.get_project_root() / "data") / (
             f"inline_measurements_{component}.parquet")
+        if component == "Z622":
+            from src.inline_domain.infrastructure.spc.spc_repository import read_z622_snapshot_metadata
+
+            if read_z622_snapshot_metadata(path) is None:
+                raise ValueError("SPC source coverage unavailable")
         bound = measurement_snapshot_coverage(path, ConfigLoader.get_data_forward_policy())
         if bound is None:
             raise ValueError("SPC source coverage unavailable")
@@ -372,19 +380,23 @@ def build_raw_measurement_repository(
     )
 
 
+def _build_measurement_metadata_repository(
+    db_manager: DatabaseManager, prod_code: str,
+) -> MeasurementMetadataPort:
+    if prod_code == "Z622":
+        from src.inline_domain.infrastructure.spc.spc_repository import build_z622_metadata_repository
+
+        return build_z622_metadata_repository(db_manager)
+    return InlineMeasurementMetadataRepository(db_manager)
+
+
 def build_measurement_preparation_repository(
     db_manager: DatabaseManager,
     prod_code: str,
 ) -> InlineMeasurementPreparationRepository:
-    if prod_code == "Z622":
-        from src.inline_domain.infrastructure.spc.spc_repository import build_z622_metadata_repository
-
-        metadata = build_z622_metadata_repository(db_manager)
-    else:
-        metadata = InlineMeasurementMetadataRepository(db_manager)
     return InlineMeasurementPreparationRepository(
         raw_measurements=build_raw_measurement_repository(db_manager, prod_code),
-        metadata=metadata,
+        metadata=_build_measurement_metadata_repository(db_manager, prod_code),
         main_process_history=InlineMainProcessHistoryRepository(db_manager),
     )
 
@@ -410,7 +422,7 @@ def build_ctq_repository(db_manager: DatabaseManager, prod_code: str) -> CtqRepo
 def build_aoi_tt_repository(db_manager: DatabaseManager, prod_code: str) -> AoiTtRepository:
     return AoiTtRepository(
         raw_measurements=build_raw_measurement_repository(db_manager, prod_code),
-        metadata=InlineMeasurementMetadataRepository(db_manager),
+        metadata=_build_measurement_metadata_repository(db_manager, prod_code),
         particle_size_loader=partial(load_particle_size_counts, db_manager),
         particle_size_ratio_loader=partial(
             load_particle_size_ratios,

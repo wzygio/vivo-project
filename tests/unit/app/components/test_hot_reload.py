@@ -16,9 +16,10 @@ from src.shared_kernel.config import ConfigLoader
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 
 
-def test_scoped_hard_reset_imports_changed_backend_code_without_process_restart(tmp_path):
-    """Exercise real sys.modules eviction in an isolated process, not a reload mock."""
+def test_scoped_hard_reset_loads_new_report_code_and_reuses_database_engine(tmp_path: Path) -> None:
+    """Exercise real module eviction and engine reuse in an isolated process."""
     script = textwrap.dedent('''
+        from contextlib import nullcontext
         import importlib
         import os
         from pathlib import Path
@@ -35,7 +36,29 @@ def test_scoped_hard_reset_imports_changed_backend_code_without_process_restart(
         before = importlib.import_module("inline_domain.reload_probe")
         assert before.value() == 663
 
+        import dotenv
+        import sqlalchemy
+
+        connection_attempts = []
+        engine = SimpleNamespace(connect=nullcontext)
+
+        def create_engine(*args, **kwargs):
+            connection_attempts.append("connect")
+            if len(connection_attempts) > 1:
+                raise RuntimeError("Simulate a failed new connection after refresh")
+            return engine
+
+        dotenv.load_dotenv = lambda **kwargs: None
+        sqlalchemy.create_engine = create_engine
+        for variable in ("DB_PASSWORD", "DB_USER", "DB_HOST", "DB_PORT", "DB_DATABASE"):
+            os.environ[variable] = "test"
+
         from app.components import page_header
+        from src.shared_kernel import config as old_config
+        from src.shared_kernel.infrastructure.db_handler import DatabaseManager
+        manager = DatabaseManager()
+        assert manager.engine is engine
+
         events = []
         state = {"code_update_pending": True, "aoi_view_model": before}
         page_header.st = SimpleNamespace(session_state=state, toast=lambda *a, **k: None)
@@ -50,6 +73,12 @@ def test_scoped_hard_reset_imports_changed_backend_code_without_process_restart(
         assert os.getpid() == process_id
         assert after is not before
         assert after.value() == 309
+        from src.shared_kernel import config as new_config
+        from src.shared_kernel.infrastructure import db_handler
+        assert new_config is not old_config
+        assert db_handler.DatabaseManager().engine is engine
+        assert db_handler.DatabaseManager() is manager
+        assert connection_attempts == ["connect"]
         assert state == {}
         assert events == [("aoi_tt_sheet_oos", "Z517"), ("config", "Z517")]
     ''')

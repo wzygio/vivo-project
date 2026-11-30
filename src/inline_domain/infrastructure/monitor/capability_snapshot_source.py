@@ -175,6 +175,13 @@ class SnapshotCapabilitySource:
                 or any(not isinstance(metadata[name], pd.DataFrame) or metadata[name].empty
                        for name in ("catalog", "specs"))):
             raise SnapshotCapabilityInputError("Capability metadata requires catalog and specs")
+        if product == "Z622":
+            from src.inline_domain.infrastructure.spc.spc_repository import build_z622_metadata_repository
+
+            # A captured catalog may predate the current three-factory snapshot.
+            # Its specifications are still the offline source; the catalog
+            # comes from the monitored pairs bound to the raw snapshot.
+            metadata = {**metadata, "catalog": build_z622_metadata_repository().get_parameter_catalog(product)}
         preparation = _Preparation(
             _SnapshotFacts(points), _StaticMetadata(metadata), _NoTraceHistory(),
             outlier_rules=self.outlier_rules,
@@ -213,6 +220,11 @@ class SnapshotCapabilitySource:
         source_cutoff = ConfigLoader.get_report_cutoff_policy().boundary(as_of) - pd.Timedelta(days=policy.effective_days)
         with snapshot_process_lock(path):
             metadata = read_metadata(path, InlineMeasurementSnapshotRepository.SNAPSHOT_POLICY_VERSION, policy_file=True)
+            if product == "Z622" and metadata is not None:
+                from src.inline_domain.infrastructure.spc.spc_repository import read_z622_snapshot_metadata
+
+                if read_z622_snapshot_metadata(path) != metadata:
+                    raise SnapshotCapabilityInputError("Z622 raw snapshot does not match the current sources")
             if (metadata is None or pd.Timestamp(metadata["covered_from"]) > source_first
                     or pd.Timestamp(metadata["covered_through"]) < source_last):
                 raise SnapshotCapabilityInputError(f"Verified raw snapshot does not cover the requested weeks for {product}")

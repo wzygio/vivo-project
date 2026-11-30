@@ -43,7 +43,7 @@ application/composition 入口及其 infrastructure 实现决定，页头不直�
 
 1. 调用 `invalidate_page_cache`，按页面注册范围使业务缓存失效。
 2. 清除当前会话中名称包含 `view_model` 的视图缓存。
-3. 调用 `deep_reload_modules`，卸载其管理的项目模块；页面下一次导入时读取新代码。
+3. 调用 `deep_reload_modules`，卸载其管理的项目模块。页面下一次导入时读取新代码，并复用进程级数据库连接管理器及其连接池。数据库连接管理器自身的代码更新在服务重启后生效。
 4. 以显式 `product_cache_scope` 为优先，否则使用会话当前产品，调用
    `SessionManager.load_and_set_config` 重读全局及产品配置。启用页头产品查询时，以本页已提交产品重读配置，并保留共享会话中的产品及配置。
 5. 清除变更提示、Yield/SPC 快照签名、矩阵详情、矩阵加载状态及两类预警查询签名等派生状态。

@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
+from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
 from src.inline_domain.infrastructure.shared.measurement_data_loader import (
     RAW_MEASUREMENT_COLUMNS,
 )
@@ -178,6 +179,76 @@ def test_raw_loader_preserves_retests_for_shared_preparation(monitoring, monkeyp
     assert result.factory.eq("ARRAY").all()
 
 
+def test_z622_loads_oled_and_tp_pairs_without_applying_pds_start_or_lots(monitoring, monkeypatch):
+    monitoring_rows = pd.concat([
+        _monitoring(),
+        pd.DataFrame([
+            {"factory": "OLED", "step_id": "2120A", "param_name": "OLED_PARAM", "data_type": "SPC"},
+            {"factory": "TP", "step_id": "41140", "param_name": "TP_PARAM", "data_type": "SPC"},
+        ]),
+    ], ignore_index=True)
+    monitoring_rows.to_excel(monitoring, sheet_name="monitoring", index=False)
+    rows = [
+        _facts("2026-09-30 23:59:59.123").assign(
+            factory="OLED", sheet_id="GLASS-1", lot_id="OLED-LOT", step_id="2120A", param_name="OLED_PARAM",
+        ),
+        _facts("2026-10-01 01:00").assign(
+            factory="TP", sheet_id="GLASS-2", lot_id="TP-LOT", step_id="41140", param_name="TP_PARAM",
+        ),
+        _facts("2026-10-01 01:00"),
+    ]
+    invalid = rows[1].assign(factory="OLED")
+    calls = _record_queries(monkeypatch, [*rows, invalid])
+
+    result = module.load_z622_measurements(_database(), "2026-09-30", "2026-10-01", "Z622")
+
+    assert result[["factory", "lot_id"]].values.tolist() == [
+        ["OLED", "OLED-LOT"], ["TP", "TP-LOT"], ["ARRAY", "L3ZB6BE03"],
+    ]
+    assert len(calls) == 2
+    for sql, params, chunksize in calls:
+        assert "eda.spc_tzbjx_oled" in sql.lower()
+        assert "eda.spc_tzbjx_tsp" in sql.lower()
+        assert "eda.spc_tzbjx_array" not in sql.lower()
+        assert "T.glass_start_time >= :start_time" in sql
+        assert "T.glass_start_time < :end_time" in sql
+        assert "COALESCE(interface_time, checkouttime, createtime) <= :mapping_as_of" in sql
+        assert "update_time <= :mapping_as_of" in sql
+        assert params["prod_code"] == "Z622" and chunksize == 50000
+    assert "array_pds_result_t" not in calls[0][0]
+    assert "array_pds_result_t" in calls[1][0]
+    catalog = module.build_z622_metadata_repository(_database()).get_parameter_catalog("Z622")
+    assert set(catalog.ref_param_name) == {"SE_L2T", "CD1", "OLED_PARAM", "TP_PARAM"}
+
+    old_signature = result.attrs["z622_source_signature"]
+    from src.inline_domain.infrastructure.shared import measurement_snapshot_repository
+
+    monkeypatch.setattr(
+        measurement_snapshot_repository, "inline_measurement_snapshot_window_start",
+        lambda *_: pd.Timestamp("2026-09-30"),
+    )
+    repository = module.build_z622_measurement_repository(
+        _database(), snapshot_dir=monitoring.parent / "snapshots",
+    )
+    old_array = rows[2].copy()
+    old_array.attrs["z622_source_signature"] = old_signature
+    repository._write_snapshot(
+        _generation_files(repository.snapshot_dir)[0], old_array, pd.Timestamp("2026-10-01"),
+        window_start=pd.Timestamp("2026-09-30"),
+    )
+    monitoring_rows.loc[monitoring_rows.factory.eq("TP"), "param_name"] = "UPDATED_TP"
+    monitoring_rows.to_excel(monitoring, sheet_name="monitoring", index=False)
+    assert module._z622_source_signature() != old_signature
+    calls = _record_queries(monkeypatch, [rows[0], rows[1].assign(param_name="UPDATED_TP"), rows[2]])
+    refreshed = repository.refresh_measurements("Z622", "2026-10-01", refresh_days=1)
+    assert refreshed.refreshed_from_db
+    assert calls[0][1]["start_time"] == pd.Timestamp("2026-09-30")
+    assert set(refreshed.measurements.factory) == {"ARRAY", "OLED", "TP"}
+    calls.clear()
+    assert set(repository.get_measurements("Z622", "2026-10-01").factory) == {"ARRAY", "OLED", "TP"}
+    assert calls == []
+
+
 def test_z622_loader_rejects_other_products_before_query(monitoring, monkeypatch):
     calls = _record_queries(monkeypatch)
     with pytest.raises(ValueError):
@@ -247,6 +318,46 @@ def test_shared_preparation_keeps_latest_per_complete_point_identity(monitoring,
     }
     assert result.sheet_start_time.eq(pd.Timestamp("2026-11-11 12:00:00")).all()
     assert len(raw) == 3
+
+
+def test_z622_tt_points_belong_to_aoi_tt_and_do_not_enter_spc(monitoring, monkeypatch):
+    from src.inline_domain import composition
+
+    tt = _facts("2026-11-11 09:00:00").assign(factory="TP", step_id="43620", param_name="TDSUM")
+    raw = pd.concat([
+        _facts(), tt, tt.assign(start_time=pd.Timestamp("2026-11-11 12:00:00"), param_value=8.0),
+    ], ignore_index=True)
+    pairs = raw[["factory", "step_id", "param_name"]].drop_duplicates().assign(data_type="SPC")
+    pairs.to_excel(monitoring, sheet_name="monitoring", index=False)
+    specs = pairs[["step_id", "param_name"]].assign(
+        prod_code="Z622", param_type=["SPC", None], usl=[10.0, 4999.0], lsl=[1.0, None],
+        ucl=[9.0, 4500.0], main_step_id=None, main_eqp_type=None,
+    ).reindex(columns=SPEC_COLUMNS)
+    monkeypatch.setattr(pd, "read_sql", lambda *args, **kwargs: specs.copy())
+    monkeypatch.setattr(composition, "build_raw_measurement_repository", lambda *_: SimpleNamespace(
+        get_measurements=lambda *args: raw.copy(),
+    ))
+    monkeypatch.setattr(composition, "InlineMainProcessHistoryRepository", lambda *_: SimpleNamespace(
+        get_main_process_history=lambda *args, **kwargs: pd.DataFrame(),
+    ))
+    monkeypatch.setattr(ConfigLoader, "get_aoi_tt_particle_size_ratio_spec_path", lambda: monitoring)
+    monkeypatch.setattr(
+        InlineMeasurementPreparationRepository, "_apply_outlier_filters",
+        lambda _self, frame, _product: frame,
+    )
+    window = {"prod_code": "Z622", "start_date": "2026-11-11", "end_date": "2026-11-11"}
+    database = _database()
+    spc = composition.build_spc_repository(database, "Z622")
+    aoi_tt = composition.build_aoi_tt_repository(database, "Z622")
+
+    assert spc.get_spc_measurements(SpcQueryConfig(**window, data_type_filter="SPC")).param_name.tolist() == ["SE_L2T"]
+    details = aoi_tt.get_tt_details(AoiTtQueryConfig(**window))
+    assert details[["factory", "step_id", "tt_name", "tt_qty"]].values.tolist() == [
+        ["TP", "43620", "TDSUM", 8.0],
+    ]
+    assert aoi_tt.get_tt_spec_limits("Z622")[["tt_name", "usl", "ucl"]].values.tolist() == [
+        ["TDSUM", 4999.0, 4500.0],
+    ]
 
 
 def test_z622_loader_does_not_scan_before_source_start(monitoring, monkeypatch):

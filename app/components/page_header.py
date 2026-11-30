@@ -128,7 +128,7 @@ def perform_hard_reset(
     try:
         from app.utils.reloader import deep_reload_modules
         deep_reload_modules()
-        logging.info("♻️ [Hard Reset] 已卸载所有后端模块，下次 import 将加载最新代码。")
+        logging.info("♻️ [Hard Reset] 已卸载需重载的模块，保留进程级数据库连接管理器。")
     except Exception:
         logging.exception("❌ [Hard Reset] 代码重载失败，刷新流程未完成。")
         raise

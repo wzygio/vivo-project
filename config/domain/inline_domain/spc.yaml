@@ -1,5 +1,5 @@
 spc:
-  # Z622 仅从 ARRAY PDS 读取以下批次，按 Glass ID 的前 9 位匹配。
+  # Z622 的 ARRAY PDS 分支按 Glass ID 前 9 位匹配以下批次。
   z622_pds:
     lot_ids:
       - "L3ZB6BE03"
