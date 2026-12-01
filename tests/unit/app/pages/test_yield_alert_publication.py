@@ -1,10 +1,11 @@
 """Real page publishes its alerts before unrelated Sheet/Mapping failures."""
-from datetime import datetime
+from datetime import datetime, timedelta
 import importlib
 from pathlib import Path
 from types import SimpleNamespace
 
 import pandas as pd
+import pytest
 from streamlit.testing.v1 import AppTest
 
 from app.components import page_header
@@ -35,14 +36,18 @@ def test_page_publishes_results_and_defers_sheet_failure_until_details_requested
     monkeypatch.setattr(composition, "build_yield_alert_results", lambda: publisher)
     monkeypatch.setattr(resource_config, "get_dashboard_resource_config", lambda config, revision: config)
     monkeypatch.setattr(resource_config, "get_code_monthly_rate_threshold", lambda: 1.0)
-    context = {"analysis_start_date": str(day.replace(day=1)), "analysis_end_date": str(day),
+    context = {"analysis_start_date": str(day - timedelta(days=30)), "analysis_end_date": str(day),
                "modifier_signature": "m", "warning_signature": "w", "rate_override_signature": "r"}
     monkeypatch.setattr(analysis, "build_cache_context", lambda *args, **kwargs: context)
     monkeypatch.setattr(analysis, "get_data_health", lambda *args, **kwargs: health)
     for name in ("get_mwd_trend_data", "get_code_level_trend_data"):
         monkeypatch.setattr(analysis, name, lambda *args, **kwargs: {"weekly": pd.DataFrame()})
     monkeypatch.setattr(analysis, "get_lot_defect_rates", lambda *args, **kwargs: None)
-    monkeypatch.setattr(analysis, "load_static_warning_lines", lambda *args, **kwargs: {})
+    monkeypatch.setattr(analysis, "get_modified_panel_details", lambda *args, **kwargs: pd.DataFrame())
+    monkeypatch.setattr(
+        analysis, "load_static_warning_lines",
+        lambda *args, **kwargs: pytest.fail("Empty Panel input must not read the warning workbook"),
+    )
     sheet_calls = []
     def sheet_failure(*args, **kwargs):
         sheet_calls.append(True)
@@ -54,7 +59,7 @@ def test_page_publishes_results_and_defers_sheet_failure_until_details_requested
     assert not app.exception
     assert (tmp_path / "lots.xlsx").exists()
     assert (tmp_path / "trends.xlsx").exists()
-    assert publisher.read("M678", "lot", day).status in {"no_data", "uncovered"}
+    assert publisher.read("M678", "lot", day).status == "no_data"
     assert publisher.read("M678", "trend", day).status == "no_data"
     assert not app.error
     assert not sheet_calls

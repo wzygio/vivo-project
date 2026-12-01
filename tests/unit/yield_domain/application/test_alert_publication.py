@@ -45,13 +45,13 @@ class Analysis:
         return {"D1": {"upper": 0.01}}
 
 
-def generate(tmp_path, analysis=Analysis):
+def generate(tmp_path, analysis=Analysis, **options):
     return generate_yield_alert_publications(
         analysis=analysis, publisher=results(tmp_path),
         config=SimpleNamespace(data_source=SimpleNamespace(product_code="P1")), product_dir=tmp_path,
         cache_context={"analysis_start_date": "2026-07-01", "analysis_end_date": str(DAY),
             "modifier_signature": "m1", "warning_signature": "w1", "rate_override_signature": "r1"},
-        trend_signature="t1", lot_signature="l1", db_manager=None,
+        trend_signature="t1", lot_signature="l1", db_manager=None, **options,
     )
 
 
@@ -121,10 +121,29 @@ def test_fresh_empty_source_publishes_zero_records_after_cache_hit(tmp_path):
         get_mwd_trend_data = staticmethod(lambda *a, **k: {})
         get_code_level_trend_data = staticmethod(lambda *a, **k: {})
         get_lot_defect_rates = staticmethod(lambda *a, **k: None)
+        get_modified_panel_details = staticmethod(lambda *a, **k: pd.DataFrame())
+
+        @staticmethod
+        def load_static_warning_lines(*args, **kwargs):
+            raise ValueError("Warning worksheet missing")
+
     outcome = generate(tmp_path, Empty)
     assert not outcome["errors"]
     assert results(tmp_path).read("P1", "lot", DAY).status == "no_data"
     assert results(tmp_path).read("P1", "trend", DAY).status == "no_data"
+
+
+def test_inspection_requires_warning_lines_when_panel_data_exists(tmp_path):
+    class NoLimits(Analysis):
+        get_lot_defect_rates = staticmethod(lambda *a, **k: None)
+        get_modified_panel_details = staticmethod(lambda *a, **k: pd.DataFrame({"panel_id": ["P1"]}))
+        load_static_warning_lines = staticmethod(lambda *a, **k: {})
+
+    outcome = generate(tmp_path, NoLimits, require_lot_warning_lines=True)
+
+    assert set(outcome["errors"]) == {"lot"}
+    assert results(tmp_path).read("P1", "lot", DAY).status == "failed"
+    assert results(tmp_path).read("P1", "trend", DAY).status == "ready"
 
 
 def test_lot_publishes_even_when_trend_fails(tmp_path):

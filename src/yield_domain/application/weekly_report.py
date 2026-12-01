@@ -17,6 +17,16 @@ NO_ANOMALIES = "无异常波动，无新增异常，无新增超规lot"
 _ALERT_KINDS = ("trend", "lot")
 
 
+class WeeklyPublicationUnavailable(ValueError):
+    """Identify the published input that blocks a weekly export."""
+
+    def __init__(self, product: str, kind: str, reason: str) -> None:
+        super().__init__(f"Unavailable Yield publication for {product}/{kind}: {reason}")
+        self.product = product
+        self.kind = kind
+        self.reason = reason
+
+
 @dataclass(frozen=True)
 class ReportWeek:
     start: date
@@ -55,13 +65,14 @@ def _read_week(
     if payload is None and results.store.is_product_absent(product, kind):
         return None
     if payload is None:
-        raise ValueError(f"Incomplete Yield publication for {product}/{kind}")
+        raise WeeklyPublicationUnavailable(product, kind, "incomplete")
     frame, meta = payload["records"], payload["metadata"]
-    if results.publication_status(product, kind, frame, meta) != "ready":
-        raise ValueError(f"Unavailable Yield publication for {product}/{kind}")
+    status = results.publication_status(product, kind, frame, meta)
+    if status != "ready":
+        raise WeeklyPublicationUnavailable(product, kind, status)
     start, end = (pd.Timestamp(meta[key]) for key in ("coverage_start", "coverage_end"))
     if not (start <= pd.Timestamp(week.start) and end >= pd.Timestamp(week.end)):
-        raise ValueError(f"Insufficient Yield coverage for {product}/{kind}/{week.label}")
+        raise WeeklyPublicationUnavailable(product, kind, "coverage")
     rows = _previous_week_rows(frame, kind, week)
     if rows.empty:
         return empty

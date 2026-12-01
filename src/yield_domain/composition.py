@@ -29,11 +29,15 @@ def yield_alert_policy_signature(product: str) -> str:
     import json
     from src.shared_kernel.config import ConfigLoader
     from src.yield_domain.application.alert_results import RESULT_SCHEMA_VERSION
+    from src.yield_domain.core.mwd_trend.daily_generator import DEFAULT_VOLATILITY
 
     global_config = ConfigLoader._load_resource_global_config()
     domain = ConfigLoader.load_domain_config("yield_domain")
     if not domain:
         raise ValueError("Missing Yield alert policy")
+    # Explicitly recording the previous hardcoded default leaves existing publications valid.
+    if domain.get("code_trend") in ({}, {"volatility": DEFAULT_VOLATILITY}):
+        domain.pop("code_trend")
     overrides = domain.pop("product_overrides", {})
     enabled = global_config.get("product_registry", {}).get("enabled_products", [])
     if product not in overrides and product not in enabled:

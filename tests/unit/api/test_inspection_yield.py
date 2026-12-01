@@ -29,8 +29,8 @@ def yield_runtime(monkeypatch, tmp_path):
                         lambda *args:events.append('refresh') or True)
     monkeypatch.setattr(YieldAnalysisService,'get_data_health',lambda *args,**kw:{
         'status':'fresh','refreshed_at':datetime.now().isoformat()})
-    monkeypatch.setattr(YieldAnalysisService,'load_static_warning_lines',lambda *args,**kw:{'D1':{'upper':.01}})
     def generate(**kwargs):
+        assert kwargs['require_lot_warning_lines']
         events.append('publish')
         return {'errors':{},'publication_errors':{}}
     monkeypatch.setattr(alert_publication,'generate_yield_alert_publications',generate)
@@ -55,9 +55,3 @@ def test_yield_refused_refresh_does_not_publish(yield_runtime,monkeypatch):
     monkeypatch.setattr(yield_runtime.analysis,'safe_refresh_snapshots',lambda *args:False)
     with pytest.raises(ValueError,match='SOURCE_REFRESH_FAILED'):yield_runtime.publish('P1')
     assert not yield_runtime.events
-
-
-def test_yield_missing_limits_cannot_be_published_as_no_alerts(yield_runtime,monkeypatch):
-    monkeypatch.setattr(yield_runtime.analysis,'load_static_warning_lines',lambda *args,**kw:{})
-    with pytest.raises(ValueError,match='WARNING_LINES_MISSING'):yield_runtime.publish('P1')
-    assert yield_runtime.events==['refresh']

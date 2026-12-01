@@ -62,6 +62,15 @@ Promote verified durable knowledge into its owning `references` document and lin
 - Yield's annual-period L1 history is a durable resource workbook owned by `mwd_trend`, resolved through the global resource registry. Its Panel source snapshots retain their existing `data/` lifecycle. See [period history rules](references/domain/yield_domain/mwd_trend/rules-period-trend-history.md).
 - Relocation must preserve file bytes and maintained state, update all active consumers and cache identities, and verify source-snapshot preservation. A missing optional input remains missing until its owning use case supplies it; directory cleanup is not permission to delete user data.
 
+### Missing or Empty Data Files
+
+For data files created on demand, continue with the feature's normal no-data behavior in either of the following cases.
+
+1. The corresponding data file is absent.
+2. The corresponding data file contains no records.
+
+The application creates these files when it first has data to write. An absent file is the expected state before that first write.
+
 ### Product Availability
 
 - `config/global.yaml` -> `product_registry.enabled_products` is the single source of truth for report product selectors, including page-local selectors that replace the shared page-header selector. Read it through `ConfigLoader.get_enabled_products()` and preserve its configured order.

@@ -78,6 +78,11 @@ Code 使用 `daily_generator.generate_daily_counts`，执行以下算法：
 10. 在单日投入容量内，按权重把 `T_m` 分配为日度整数；
 11. 从 Code 最终日度聚合 Code 周度和月度。
 
+日度扰动幅度在 `config/domain/yield_domain/mwd_trend.yaml` 的
+`code_trend.volatility` 设置，适用于所有启用产品的 Code 趋势。默认 `0.2`，
+接受 `0` 至 `1` 的数值，`0` 关闭哈希扰动。该参数缩放分配权重的起伏，
+月度目标整数保持不变。修改后重新运行看板会按新配置计算，需使用相同配置重新发布预警。
+
 整数分配函数 `allocate_integer_counts` 位于 `daily_generator.py`。它保证：
 
 ```text

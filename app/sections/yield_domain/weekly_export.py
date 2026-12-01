@@ -10,7 +10,11 @@ from app.components.product_labels import get_product_label_formatter
 from app.sections.yield_domain.group_trend_data import build_yield_source_signature, load_product_group_trends
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.ppt_template import read_ppt_template
-from src.yield_domain.application.weekly_report import ReportWeek, load_weekly_conclusions
+from src.yield_domain.application.weekly_report import (
+    ReportWeek,
+    WeeklyPublicationUnavailable,
+    load_weekly_conclusions,
+)
 from src.yield_domain.composition import build_yield_alert_results
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,9 +42,11 @@ def _load_template(path: str, modified_ns: int, size: int, temp_root: Path) -> b
 
 
 def _input_revision(products: tuple[str, ...]) -> tuple:
+    paths = [ConfigLoader.get_domain_resource_path("yield_domain", key)
+             for key in (_TEMPLATE_KEY, "trend_alert_results", "lot_oos_results", "yield_modifier_table")]
+    paths.extend(ConfigLoader.get_domain_config_paths("yield_domain", "mwd_trend"))
     file_versions = []
-    for key in (_TEMPLATE_KEY, "trend_alert_results", "lot_oos_results", "yield_modifier_table"):
-        path = ConfigLoader.get_domain_resource_path("yield_domain", key)
+    for path in paths:
         stat = path.stat()
         file_versions.append((str(path), stat.st_mtime_ns, stat.st_size))
     return tuple(file_versions) + tuple(build_yield_source_signature(product) for product in products)
@@ -109,6 +115,16 @@ def render_yield_weekly_export(*, db_manager=None) -> None:
                     st.session_state[_REPORT_KEY] = generate_weekly_yield_export(
                         selected_products=products, db_manager=db_manager,
                     )
+            except WeeklyPublicationUnavailable as exc:
+                _LOGGER.warning("Yield weekly PPT blocked for %s: %s", week.label, exc)
+                kind = "趋势预警" if exc.kind == "trend" else "Lot 超规预警"
+                reason = {
+                    "stale": "已过期或与当前配置不一致",
+                    "failed": "发布失败",
+                    "incomplete": "发布不完整",
+                    "coverage": "未覆盖报告周",
+                }.get(exc.reason, "不可用")
+                st.error(f"良率周报无法生成。{exc.product} 的{kind}{reason}，请在重新发布后导出。")
             except Exception:
                 _LOGGER.exception("Yield weekly PPT generation failed for %s", week.label)
                 st.error("良率周报生成失败，请稍后重试。")

@@ -21,6 +21,7 @@
 - 2026-11-02 起暂时禁用月度趋势预警，系统文本预警、最新结构化记录及历史发布统一仅启用 `TREND_ALERT_SCOPES=("weekly",)`。趋势使用 `AlertService.get_dashboard_alert_history`，逐 ISO 周复用原 `AbnormalDetector.detect_system_trend_records` 判定，保存分析期间全部 weekly、group/code、周期、当前/前期值及命中规则。周度趋势继续沿用原最新逐序列判定，并不改为只检测上周；“仅上周”限制属于 Lot 超规。没有两个有效观察点时不虚构前期基线。`is_current` 由 `get_dashboard_alert_records` 生成，是程序计算的当前状态标记，不是人工决策字段。外部基准报表比较的文本报警不进入这份结果。
 - `monthly_full`、`weekly_full` 继续保留完整计算序列；历史趋势发布只消费 `weekly_full`。`monthly`、`weekly` 保持原最近 3 个图表周期，月度图表、修饰和图像月均门槛保持原业务口径。月标签保留原 `%Y-%m月`，兼容窗口解析不改写展示格式。仅重发某类结果时，生产用例的 `kinds` 参数限制对应分支，其他结果文件不变。
 - 入库分析页先生成并发布两类预警，之后才加载 Sheet/Mapping 与图像筛选设置。Lot 和趋势分别捕获失败，一种失败不阻止另一种发布；两者所需的原有计算缓存与资源手动刷新参数保持不变。
+- 来源状态正常且 Panel 输入确认为空时，Lot 发布无需读取规格表，发布为 `no_data`。有 Panel 输入时，巡检仍要求可用的 Lot 规格线。规格缺失影响 Lot 发布，趋势按自身计算结果独立发布。周报继续核验成功发布和整周覆盖。
 - 发布在计算缓存外调用。计算命中内存但结果文件缺失时仍能落盘；指纹和记录内容相同则不重写，不延长旧来源的刷新时间。计算过程中配置版本变化时不发布为成功。
 - Lot发布新增`defect_group`和`factory`。原计算已有分组事实，按`global.yaml → data_source.defect_group_factory_mapping`确定厂别；配置由既有ConfigLoader验证并在composition中注入，纯计算不读取YAML。初始规则为三类Array→ARRAY、OLED_Mura→OLED、两类TP→TP；可在全局配置中调整，无需改代码。未知分组保留超规记录但不猜厂别。该映射位于既有Yield策略签名覆盖的data_source中，修改后需正常重新发布，不延长旧结果的有效期。
 - 每个产品在 Lot 和趋势各自的工作簿中都有 `<产品>__flags` 决策表。Lot 以 Lot、异常 Code、入库日期匹配，新键默认 True。趋势以层级、缺陷组、缺陷名称、周期、周期类型匹配，组级候选允许空缺陷名称，新键默认 False。业务结果、决策与元数据一起原子发布。自动生产仅补充新键，已达标或本期缺测的历史键仍保留决定。

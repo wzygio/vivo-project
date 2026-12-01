@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 
 MID_MONTH_DAY = 15
+DEFAULT_VOLATILITY = 0.2
 
 
 def allocate_integer_counts(
@@ -112,7 +113,7 @@ def generate_daily_counts(
     padded_daily: pd.DataFrame,
     monthly_targets: dict[str, dict[str, float]],
     product_code: str,
-    volatility: float = 0.2,
+    volatility: float = DEFAULT_VOLATILITY,
     raw_monthly_targets: dict[str, dict[str, float]] | None = None,
 ) -> pd.DataFrame:
     """按指定月度良损生成 Code 级日度不良数。

@@ -70,3 +70,17 @@ def test_editing_another_product_keeps_published_signature(policy_files):
     values['product']['product_overrides']['P2'] = {'processing': {'threshold': .5}}
     paths['product'].write_text(yaml.safe_dump(values['product']), encoding='utf-8')
     assert yield_alert_policy_signature('P1') == before
+
+
+def test_code_trend_volatility_only_changes_signature_when_it_changes_behavior(policy_files):
+    paths, values = policy_files
+    before = yield_alert_policy_signature('P1')
+    values['domain']['submodules'].append('mwd_trend')
+    paths['domain'].write_text(yaml.safe_dump(values['domain']), encoding='utf-8')
+    mwd = paths['product'].with_name('mwd_trend.yaml')
+
+    mwd.write_text('code_trend: {volatility: 0.2}\n', encoding='utf-8')
+    assert yield_alert_policy_signature('P1') == before
+
+    mwd.write_text('code_trend: {volatility: 0.05}\n', encoding='utf-8')
+    assert yield_alert_policy_signature('P1') != before

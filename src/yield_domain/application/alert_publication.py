@@ -24,6 +24,7 @@ def generate_yield_alert_publications(
     publication_start_date: str | None = None,
     kinds: tuple[str, ...] = ("trend", "lot"),
     source_signature: str | None = None,
+    require_lot_warning_lines: bool = False,
 ) -> dict[str, Any]:
     """Use the same service calls/cache keys as the report; never load Sheet/Mapping.
 
@@ -75,8 +76,16 @@ def generate_yield_alert_publications(
                 factory_mapping = publisher.lot_factory_mapping()
                 outcome["lot_data"] = analysis.get_lot_defect_rates(config, product_dir,
                     _db_manager=db_manager, snapshot_signature=signature, **cache_context)
-                outcome["warning_lines"] = analysis.load_static_warning_lines(config, product_dir,
-                    signature, warning_signature=cache_context["warning_signature"])
+                # A None Lot result can also mean the Lot filters removed all rows.
+                # Only confirmed empty Panel input makes the warning worksheet unnecessary.
+                if outcome["lot_data"] is not None or not analysis.get_modified_panel_details(
+                    config, _db_manager=db_manager, snapshot_signature=signature, **common,
+                ).empty:
+                    outcome["warning_lines"] = analysis.load_static_warning_lines(
+                        config, product_dir, signature, warning_signature=cache_context["warning_signature"],
+                    )
+                    if require_lot_warning_lines and not outcome["warning_lines"]:
+                        raise ValueError("YIELD_INSPECTION_WARNING_LINES_MISSING")
                 outcome["lot_records"], outcome["total_recent_lots"] = compute_lot_oos_records(
                     outcome["lot_data"], outcome["warning_lines"], factory_mapping=factory_mapping,
                     previous_week_as_of=reference)

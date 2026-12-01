@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 
 # --- Core (Processors) ---
 from yield_domain.core.mwd_trend.mwd_trend_processor import MWDTrendProcessor
+from yield_domain.core.mwd_trend.daily_generator import DEFAULT_VOLATILITY
 from src.yield_domain.application.modifier_table_service import sync_modifier_table
 from yield_domain.core.mwd_trend.modifier_table import (
     compute_scale_factors,
@@ -531,6 +532,7 @@ class YieldAnalysisService:
             panel_details_df=panel_df, 
             config=config,
             modifier_targets=modifier_context["targets"],
+            volatility=config.processing.get("code_trend_volatility", DEFAULT_VOLATILITY),
             target_end_date=target_end_dt  # [核心修复] 传入目标截止日期
         )
 

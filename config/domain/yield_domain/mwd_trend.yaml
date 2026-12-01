@@ -1,3 +1,6 @@
+code_trend:
+  volatility: 0.15 # Code 日度权重的相对扰动幅度，取值 0～1，0 关闭扰动
+
 period_trend:
   maintained_rate_start: '2026-06'
 

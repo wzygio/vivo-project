@@ -12,5 +12,6 @@
 - Group 趋势沿用看板配色，展示最近 3 个月、3 周和 7 天。三幅图等宽，日度柱体较窄，Group 图例在日度图右侧纵向排列。各周期没有趋势数据时标为「暂无数据」。趋势源不可用时报错。
 - 保留模板封面，按名称填写双产品正文窗格并移除样例页。标题与结论可编辑，图像由 Plotly 与 Kaleido 直接生成，运行环境需要 Chrome 或 Chromium。受企业保护的模板由已获访问权限的本机 PowerPoint 只读打开。
 - 模板通过全局资源项 `resources.yield_domain.files.weekly_ppt_template` 定位。报告生成时读取两份预警工作簿，不发布预警。页面在重新执行导出区块时核对周次、产品范围和输入版本，输入有变化时提示重新生成。
+- 修改 `code_trend.volatility` 等预警计算配置后，所选产品需要按新配置重新发布。看板正常加载时发布当前查看的产品，独立巡检负责批量发布。导出遇到已有发布过期、与配置不一致、发布失败或覆盖不足时，会指出影响的产品与预警类型。
 
 需求见 [良率周报生成器](../../../../docs/dev_docs/dev_spec/yield_domain/shared/feat-weekly_report_generator-yield.md)，设计见 [ADR-0050](../../../../docs/ADR/0050-yield-weekly-powerpoint.md)。

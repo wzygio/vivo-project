@@ -10,7 +10,7 @@ from streamlit.testing.v1 import AppTest
 
 from app.charts.yield_domain import weekly_ppt
 from app.sections.yield_domain import weekly_export
-from src.yield_domain.application.weekly_report import ReportWeek
+from src.yield_domain.application.weekly_report import ReportWeek, WeeklyPublicationUnavailable
 
 
 def test_static_chart_windows_match_dashboard_windows():
@@ -160,6 +160,23 @@ def test_download_follows_success_and_is_removed_after_failure(monkeypatch):
     app.run()
     assert [item.value for item in app.info] == ["暂无可导出的产品。"]
     assert not app.button
+
+
+def test_stale_publication_identifies_blocking_product(monkeypatch):
+    monkeypatch.setattr(weekly_export.ConfigLoader, "get_enabled_products", lambda **_: ["M626", "M678"])
+
+    def generate(**kwargs):
+        raise WeeklyPublicationUnavailable("M678", "trend", "stale")
+
+    monkeypatch.setattr(weekly_export, "generate_weekly_yield_export", generate)
+    app = AppTest.from_function(_export_app).run()
+    app.button(key="yield_weekly_generate").click().run()
+
+    assert not app.exception
+    assert not app.get("download_button")
+    assert [error.value for error in app.error] == [
+        "良率周报无法生成。M678 的趋势预警已过期或与当前配置不一致，请在重新发布后导出。",
+    ]
 
 
 def test_old_download_is_cleared_when_enabled_scope_changes(monkeypatch):

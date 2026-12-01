@@ -26,6 +26,7 @@ from yield_domain.core.mwd_trend.aggregation import (
     safe_trend_aggregator as _safe_trend_aggregator,
 )
 from yield_domain.core.mwd_trend.daily_generator import (
+    DEFAULT_VOLATILITY,
     generate_daily_counts,
 )
 from yield_domain.core.mwd_trend.data_preparation import (
@@ -98,7 +99,7 @@ class MWDTrendProcessor:
         panel_details_df: pd.DataFrame,
         config: AppConfig,
         modifier_targets: Dict[str, Dict[str, float]] | None = None,
-        volatility: float = 0.2,
+        volatility: float = DEFAULT_VOLATILITY,
         target_end_date: dt | None = None,
     ) -> Dict[str, pd.DataFrame] | None:
         """Create Code trends; zero-input months use zero raw monthly loss."""

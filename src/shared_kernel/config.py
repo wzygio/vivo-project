@@ -192,6 +192,14 @@ class ConfigLoader:
         array_time = dict(processing.get("array_input_time", {}))
         array_time["query_enabled"] = query_enabled
         processing["array_input_time"] = array_time
+        code_trend = yield_domain.get("code_trend", {})
+        if not isinstance(code_trend, dict):
+            raise ValueError("yield_domain.code_trend must be a mapping")
+        if "volatility" in code_trend:
+            volatility = code_trend["volatility"]
+            if type(volatility) not in (int, float) or not 0 <= volatility <= 1:
+                raise ValueError("yield_domain.code_trend.volatility must be a number in [0, 1]")
+            processing["code_trend_volatility"] = float(volatility)
         merged_conf["processing"] = processing
         # Resource locations are global; product configuration owns sheet selection.
         if cls._global_resource_config("yield_domain", global_conf) is not None:

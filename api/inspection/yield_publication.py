@@ -62,15 +62,12 @@ def publish_product(product: str, *, analysis_start_date: str = "", analysis_end
         if (health.get('status') != 'fresh' or pd.isna(refreshed)
                 or refreshed < pd.Timestamp(refresh_started).floor('s')):
             raise ValueError('YIELD_INSPECTION_SOURCE_NOT_CURRENT_RUN')
-    if 'lot' in kinds and not YieldAnalysisService.load_static_warning_lines(
-            config, product_dir, source_signature, warning_signature=context['warning_signature']):
-        raise ValueError('YIELD_INSPECTION_WARNING_LINES_MISSING')
     publication_window = {"publication_start_date":analysis_start_date} if analysis_start_date else {}
     result = generate_yield_alert_publications(
         analysis=YieldAnalysisService, publisher=publisher, config=config,
         product_dir=product_dir, cache_context=context, trend_signature=trend_signature,
         lot_signature=lot_signature, source_signature=source_signature,
-        db_manager=manager, kinds=kinds, **publication_window)
+        db_manager=manager, kinds=kinds, require_lot_warning_lines=True, **publication_window)
     states = {kind: publisher.read(product, kind, date.fromisoformat(context["analysis_end_date"])).status
               for kind in kinds}
     failed_kinds = (set(result["errors"]) | set(result["publication_errors"])

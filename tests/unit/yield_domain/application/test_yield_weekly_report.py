@@ -4,7 +4,11 @@ import pandas as pd
 import pytest
 
 from src.yield_domain.application.alert_results import RESULT_COLUMNS, YieldAlertResults
-from src.yield_domain.application.weekly_report import ReportWeek, load_weekly_conclusions
+from src.yield_domain.application.weekly_report import (
+    ReportWeek,
+    WeeklyPublicationUnavailable,
+    load_weekly_conclusions,
+)
 
 
 PUBLISHED_AT = datetime(2026, 1, 5, tzinfo=timezone.utc)
@@ -109,7 +113,19 @@ def test_insufficient_coverage_is_not_reported_as_normal():
 
 
 def test_stale_publication_is_not_reported_as_normal():
-    with pytest.raises(ValueError, match="Unavailable"):
+    with pytest.raises(WeeklyPublicationUnavailable) as exc_info:
         load_weekly_conclusions(
             _reader(AlertStore(), hours_later=13), ("M678",), ReportWeek(date(2025, 12, 29)),
         )
+    error = exc_info.value
+    assert (error.product, error.kind, error.reason) == ("M678", "trend", "stale")
+
+
+def test_weekly_conclusions_require_republication_when_calculation_policy_changes():
+    reader = _reader(AlertStore())
+    reader.policy_signature = lambda _: "changed"
+
+    with pytest.raises(WeeklyPublicationUnavailable) as exc_info:
+        load_weekly_conclusions(reader, ("M678",), ReportWeek(date(2025, 12, 29)))
+
+    assert exc_info.value.reason == "stale"

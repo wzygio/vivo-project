@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.config_model import AppConfig
 from src.yield_domain.application import yield_service as yield_service_module
 from src.yield_domain.application.yield_service import YieldAnalysisService
@@ -36,6 +37,51 @@ def _panel_details() -> pd.DataFrame:
                 }
             )
     return pd.DataFrame(rows)
+
+
+@pytest.fixture
+def mwd_policy(tmp_path, monkeypatch):
+    folder = tmp_path / "config"
+    submodule = folder / "domain/yield_domain/mwd_trend.yaml"
+    submodule.parent.mkdir(parents=True)
+    (folder / "global.yaml").write_text("application: {cache_ttl_hours: 4}\n", encoding="utf-8")
+    submodule.parent.with_suffix(".yaml").write_text("submodules: [mwd_trend]\n", encoding="utf-8")
+    monkeypatch.setattr(ConfigLoader, "get_project_root", staticmethod(lambda: tmp_path))
+    return submodule
+
+
+def test_yaml_volatility_changes_dashboard_counts_but_not_the_month_total(mwd_policy, monkeypatch, tmp_path):
+    sample = _panel_details()
+    panels = pd.concat([sample.assign(panel_id=sample["panel_id"] + f"-{i}") for i in range(100)])
+    monkeypatch.setattr(YieldAnalysisService, "get_modified_panel_details", lambda *a, **k: panels)
+    monkeypatch.setattr(YieldAnalysisService, "get_modifier_context",
+                        lambda *a, **k: {"targets": {"CodeA": {"2026-07": 0.1}}})
+
+    def counts():
+        config = ConfigLoader.load_config("M999")
+        result = YieldAnalysisService.get_code_level_trend_data(
+            config, tmp_path, read_only=True,
+            analysis_start_date="2026-07-01", analysis_end_date="2026-07-02",
+        )
+        return result["daily_full"]["defect_panel_count"].tolist()
+
+    mwd_policy.write_text("code_trend: {}\n", encoding="utf-8")
+    default = counts()
+    mwd_policy.write_text("code_trend: {volatility: 0.2}\n", encoding="utf-8")
+    assert counts() == default
+    mwd_policy.write_text("code_trend: {volatility: 0}\n", encoding="utf-8")
+    flat = counts()
+
+    assert flat == [100, 100]
+    assert default != flat
+    assert sum(default) == sum(flat) == 200
+
+
+@pytest.mark.parametrize("value", ["-0.1", "1.1", "true", "null", ".nan", "'0.05'"])
+def test_invalid_yaml_volatility_is_rejected(mwd_policy, value):
+    mwd_policy.write_text(f"code_trend: {{volatility: {value}}}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"code_trend\.volatility"):
+        ConfigLoader.load_config("M999")
 
 
 @pytest.fixture
