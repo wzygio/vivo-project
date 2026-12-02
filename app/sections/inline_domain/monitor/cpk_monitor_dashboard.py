@@ -42,14 +42,17 @@ def render_capability_monitor_results(view: CpkMonitorViewModel, *, metric: str)
         create_capability_trend_chart(view.summary_df, metric=metric),
         width="stretch", key=f"{metric}_monitor_pass_rate_chart", config={"scrollZoom": False},
     )
-    product_label = get_product_label_formatter()
-    for product, summary in view.product_summary_dfs.items():
-        st.markdown(f"#### {product_label(product)} {name} 达标率趋势图")
-        st.plotly_chart(
-            create_capability_trend_chart(summary, metric=metric),
-            width="stretch", key=f"{metric}_monitor_pass_rate_chart_{product}",
-            config={"scrollZoom": False},
-        )
+    if view.product_summary_dfs:
+        product_label = get_product_label_formatter()
+        with st.expander("各产品趋势图", expanded=False):
+            tabs = st.tabs([product_label(product) for product in view.product_summary_dfs])
+            for tab, (product, summary) in zip(tabs, view.product_summary_dfs.items()):
+                with tab:
+                    st.plotly_chart(
+                        create_capability_trend_chart(summary, metric=metric),
+                        width="stretch", key=f"{metric}_monitor_pass_rate_chart_{product}",
+                        config={"scrollZoom": False},
+                    )
     if is_admin_mode(st.query_params) and not view.refresh_status_df.empty:
         st.markdown(f"#### {name} 数据更新状态（管理员）")
         st.dataframe(view.refresh_status_df, hide_index=True, width="stretch")

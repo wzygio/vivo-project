@@ -12,13 +12,21 @@ const fs = require('node:fs');
     page.on('pageerror', error => errors.push(error.message));
     const text = value => page.getByText(value, { exact: true }).waitFor();
     const query = metric => page.locator(`.st-key-${metric}_monitor_query_submit button`);
-    const plots = page.locator('.js-plotly-plot');
+    const chartSelector = '.js-plotly-plot:not(details:not([open]) *, [role="tabpanel"][hidden] *)';
+    const plots = page.locator(`${chartSelector}:visible`);
+    const filterPanel = metric =>
+      page.getByTestId('stExpander').filter({ hasText: `${metric.toUpperCase()} 筛选条件` });
     const open = async metric => {
-      const panel = page.getByTestId('stExpander').filter({ hasText: `${metric.toUpperCase()} 筛选条件` });
+      const panel = filterPanel(metric);
       await panel.waitFor();
-      if (!await panel.locator('details').evaluate(node => node.open)) await panel.locator('summary').click();
+      if (!await panel.locator('details').first().evaluate(node => node.open)) await panel.locator('summary').first().click();
     };
-    const waitPlots = count => page.waitForFunction(n => document.querySelectorAll('.js-plotly-plot').length === n, count);
+    const waitPlots = (count) => page.waitForFunction(({ selector, count }) =>
+      [...document.querySelectorAll(selector)].filter(node => node.getClientRects().length).length === count,
+    { selector: chartSelector, count }).catch(async error => {
+      console.error('Chart count:', await plots.count(), 'Page errors:', await page.getByTestId('stException').allTextContents());
+      throw error;
+    });
     const clean = async () => {
       const body = await page.locator('body').innerText();
       if (/PRIVATE_SOURCE_PATH|PRIVATE_DETAIL|最新项目明细|admin=true|Traceback/.test(body)) throw Error('Private details leaked');
@@ -31,11 +39,9 @@ const fs = require('node:fs');
     if (await page.locator('[data-testid="stExpander"] details[open]').count()) throw Error('Filters not collapsed');
     await open('cpk');
     await query('cpk').click();
-    await waitPlots(3);
-    const cpkPanel = page.getByTestId('stExpander').filter({ hasText: 'CPK 筛选条件' });
-    if (await cpkPanel.locator('.js-plotly-plot').count() !== 3) throw Error('Product charts outside original expander');
-    const totals = await plots.evaluateAll(nodes => nodes.map(node => node.data.filter(trace => trace.type === 'bar')[0].y[0]));
-    if (JSON.stringify(totals) !== JSON.stringify([100, 40, 60])) throw Error('Product chart totals not separated');
+    await waitPlots(1);
+    const productPanel = filterPanel('cpk').getByTestId('stExpander').filter({ hasText: '各产品趋势图' });
+    if (await productPanel.locator('details').evaluate(node => node.open)) throw Error('Product expander initially open');
     await text('CPK calls: 1');
     await text('Page runs: 1');
     if (await page.locator('.st-key-cpk_monitor_factories').count()) throw Error('Obsolete factory filter');
@@ -49,6 +55,9 @@ const fs = require('node:fs');
     if (!plot.lines.every(trace => trace.yaxis === 'y2')) throw Error('Rate axis not independent');
     if (plot.lines[3].y.slice(-2).some(rate => rate !== 1)) throw Error('Zero denominator is not 100%');
     if (JSON.stringify(plot.categoryarray.slice(-7)) !== JSON.stringify(['M9','M10','M11','W44','W45','W46','W47'])) throw Error('Three-month/four-week axis changed');
+    await plots.first().locator('.bartext').getByText('100', { exact: true }).waitFor();
+    await plots.first().locator('.textpoint').getByText('90.00%', { exact: true }).first().waitFor();
+    await plots.first().locator('.annotation-text').getByText('0', { exact: true }).first().waitFor();
     await clean();
     await plots.first().scrollIntoViewIfNeeded();
     await plots.first().screenshot({ path: path.join(output, 'ordinary-chart.png') });
@@ -67,14 +76,29 @@ const fs = require('node:fs');
     }));
     if (JSON.stringify(beforeScroll) === JSON.stringify(afterScroll)) throw Error('Wheel over chart did not scroll the page');
     if (beforeRange !== await plots.first().evaluate(node => JSON.stringify(node._fullLayout.xaxis.range))) throw Error('Wheel zoom changed chart coordinates');
+    await productPanel.locator('summary').click();
+    await waitPlots(2);
+    let activeProductPlot = productPanel.getByRole('tabpanel').locator('.js-plotly-plot');
+    await activeProductPlot.locator('.bartext').getByText('40', { exact: true }).waitFor();
+    await productPanel.getByRole('tab', { name: /M678/ }).click();
+    activeProductPlot = productPanel.getByRole('tabpanel').locator('.js-plotly-plot');
+    await activeProductPlot.locator('.bartext').getByText('60', { exact: true }).waitFor();
+    await activeProductPlot.locator('.textpoint').getByText('90.00%', { exact: true }).first().waitFor();
+    const countAxis = await activeProductPlot.evaluate(node => ({
+      range: node._fullLayout.yaxis.range, step: node._fullLayout.yaxis.dtick,
+    }));
+    if (countAxis.range[0] !== 0 || countAxis.range[1] !== 70 || countAxis.step !== 10) throw Error('Expected a 10-count tick above the 60-count bar');
+    await text('CPK calls: 1');
+    await text('Page runs: 1');
+    await productPanel.screenshot({ path: path.join(output, 'product-tabs.png') });
     await page.screenshot({ path: path.join(output, 'ordinary.png'), fullPage: true });
     await page.goto(`${base}/?admin=true`);
     await open('cpk');
     await open('cpm');
     await query('cpk').click();
-    await waitPlots(3);
+    await waitPlots(1);
     await query('cpm').click();
-    await waitPlots(6);
+    await waitPlots(2);
     await text('CPK calls: 1');
     await text('CPM calls: 1');
     await text('Page runs: 1');
@@ -102,7 +126,7 @@ const fs = require('node:fs');
     await scenario.click();
     await page.getByRole('option', { name: 'empty', exact: true }).click();
     await query('cpk').click();
-    await waitPlots(3);
+    await waitPlots(1);
     await clean();
     await page.getByRole('button', { name: 'Fixture full page reload', exact: true }).click();
     await text('Page runs: 4');
@@ -112,7 +136,7 @@ const fs = require('node:fs');
       'four period colors', 'lines split at period boundaries', 'zero count 100%', 'three months/four weeks',
       'fragment isolation and retained sibling result', 'failure safe UI', 'empty data', '1440/768/375 layouts',
       'wheel over chart scrolls page without zooming',
-      'summary and individual product charts in same expander with separate values',
+      'visible count and rate labels on summary and product charts', 'nested product expander with client-side tabs',
     ] }, null, 2));
     console.log('Capability trend browser E2E passed');
   } finally {
