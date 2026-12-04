@@ -7,6 +7,7 @@ import json
 from typing import Protocol
 
 import pandas as pd
+from src.shared_kernel.core.alert_history import alert_window_is_covered
 
 LOT_COLUMNS = ["超规 Lot ID", "异常 Code", "管控规格线", "实际不良率", "不良panel数", "入库时间", "阵列投入时间"]
 LOT_ATTRIBUTION_COLUMNS = ["defect_group", "factory"]
@@ -16,6 +17,8 @@ RESULT_SCHEMA_VERSION = 1
 TREND_ALERT_SCOPES = ("weekly",)
 LOT_RELEASE_KEYS = ["超规 Lot ID", "异常 Code", "入库时间"]
 LOT_RELEASE_COLUMNS = [*LOT_RELEASE_KEYS, "flag"]
+LOT_HISTORY_INCOMPLETE = "history_incomplete"
+TREND_HISTORY_ELIGIBLE = "history_eligible"
 TREND_RELEASE_KEYS = ["level", "defect_group", "defect_desc", "time_period", "period_scope"]
 RELEASE_KEYS = {"lot": LOT_RELEASE_KEYS, "trend": TREND_RELEASE_KEYS}
 
@@ -58,6 +61,7 @@ def merge_lot_release_controls(
 
 def merge_release_controls(
     kind: str, records: pd.DataFrame, decisions: pd.DataFrame | None, *, add_missing: bool = True,
+    default_flag: bool | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     keys = RELEASE_KEYS[kind]
     columns = [*keys, "flag"]
@@ -74,7 +78,7 @@ def merge_release_controls(
         new_keys = source[keys].drop_duplicates()
         existing = set(history[keys].itertuples(index=False, name=None))
         unseen = [key not in existing for key in new_keys.itertuples(index=False, name=None)]
-        additions = new_keys.loc[unseen].assign(flag=kind == "lot")
+        additions = new_keys.loc[unseen].assign(flag=(kind == "lot" if default_flag is None else default_flag))
         if history.empty:
             history = additions.reset_index(drop=True)
         elif not additions.empty:
@@ -225,9 +229,11 @@ class YieldAlertResults:
                                          check_freshness=check_freshness)
         if status != "ready":
             return PublishedYieldAlerts(status, frame, meta)
+        trend_history = kind == "trend" and meta.get("release_schema_version") == 2
+        select_week = kind == "lot" or trend_history
         monday = reference_date - timedelta(days=reference_date.weekday())
-        required_start = monday - timedelta(days=7) if kind == "lot" else reference_date
-        required_end = monday - timedelta(days=1) if kind == "lot" else reference_date
+        required_start = monday - timedelta(days=7) if select_week else reference_date
+        required_end = monday - timedelta(days=1) if select_week else reference_date
         if kind != "lot" and any(value is not None for value in (start_date, end_date, time_period)):
             raise ValueError("Date selections apply only to Lot results")
         if time_period is not None:
@@ -243,8 +249,12 @@ class YieldAlertResults:
             required_start, required_end = date.fromisoformat(start_date), date.fromisoformat(end_date)
             if required_start > required_end:
                 raise ValueError("Invalid Lot selection window")
-        start, end = pd.Timestamp(meta["coverage_start"]), pd.Timestamp(meta["coverage_end"])
-        if start > pd.Timestamp(required_start) or end < pd.Timestamp(required_end):
+        windows = [[pd.Timestamp(meta[key]).date().isoformat() for key in ("coverage_start", "coverage_end")]]
+        if kind == "lot" and meta.get("release_schema_version") == 2:
+            windows = meta.get("coverage_windows", windows)
+        elif trend_history:
+            windows = json.loads(meta["coverage_windows"])
+        if not alert_window_is_covered(windows, required_start.isoformat(), required_end.isoformat()):
             return PublishedYieldAlerts("uncovered", frame, meta)
         if kind == "lot" and not frame.empty:
             times = pd.to_datetime(frame["入库时间"], format="%Y/%m/%d", errors="coerce")
@@ -254,13 +264,28 @@ class YieldAlertResults:
                               & (times < pd.Timestamp(required_end) + pd.Timedelta(days=1))].reset_index(drop=True)
         if kind == "trend":
             frame = frame.loc[frame["period_scope"].isin(TREND_ALERT_SCOPES)].reset_index(drop=True)
-        if kind == "trend" and "is_current" in frame:
+        if trend_history:
+            year, week, _ = required_start.isocalendar()
+            frame = frame.loc[frame["time_period"].eq(f"{year}-W{week:02d}")
+                              & frame[TREND_HISTORY_ELIGIBLE].eq(True)]
+        elif kind == "trend" and "is_current" in frame:
             if not frame["is_current"].isin([True, False]).all():
                 raise ValueError("Invalid published current trend marker")
             frame = frame.loc[frame["is_current"].eq(True)].reset_index(drop=True)
         release_records = None
         release_evidence = False
-        if meta.get("release_schema_version") == 1:
+        if kind == "lot" and meta.get("release_schema_version") == 2:
+            if {"flag", LOT_HISTORY_INCOMPLETE} - set(frame):
+                raise ValueError("Missing Yield release controls")
+            release_records = frame.loc[frame["flag"].map(is_lot_released)
+                                        & frame[LOT_HISTORY_INCOMPLETE].eq(False)].reset_index(drop=True)
+            frame = release_records.drop(columns="flag")
+            release_evidence = True
+        elif trend_history:
+            release_records = frame.loc[frame["flag"].map(is_lot_released)].reset_index(drop=True)
+            frame = release_records.drop(columns="flag")
+            release_evidence = True
+        elif meta.get("release_schema_version") == 1:
             if not payload.get("controls_initialized") or "flag" not in frame:
                 raise ValueError("Missing Yield release controls")
             effective, _ = merge_release_controls(kind, frame, payload["decisions"])

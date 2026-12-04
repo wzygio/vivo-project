@@ -25,6 +25,7 @@ from src.inline_domain.application.shared.decoration_defaults import (
     persist_sheet_oos_decoration_outcome,
 )
 from src.inline_domain.application.shared.decoration_ports import SheetDecorationPort
+from src.shared_kernel.config import ConfigLoader
 
 
 @dataclass(frozen=True)
@@ -92,7 +93,9 @@ def prepare_sheet_oos_decoration(
             decoration_file_name,
             decoration_sheet_name,
         )
-        decoration = merge_detail_with_decoration_flags(detail, decisions)
+        decoration = merge_detail_with_decoration_flags(
+            detail, decisions, default_flag=ConfigLoader.get_default_decoration_flag(f"{scope or 'spc'}_oos"),
+        )
         refresh_reason = ""
     if scope == "spc":
         decisions = normalize_spc_decisions(decisions)
@@ -104,8 +107,9 @@ def prepare_sheet_oos_decoration(
                 if column in sheet_features_df.columns
             ]
             resolved_specs = sheet_features_df[spec_columns].drop_duplicates()
+        point_decisions = decisions if persist_files else pd.concat([decisions, decoration], ignore_index=True)
         decorated_points = apply_spc_point_decoration(
-            raw_measurements_df, resolved_specs, decisions,
+            raw_measurements_df, resolved_specs, point_decisions,
             point_policy=spc_point_policy,
         )
     else:

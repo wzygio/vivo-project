@@ -171,7 +171,9 @@ def test_yield_absent_publication_is_complete_empty_without_creating_sheets(publ
 def test_yield_partially_missing_existing_publication_is_not_reported_as_empty(published_files, missing_sheet):
     files = published_files
     path = files.paths[('yield_domain', 'lot_oos_results')]
-    sheets = pd.read_excel(path, sheet_name=None, dtype=object)
+    payload = published_files.yield_service().store.read_product("P1", "lot")
+    sheets = {"P1": payload["records"], "P1__flags": payload["decisions"],
+              "P1__meta": pd.DataFrame([{**payload["metadata"], "release_schema_version": 1}])}
     del sheets[missing_sheet]
     _write(path, sheets)
     before = _bytes(files)
@@ -221,8 +223,8 @@ def test_qtime_http_uses_covered_publication_after_rule_and_reference_changes(pu
 
 def _release_yield(files) -> None:
     path = files.paths[("yield_domain", "lot_oos_results")]
-    decisions = pd.read_excel(path, sheet_name="P1__flags", dtype=object).assign(flag=False)
-    assert excel_tools.replace_workbook_sheets(path, {"P1__flags": decisions}).written
+    records = pd.read_excel(path, sheet_name="P1", dtype=object).assign(flag=False)
+    assert excel_tools.replace_workbook_sheets(path, {"P1": records}).written
 
 
 @pytest.mark.parametrize('headers', ['blank', 'missing_flag', 'missing_identity', 'valid'])
@@ -317,22 +319,11 @@ def test_same_http_client_observes_station_and_lot_decisions(published_files, tm
     from io import BytesIO
     from src.indicator_domain import composition
     from src.indicator_domain.core.qtime.decoration import DECISION_COLUMNS
-    from src.indicator_domain.infrastructure.qtime.decoration_repository import QTimeDecorationRepository
 
     files = published_files
-    path = tmp_path / "station-decisions.xlsx"
-    repository = QTimeDecorationRepository(path)
-
-    def reader(*, workbook_reader=None):
-        result = files.qtime_service(workbook_reader=workbook_reader)
-        result.decisions_provider = QTimeDecorationRepository(path, workbook_reader=workbook_reader).load_decisions
-        return result
-
-    candidates = reader().store.read()["alerts_ARRAY"].assign(flag=True)
-    repository.initialize_decisions(candidates)
-    reader().publish("ARRAY", candidates, candidates.iloc[:0], {"status": "fresh", "refreshed_at": NOW.isoformat()},
-                     DAY, candidates=candidates)
-    monkeypatch.setattr(composition, "build_qtime_alert_results", reader)
+    repository = files.qtime_service().store
+    candidates = repository.read()["alerts_ARRAY"].assign(flag=True)
+    repository.migrate_decisions(candidates[DECISION_COLUMNS])
     yield_store = files.yield_service().store
     flags = pd.read_excel(BytesIO(yield_store.decision_workbook("P1", "lot")), sheet_name="P1__flags")
     with TestClient(files.app()) as client:
@@ -649,8 +640,6 @@ def test_missing_release_evidence_never_becomes_a_successful_empty_result(publis
         path = files.paths[("yield_domain", "lot_oos_results")]
         sheets = pd.read_excel(path, sheet_name=None, dtype=object)
         sheets["P1"] = sheets["P1"].drop(columns="flag")
-        sheets["P1__meta"] = sheets["P1__meta"].drop(columns="release_schema_version")
-        del sheets["P1__flags"]
     _write(path, sheets)
     before = _bytes(files)
     with TestClient(files.app()) as client:

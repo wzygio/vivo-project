@@ -20,6 +20,7 @@ from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository imp
     persist_sheet_oos_decoration,
 )
 from src.shared_kernel.utils.excel_tools import replace_workbook_sheets
+from src.shared_kernel.config import ConfigLoader
 
 
 def _sheet_features() -> pd.DataFrame:
@@ -116,6 +117,29 @@ def test_build_sheet_oos_detail_detects_sheet_extreme_oos() -> None:
     assert set(["factory", "prod_code", "step_id", "param_name", "sheet_id", "sheet_max", "sheet_min", "sheet_mean"]).issubset(
         detail.columns
     )
+
+
+def test_oos_and_ooc_defaults_are_independent_and_previews_match(tmp_path, monkeypatch):
+    from src.inline_domain.application.shared.sheet_oos_decoration_service import prepare_sheet_oos_decoration
+
+    monkeypatch.setattr(ConfigLoader, "get_project_root", lambda: tmp_path)
+    path = tmp_path / "config" / "global.yaml"
+    path.parent.mkdir()
+    path.write_text("decoration:\n  default_flags:\n    spc_oos: false\n", encoding="utf-8")
+    measurements, features = _raw_measurements(), _sheet_features()
+    preview = prepare_sheet_oos_decoration(measurements, features, tmp_path, persist_files=False, scope="spc")
+    assert preview.decoration_df["flag"].tolist() == [False, False]
+    assert preview.raw_measurements_df["param_value"].tolist() == measurements["param_value"].tolist()
+
+    initial = prepare_sheet_oos_decoration(measurements, features, tmp_path, scope="spc")
+    assert initial.decoration_df["flag"].tolist() == [False, False]
+    ooc = persist_sheet_oos_decoration(
+        tmp_path, build_sheet_oos_detail(features), "ooc.xlsx", scope="spc", alarm_type="ooc",
+    )
+    assert ooc["flag"].tolist() == [True, True]
+    path.write_text("decoration:\n  default_flags:\n    spc_oos: true\n", encoding="utf-8")
+    refreshed = prepare_sheet_oos_decoration(measurements, features, tmp_path, scope="spc")
+    assert refreshed.decoration_df["flag"].tolist() == [False, False]
 
 
 def test_apply_sheet_oos_decoration_clips_flagged_points_inside_specs_deterministically() -> None:

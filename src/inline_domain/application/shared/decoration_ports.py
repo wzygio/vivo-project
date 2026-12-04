@@ -55,6 +55,7 @@ class SheetDecorationPort(Protocol):
         decision_signature: str | None = None, now: datetime | None = None,
         force: bool = False,
         alarm_type: str | None = None,
+        default_flag: bool | None = None,
         parameter_column: str | None = None,
         exempt_param_name_contains: Iterable[str] | None = None,
     ) -> SheetOosPersistOutcome: ...

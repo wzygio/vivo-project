@@ -65,14 +65,16 @@ def normalize_lifetime_ledger(frame: pd.DataFrame) -> pd.DataFrame:
     return rows.reset_index(drop=True)
 
 
-def reconcile_lifetime_ledger(existing: pd.DataFrame, evaluations: pd.DataFrame) -> pd.DataFrame:
+def reconcile_lifetime_ledger(
+    existing: pd.DataFrame, evaluations: pd.DataFrame, *, default_flag: bool = False,
+) -> pd.DataFrame:
     """Refresh the measurement at its current spec time while preserving manual decisions."""
     previous = normalize_lifetime_ledger(existing).set_index(LIFETIME_KEY_COLUMNS)
     current = normalize_lifetime_ledger(evaluations.loc[:, list(LIFETIME_ALERT_COLUMNS)])
     current = current.set_index(LIFETIME_KEY_COLUMNS)
     matched = current.index.isin(previous.index)
     updated = current.loc[matched | current['本期状态'].eq('超规')].copy()
-    updated['Flag'] = previous['Flag'].reindex(updated.index, fill_value=False)
+    updated['Flag'] = previous['Flag'].reindex(updated.index, fill_value=default_flag)
     history = previous.loc[~previous.index.isin(updated.index)].assign(本期状态='未判定')
     order = previous.index.union(updated.index, sort=False)
     return pd.concat([updated, history]).reindex(order).reset_index().loc[:, list(LIFETIME_LEDGER_COLUMNS)]

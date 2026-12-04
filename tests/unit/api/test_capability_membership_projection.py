@@ -10,7 +10,7 @@ import pytest
 
 from api.anomaly.main import create_app
 from api.anomaly.schemas import AnomalyQuery
-from api.anomaly.service import PublishedAnomalyService, ResultUnavailable
+from api.anomaly.service import PublishedAnomalyService
 from api.anomaly.settings import ApiClient, ApiSettings
 
 
@@ -107,19 +107,19 @@ def test_hidden_or_unauthorized_project_never_accesses_members():
 
 
 @pytest.mark.parametrize('members', [None, [], [''], [' '], [1], [None], 'S1'])
-def test_missing_or_invalid_members_are_unavailable(members):
-    with pytest.raises(ValueError):
-        service([capability_row()], lambda *_: members).read(
-            AnomalyQuery(product='P1', sub_domain='SPC', event_type='CPK'), ('ARRAY',), DAY)
+def test_missing_or_invalid_members_keep_the_capability_record(members):
+    row, = service([capability_row()], lambda *_: members).read(
+        AnomalyQuery(product='P1', sub_domain='SPC', event_type='CPK'), ('ARRAY',), DAY)
+    assert row['对象编号'] is None and row['指标值'] == 1.2
 
 
 def test_no_membership_dependency_cannot_return_a_synthetic_project_number():
-    with pytest.raises(ResultUnavailable, match='membership'):
-        service([capability_row()], None).read(
-            AnomalyQuery(product='P1', sub_domain='SPC', event_type='CPK'), ('ARRAY',), DAY)
+    row, = service([capability_row()], None).read(
+        AnomalyQuery(product='P1', sub_domain='SPC', event_type='CPK'), ('ARRAY',), DAY)
+    assert row['对象编号'] is None
 
 
-def test_membership_failure_discards_the_entire_source_and_hides_details():
+def test_unexpected_projection_failure_discards_the_source_and_hides_details():
     def members(query, row):
         if row['param_name'] == 'BROKEN':
             raise ValueError('private-membership-path')
@@ -179,8 +179,10 @@ def test_openapi_distinguishes_capability_member_lists_and_default_spec_boundary
     schemas = document['components']['schemas']
     capability = schemas['CapabilityRecord']['properties']
     anomaly = schemas['AnomalyRecord']['properties']
-    assert document['info']['version'] == '1.4.0'
-    assert capability['对象编号']['type'] == 'array'
-    assert capability['对象编号']['items']['type'] == 'string'
+    assert document['info']['version'] == '1.5.0'
+    assert '片号不可用时为 null' in document['info']['description']
+    variants = {item['type']: item for item in capability['对象编号']['anyOf']}
+    assert set(variants) == {'array', 'null'}
+    assert variants['array']['items']['type'] == 'string'
     assert anomaly['对象编号']['type'] == 'string'
     assert capability['命中边界']['type'] == 'string' and capability['命中边界']['default'] == 'spec'

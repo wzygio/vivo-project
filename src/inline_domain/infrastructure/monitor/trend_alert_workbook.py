@@ -6,6 +6,7 @@ import pandas as pd
 from src.inline_domain.infrastructure.monitor.excel_alarm_store import read_cached_alarm_workbook
 from src.inline_domain.infrastructure.shared.alert_decisions import decision_rows, normalize_decision_keys
 from src.inline_domain.core.shared.sheet_oos_decoration import get_decision_sheet_name
+from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.core.decoration_flags import parse_decoration_flag
 from src.shared_kernel.infrastructure.file_lock import publication_lock
 from src.shared_kernel.utils.excel_tools import read_workbook_sheets, replace_workbook_sheets
@@ -45,7 +46,8 @@ class TrendAlertWorkbook:
             old = decision_rows(frames, product, keys, False)
             frames[get_decision_sheet_name(product)] = old
             frames[product] = evaluation
-            ledger = decision_rows(frames, product, keys, False)
+            module = "aoi_rs_trend" if "rs_code" in keys else "aoi_tt_trend"
+            ledger = decision_rows(frames, product, keys, ConfigLoader.get_default_decoration_flag(module))
             outcome = replace_workbook_sheets(self.path, {product: with_trend_flags(evaluation, ledger), "__meta__": meta,
                 get_decision_sheet_name(product): ledger})
             if not outcome.written:

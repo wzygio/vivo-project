@@ -13,8 +13,13 @@ def test_composition_runs_each_real_boundary_once_for_complete_scope(monkeypatch
     calls=[]
     products=('P1','P2')
     day=date(2026,11,12)
-    def inline(product,reference):
+    from src.shared_kernel.config import ConfigLoader
+    monkeypatch.setattr(ConfigLoader, 'load_domain_config', lambda domain, submodule: {
+        'inspection': {'spc_sheet_membership_weeks': 3},
+    })
+    def inline(product,reference, *, sheet_membership_weeks):
         assert reference==day
+        assert sheet_membership_weeks == 3
         calls.append(('inline',product))
         return [{'module':m,'product':product,'status':'success'} for m in ('spc','ctq','aoi_tt','aoi_rs')]
     def one(module,product=None):
@@ -33,6 +38,18 @@ def test_composition_runs_each_real_boundary_once_for_complete_scope(monkeypatch
     assert {(r['module'],r.get('product','')) for r in report['outcomes']}==required_keys(products)
     assert calls==[('inline','P1'),('inline','P2'),('yield','P1'),('yield','P2'),
                    ('qtime',None),('auxiliary',products)]
+
+
+@pytest.mark.parametrize('value', [0, True, '2', None])
+def test_composition_rejects_invalid_membership_week_count(monkeypatch, value):
+    from api.inspection.composition import build_jobs
+    from src.shared_kernel.config import ConfigLoader
+
+    monkeypatch.setattr(ConfigLoader, 'load_domain_config', lambda *args: {
+        'inspection': {'spc_sheet_membership_weeks': value},
+    })
+    with pytest.raises(ValueError, match='spc_sheet_membership_weeks'):
+        build_jobs(('P1',), date(2026, 12, 4))
 
 
 def test_cli_check_does_not_build_producers_or_write_receipts(monkeypatch,tmp_path,capsys):

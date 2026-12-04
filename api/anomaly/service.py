@@ -30,7 +30,7 @@ def _released(value: Any) -> bool:
 class PublishedAnomalyService:
     def __init__(self, *, source_reader: Callable, hidden: Callable, metadata: Any,
                  capability_hidden: Callable | None = None,
-                 sheet_membership: Callable[[AnomalyQuery, dict], list[str]] | None = None) -> None:
+                 sheet_membership: Callable[[AnomalyQuery, dict], list[str] | None] | None = None) -> None:
         self._source_reader = source_reader
         self._hidden = hidden
         self._metadata = metadata
@@ -91,10 +91,12 @@ class PublishedAnomalyService:
             if query.layer and query.layer != enriched['layer']:
                 continue
             if capability:
-                if self._sheet_membership is None:
-                    raise ResultUnavailable('Capability Sheet membership unavailable')
-                members = normalize_sheet_ids(self._sheet_membership(query, row))
-                if query.entity_id and query.entity_id not in members:
+                members = self._sheet_membership(query, row) if self._sheet_membership is not None else None
+                try:
+                    members = normalize_sheet_ids(members) if members is not None else None
+                except ValueError:
+                    members = None
+                if query.entity_id and (members is None or query.entity_id not in members):
                     continue
                 normalized = {**normalized, 'entity_id': members}
             record_model = CapabilityRecord if capability else AnomalyRecord

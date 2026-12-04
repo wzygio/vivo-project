@@ -10,7 +10,7 @@ from src.indicator_domain import composition
 
 
 @pytest.mark.parametrize("action", [None, False, "Delete"])
-def test_approved_specification_drives_original_decoration_and_chart(monkeypatch, action):
+def test_approved_specification_drives_original_decoration_and_chart(tmp_path, monkeypatch, action):
     class Facts:
         def fetch_details(self, query):
             return pd.DataFrame([
@@ -30,7 +30,12 @@ def test_approved_specification_drives_original_decoration_and_chart(monkeypatch
             ])
 
     monkeypatch.setattr(composition, "build_qtime_repository", lambda _db: Facts())
-    monkeypatch.setattr(composition, "QTimeDecorationRepository", lambda _path: Decisions())
+    monkeypatch.setattr(composition.ConfigLoader, "get_domain_resource_path",
+                        lambda _domain, key, *_a: tmp_path / f"{key}.xlsx")
+    monkeypatch.setattr(composition.ConfigLoader, "load_domain_config", lambda *_a: {
+        "qtime": {"spec_overrides": {"ARRAY/1A200/21100": 200}, "constrain_display": True},
+    })
+    monkeypatch.setattr(composition.QTimeAlertWorkbook, "load_decisions", Decisions.load_decisions)
     service = composition.build_qtime_service(object())
     value = service.get_current_monitoring(
         shop="ARRAY", step_descriptions=("1A200->21100",), as_of=date(2026, 11, 2),

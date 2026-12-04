@@ -37,7 +37,7 @@ API 与 Streamlit 报表独立运行。关闭报表页面不等于关闭 API；�
 
 异常查询服务及部署脚本集中在 `api/anomaly/`。已有计划任务和登录快捷方式可通过 `tools/` 中的兼容入口调用迁移后的服务。
 
-在项目根目录双击 [start_anomaly_api.cmd](../../../start_anomaly_api.cmd)。它会调用 [PowerShell 启动脚本](../../../api/anomaly/start_anomaly_api.ps1)，自动定位项目虚拟环境，并复用 [后台托管工具](../../../api/anomaly/anomaly_api_service.py)。不需要先激活环境，也不需要管理员权限。
+在项目根目录双击 [start_anomaly_api.cmd](../../../../start_anomaly_api.cmd)。它会调用 [PowerShell 启动脚本](../../../../api/anomaly/start_anomaly_api.ps1)，自动定位项目虚拟环境，并复用 [后台托管工具](../../../../api/anomaly/anomaly_api_service.py)。不需要先激活环境，也不需要管理员权限。
 
 启动脚本执行以下操作：
 
@@ -47,7 +47,7 @@ API 与 Streamlit 报表独立运行。关闭报表页面不等于关闭 API；�
 
 **每次双击都会重启已有 API，并加载当前磁盘上的代码和部署授权。** 重启会短暂中断调用，旧分页游标会失效。成功后 API 在后台运行，关闭启动窗口不会停止服务；脚本保留已有密钥和监听配置，不安装依赖。
 
-本机计划任务 `3.天柱北极星专项报表` 每天 07:00 和 13:00 依次执行 Streamlit 和 API 重启。第二个动作直接运行同一 PowerShell 脚本，适用于无人操作的计划任务。[任务动作与运行条件](../../design/shared_kernel/shared/data-flow-infrastructure-refresh.md)
+本机计划任务 `3.天柱北极星专项报表` 每天 07:00 和 13:00 依次执行 Streamlit 和 API 重启。第二个动作直接运行同一 PowerShell 脚本，适用于无人操作的计划任务。[任务动作与运行条件](../../../design/shared_kernel/shared/data-flow-infrastructure-refresh.md)
 
 缺少或无效配置、部署身份不一致时，在停止旧实例前报错；旧进程无法清理时，不启动第二套服务。端口被其它程序占用时不会结束对方进程。旧实例已经停止而新实例启动失败时，API 可能暂时不可用，按第 7 节检查日志后重试。
 
@@ -228,7 +228,7 @@ uv run --no-sync python tools/fetch_sheet_anomalies.py
 ]
 ```
 
-产品实际可查询范围是调用方授权与项目启用产品的交集。模板见 [api-clients.example.json](../../../config/api-clients.example.json)，全零摘要和虚构产品不能直接使用。首次配置优先使用前面的设置窗口；新增调用方由维护者生成独立摘要并按需授权。
+产品实际可查询范围是调用方授权与项目启用产品的交集。模板见 [api-clients.example.json](../../../../config/api-clients.example.json)，全零摘要和虚构产品不能直接使用。首次配置优先使用前面的设置窗口；新增调用方由维护者生成独立摘要并按需授权。
 
 API 每次鉴权读取本进程环境。编辑外部终端环境或磁盘部署配置不会自动更新已运行的工作进程，需要维护者安排重启。不要把原始密钥写入 Git、业务 YAML、URL、日志或浏览器前端源码。
 
@@ -282,7 +282,7 @@ uv run --no-sync python -m uvicorn api.anomaly.main:create_app --factory --host 
 
 服务启动不代表来源就绪。请确认启用产品、公开政策、发布有效性、必要字段和人工释放决定都满足要求。公开政策缺失或无法读取时，接口不会输出该来源的数据。
 
-资源路径由 [全局配置](../../../config/global.yaml) 的 `resources` 统一解析，维护工作簿需要保留。客户端不能提交文件路径或工作表名。
+资源路径由 [全局配置](../../../../config/global.yaml) 的 `resources` 统一解析，维护工作簿需要保留。客户端不能提交文件路径或工作表名。
 
 ### 5.1 初始化本地元数据
 
@@ -341,7 +341,7 @@ Q-Time 的“发生站点”和层别均采用**起点 `f_step`**，所以必须
 
 ### 5.3 Yield 自动厂别与空层别
 
-Yield Lot超规在原有计算与发布流程中保存`defect_group`和`factory`，API直接读取发布的`factory`，不再维护或查询`Yield归属`。映射在 [global.yaml](../../../config/global.yaml) 中配置：
+Yield Lot超规在原有计算与发布流程中保存`defect_group`和`factory`，API直接读取发布的`factory`，不再维护或查询`Yield归属`。映射在 [global.yaml](../../../../config/global.yaml) 中配置：
 
 ```yaml
 data_source:
@@ -364,7 +364,7 @@ data_source:
 
 Inline OOS／OOC 沿用各自现有维护工作簿的 Flag。Q-Time 沿用原有人工决策台账；新的发布结果保留明确的 False 证据。旧 Q-Time 结果没有该证据时，需要正常 Q-Time 报表生产重新发布，API 不会在读取时补 False。
 
-Yield 的持久决定位于 Lot 结果工作簿的 `<产品>__flags` 工作表。对已有、尚未初始化控制的产品显式执行：
+旧格式的 Yield 决定位于 Lot 结果工作簿的 `<产品>__flags`。迁移后的产品页同时保存历史超规及 `flag`。对现有 Lot 工作簿执行以下产品级命令会迁移该产品，在正式切换窗口安排：
 
 ```powershell
 uv run --no-sync python tools/initialize_yield_alert_controls.py --product PRODUCT_DEMO
@@ -372,9 +372,9 @@ uv run --no-sync python tools/initialize_yield_alert_controls.py --product PRODU
 
 `PRODUCT_DEMO` 是虚构示例，执行时替换为已启用且已有发布结果的产品。命令不查询数据库、不运行 Yield 分析，也不刷新原发布时间；不存在发布结果时不能凭空初始化成功。
 
-`<产品>__flags` 包含“超规 Lot ID”“异常 Code”“入库时间”“flag”。稳定键是前面三列，日期规范为 `YYYY/MM/DD`；产品由工作表归属确定。新异常默认 `True`，只有操作人员确认需要释放的键才改为 `False`。在 Yield 预警中心维护三态 `True`、`False`、`Delete`。只有本期符合预警条件且明确为 `False` 的记录可以发布。
+`超规 Lot ID`、`异常 Code` 和 `入库时间` 是稳定键，日期规范为 `YYYY/MM/DD`。新键由自动发布写入 `True`，管理员可主动提交 `True`、`False` 或 `Delete`。读取时只返回查询日期内完整且明确放行的记录。
 
-维护权威决定表，而不是只修改生成结果表中的同名列。正常发布会在文件锁内合并决定，保留人工历史和其他产品；本期不再出现的旧决定不会因此被删除。保存决定后读取会应用有效决定；若原发布已过期或失败，仍需原报表正常更新，编辑 Flag 不会延长数据有效期。
+迁移后主表的 `flag` 是有效决定，自动重算保留原值并持续保留旧记录。编辑 Flag 不会延长数据覆盖及有效期。Q-Time 迁移后的决定保存在 `qtime_alerts.xlsx`，原决策文件仅供迁移前的旧版读取。[历史更新流程](data-flow-anomaly-api.md#22-yield-lot-和-q-time-超规历史)
 
 ### 5.5 接入 CPK／CPM 周度不达项
 
@@ -392,9 +392,11 @@ API 1.4.0 可在原地址查询 SPC 的 `CPK`／`CPM` 事件，并返回对应�
 
 2026-11-04 已获明确授权并完成正式部署：先保留 `compliance_config.xlsx.before-api-cpm-policy-20261104.bak`，仅新增 CPM 行并复制 CPK 的7个产品设置，核对原单元格保留。M626、M678、M673、Z517、Z576、Z553 按原规则公开，Z571 保持隐藏；两行之后可独立维护。
 
-此前正式 1.2.0 的台账与分页验收见 [能力扩展验收记录](../../../docs/ADR/0040-api-capability-deployment-2026-11-04.md)。1.3.0 将能力对象编号从项目摘要改为片号数组，调用方需要按新形状处理；边界默认值变为 `spec`。现场版本以带凭证读取 `/openapi.json` 的 `info.version` 为准。
+此前正式 1.2.0 的台账与分页验收见 [能力扩展验收记录](../../../../docs/ADR/0040-api-capability-deployment-2026-11-04.md)。1.3.0 将能力对象编号从项目摘要改为片号数组，调用方需要按新形状处理；边界默认值变为 `spec`。现场版本以带凭证读取 `/openapi.json` 的 `info.version` 为准。
 
-当前 8890 正式服务已于 2026-11-04 加载 1.4.0，部署配置原字节、密钥和授权保持一致。M626／SPC 省略事件时返回 CPK、CPM 共 2 项，与四类事件分别查询后的合并结果完全一致；全部授权产品的零参数查询也通过逐项对照，24 个缺资料的产品／分类／事件组合仍明确标记在 `failed_sources`，不会被当成有效空结果。见 [默认全选验收记录](../../../docs/ADR/0041-api-default-events-delivery-2026-11-04.md)。此前完整片号核对见 [片号优化验收记录](../../../docs/ADR/0042-api-sheet-membership-delivery-2026-11-04.md)。
+2026-11-04 部署 1.4.0 时核对了省略事件的全选行为和完整片号列表。[默认全选验收记录](../../../../docs/ADR/0041-api-default-events-delivery-2026-11-04.md) · [片号优化验收记录](../../../../docs/ADR/0042-api-sheet-membership-delivery-2026-11-04.md)
+
+2026-12-04 经授权重启 8890 并加载 1.5.0，部署配置的文件内容校验一致。使用正式 API 查询 2026-01-01 至 2026-12-31，SPC 返回 CPK 62 条、CPM 51 条，两个查询均为 `complete=true`。片号不可用的历史项目仍计入异常明细。[更新与查询规则](data-flow-anomaly-api.md#21-spc-周片号更新与历史查询)
 
 ### 5.6 初始化／同步 SPC 周度片号
 
@@ -406,11 +408,11 @@ uv run --no-sync python tools/sync_spc_sheet_membership.py --product M626
 
 这条命令调用与 SPC 页面相同的正常报表流程，默认读取上月 1 日至今天的点位，并正常维护能力结果、同步片号快照。它可能连接数据库，属于维护操作；不会修改 API 授权或主动把未释放项目改为释放。不指定 `--product` 时处理全部启用产品，也可重复指定多个产品。仅检查产品和日期、不读取业务资料时，加 `--check`。
 
-已有 SPC 页面正常生成后会自动同步，无需在每次 API 调用前执行。新快照位于 `data/inline_domain/spc/sheet_membership/`，按产品和完整 ISO 周保存，是可重新生成的数据；不要改动原始点位快照或维护工作簿来伪造片号。时间前推、日期排除或物理过滤规则变更后需正常重新生成，HTTP 不会继续使用不匹配的旧成员资料。
+定时巡检按配置发布最近的完整周，日常查询直接复用。快照位于 `data/inline_domain/spc/sheet_membership/`，按产品和完整 ISO 周保存，是可重新生成的数据。时间前推、日期排除或物理过滤规则变更后，按需要重新生成受影响的周。[定时更新规则](data-flow-anomaly-api.md#21-spc-周片号更新与历史查询)
 
 需要补历史周时，可指定 `--reference-date YYYY-MM-DD`：该日期的上一 ISO 周是能力统计周。例如补 2026-W41，可使用 `--reference-date 2026-10-12`。`--start-date` 可调整点位起点，必须覆盖目标周，窗口最多 93 天。历史结果能否补齐仍取决于源资料覆盖；资料不足明确报错，不把缺失解释为没有片号。
 
-验证时检查：`对象类型=capability`、`对象编号` 为非空数组、片号属于对应产品／厂别／站点／参数和统计周；按其中一个片号查询，应返回同一项目的完整名单。单片和 Lot 的对象编号仍为字符串。片号资料缺失／不匹配时，来源按既有规则返回 `result_unavailable`。
+验证能力记录时检查 `对象类型=capability`。可用片号应属于对应产品、厂别、站点、参数和统计周。按其中一个片号查询，应返回整个项目的完整名单。片号不可用的记录仍返回，`对象编号` 为 `null`。单片和 Lot 的对象编号仍为字符串。
 
 ## 6. 日志、文件与运行限制
 
@@ -445,7 +447,7 @@ uv run --no-sync python tools/sync_spc_sheet_membership.py --product M626
 
 不要用假站点、统一修改全部释放标记或删除元数据来绕过不可用状态。错误反馈应包含时间、状态码及 `X-Request-ID`，不包含密钥。
 
-本说明描述部署方法，当前在线状态需重新检查。当前 1.4.0 更新、默认全选及密钥自动填入验证见 [默认全选验收记录](../../../docs/ADR/0041-api-default-events-delivery-2026-11-04.md)。
+本说明描述部署方法，当前在线状态需重新检查。当前 1.4.0 更新、默认全选及密钥自动填入验证见 [默认全选验收记录](../../../../docs/ADR/0041-api-default-events-delivery-2026-11-04.md)。
 
 ### 7.1 2026-11-11：21 个失败来源的核查
 

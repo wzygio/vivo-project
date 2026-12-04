@@ -8,10 +8,12 @@ import pandas as pd
 
 from src.yield_domain.application.alert_results import (
     RESULT_COLUMNS,
+    TREND_HISTORY_ELIGIBLE,
     YieldAlertResults,
     is_lot_released,
     merge_release_controls,
 )
+from src.shared_kernel.core.alert_history import alert_window_is_covered
 
 NO_ANOMALIES = "无异常波动，无新增异常，无新增超规lot"
 _ALERT_KINDS = ("trend", "lot")
@@ -70,13 +72,18 @@ def _read_week(
     status = results.publication_status(product, kind, frame, meta)
     if status != "ready":
         raise WeeklyPublicationUnavailable(product, kind, status)
-    start, end = (pd.Timestamp(meta[key]) for key in ("coverage_start", "coverage_end"))
-    if not (start <= pd.Timestamp(week.start) and end >= pd.Timestamp(week.end)):
+    windows = [[pd.Timestamp(meta[key]).date().isoformat() for key in ("coverage_start", "coverage_end")]]
+    trend_history = kind == "trend" and meta.get("release_schema_version") == 2
+    if trend_history:
+        windows = json.loads(meta["coverage_windows"])
+    if not alert_window_is_covered(windows, week.start.isoformat(), week.end.isoformat()):
         raise WeeklyPublicationUnavailable(product, kind, "coverage")
     rows = _previous_week_rows(frame, kind, week)
+    if trend_history:
+        rows = rows.loc[rows[TREND_HISTORY_ELIGIBLE].eq(True)]
     if rows.empty:
         return empty
-    if payload["decisions"] is not None:
+    if payload["decisions"] is not None and not trend_history:
         rows, _ = merge_release_controls(kind, rows, payload["decisions"], add_missing=False)
     if "flag" not in rows:
         return empty

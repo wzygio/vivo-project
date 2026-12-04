@@ -28,6 +28,10 @@ The user approved three P0 changes in the revised [performance report](../dev_do
 - Unchanged publication skips rewriting; publication and source TTL are both checked. The existing daily JSON snapshot remains a status summary.
 - Existing detail charts can still trigger report data loads after a red cell is selected. They are outside this P0 status optimization.
 
+## 2026-12-04 Follow-up
+
+Parts, IJP, evaporation IQC and Yield trends store flags alongside their historical alert facts. Parts selects the successful inspection date, and the other three select the preceding completed ISO week. New decisions default to False and existing decisions survive automatic refresh. The migration retains identity-only trend history without creating measurements. Publication metadata remains file-only evidence and the public projection excludes internal Flag and history columns. [Shared decoration contract](../../references/design/shared_kernel/architecture-data-decoration.md)
+
 ## Verification
 
 Focused tests cover report-page publication before Sheet failure, independent result failures, zero alerts, metadata/TTL validation, parse reuse, cold-process reads, concurrent publishers, and warmup output. No production database reads or maintained workbook writes are required for these tests. Operational rules and exact test routes belong to [Yield result rules](../../references/domain/yield_domain/shared/rules-yield-alert-results.md).

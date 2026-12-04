@@ -5,6 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.equipment_domain.core.parts_alerts import PARTS_PUBLIC_COLUMNS
+from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.alert_decision_sheet import AlertDecisionSheet
 from src.shared_kernel.infrastructure.alert_workbook import edit_alert_workbook, snapshot_metadata
 
@@ -48,9 +49,12 @@ class PartsAlertWorkbook:
         verify_sheet = '__meta__' if alerts.empty else PARTS_DECISIONS.sheet
         with edit_alert_workbook(self.path, verify_sheet, preserve_text=True) as sheets:
             public = alerts.reindex(columns=PARTS_PUBLIC_COLUMNS)
+            scope = {'as_of_date': as_of_date, 'last_update': last_update}
             if len(public) or has_parts_alert_history(sheets):
-                public = PARTS_DECISIONS.publish(sheets, public)
+                public = PARTS_DECISIONS.publish(
+                    sheets, public, scope, default_flag=ConfigLoader.get_default_decoration_flag("parts"),
+                )
             sheets['__meta__'] = snapshot_metadata(
-                {'as_of_date': as_of_date, 'last_update': last_update}, len(public),
+                scope, len(public),
             ).assign(candidate_count=len(alerts))
         return public

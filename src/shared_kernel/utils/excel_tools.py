@@ -236,6 +236,8 @@ def read_workbook_sheets(xlsx_path: Path, *, preserve_text: bool = False) -> dic
 def replace_workbook_sheets(
     xlsx_path: Path,
     sheets: Mapping[str, pd.DataFrame],
+    *,
+    remove_sheets: tuple[str, ...] = (),
 ) -> WorkbookWriteResult:
     """在一次工作簿提交中原子替换（或新建）多个 sheet，保留其他 sheet。
 
@@ -259,18 +261,22 @@ def replace_workbook_sheets(
         WorkbookWriteResult，调用方必须显式检查 written
     """
     with _workbook_write_lock:
-        return _replace_workbook_sheets_locked(xlsx_path, sheets)
+        return _replace_workbook_sheets_locked(xlsx_path, sheets, remove_sheets=remove_sheets)
 
 
 def _replace_workbook_sheets_locked(
     xlsx_path: Path,
     sheets: Mapping[str, pd.DataFrame],
+    *,
+    remove_sheets: tuple[str, ...] = (),
 ) -> WorkbookWriteResult:
     """replace_workbook_sheets 的实际实现（调用方需已持有 _workbook_write_lock）。"""
     import openpyxl
     from openpyxl.utils.dataframe import dataframe_to_rows
 
     target_sheets = tuple(sheets.keys())
+    if set(remove_sheets).intersection(target_sheets):
+        raise ValueError("Cannot replace and remove the same workbook sheet")
     if not target_sheets:
         return WorkbookWriteResult(
             written=False, path=xlsx_path, updated_sheets=(), error="未提供需要写入的 sheet"
@@ -311,6 +317,8 @@ def _replace_workbook_sheets_locked(
                 )
             for name, df in sheets.items():
                 all_sheets[name] = df
+            for name in remove_sheets:
+                all_sheets.pop(name, None)
             with pd.ExcelWriter(tmp_path, engine="openpyxl") as writer:
                 for name, sheet_df in all_sheets.items():
                     sheet_df.to_excel(writer, index=False, sheet_name=name)
@@ -319,6 +327,9 @@ def _replace_workbook_sheets_locked(
                 # 正式文件不存在：新建工作簿
                 wb = openpyxl.Workbook()
                 wb.remove(wb.active)
+            for name in remove_sheets:
+                if name in wb.sheetnames:
+                    del wb[name]
             for name, df in sheets.items():
                 if name in wb.sheetnames:
                     del wb[name]
@@ -328,7 +339,7 @@ def _replace_workbook_sheets_locked(
             wb.save(tmp_path)
 
         # 回读临时文件验证：目标 sheet 存在且表头/行列数符合预期
-        verify_error = _verify_temp_workbook(tmp_path, sheets)
+        verify_error = _verify_temp_workbook(tmp_path, sheets, remove_sheets=remove_sheets)
         if verify_error is not None:
             return WorkbookWriteResult(
                 written=False, path=xlsx_path, updated_sheets=(), error=verify_error
@@ -382,7 +393,7 @@ def _replace_workbook_sheets_locked(
 
 
 def _verify_temp_workbook(
-    tmp_path: Path, sheets: Mapping[str, pd.DataFrame]
+    tmp_path: Path, sheets: Mapping[str, pd.DataFrame], *, remove_sheets: tuple[str, ...] = ()
 ) -> str | None:
     """回读临时工作簿验证目标 sheet 存在且表头/行列数符合预期；失败返回错误信息。"""
     import openpyxl
@@ -392,6 +403,8 @@ def _verify_temp_workbook(
     except Exception as exc:
         return f"临时工作簿回读验证失败: {exc}"
     try:
+        if set(remove_sheets).intersection(wb.sheetnames):
+            return "临时工作簿验证失败：仍包含已移除的工作表"
         for name, df in sheets.items():
             if name not in wb.sheetnames:
                 return f"临时工作簿验证失败: 目标 sheet [{name}] 缺失"

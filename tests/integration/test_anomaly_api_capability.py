@@ -271,16 +271,26 @@ def test_explicit_oos_retains_original_sheet_json_shape(capability_files):
 
 
 @pytest.mark.parametrize('event', ['CPK', 'CPM'])
-def test_capability_missing_member_snapshot_is_unavailable_without_fabricating_ids(capability_files, event):
+@pytest.mark.parametrize('snapshot_state', ['absent', 'invalid'])
+def test_annual_capability_query_keeps_history_with_missing_membership(capability_files, event, snapshot_state):
     files = capability_files
-    for path in files.membership_path.rglob('*.json'):
-        path.unlink()
+    old_week = files.membership_path / 'P1' / '2026-W43.json'
+    if snapshot_state == 'absent':
+        old_week.unlink()
+    else:
+        old_week.write_text('{invalid', encoding='utf-8')
+    params = {'event_type': event, 'start_date': '2026-01-01', 'end_date': '2026-12-31'}
     with TestClient(files.app()) as client:
-        response = client.get('/api/v1/sheet-anomalies', headers=HEADERS, params={'event_type': event})
-    assert response.status_code == 503
-    assert response.json()['error']['failed_sources'] == [
-        dict(product='P1', sub_domain='SPC', event_type=event, code='result_unavailable')]
-    assert 'capability:' not in response.text and 'PPA_X' not in response.text
+        response = client.get('/api/v1/sheet-anomalies', headers=HEADERS, params=params)
+        filtered = client.get('/api/v1/sheet-anomalies', headers=HEADERS, params={**params, 'entity_id': '00003'})
+    assert response.status_code == 200
+    body = response.json()
+    assert body['meta']['complete'] is True and body['meta']['failed_sources'] == []
+    weeks = {row['统计周期']: row['对象编号'] for row in body['data']}
+    assert weeks['2026-W43'] is None
+    assert weeks['2026-W44']
+    assert filtered.status_code == 200
+    assert filtered.json()['meta']['complete'] is True and filtered.json()['data'] == []
 
 
 def test_http_reads_published_members_without_comparing_statistical_spans(capability_files):

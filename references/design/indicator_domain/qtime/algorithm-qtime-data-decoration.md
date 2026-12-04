@@ -13,6 +13,8 @@
 [数据修饰架构](../../inline_domain/shared/architecture-data-decoration.md)及
 [ADR-0023](../../../../docs/ADR/0023-qtime-local-source-snapshot-and-decoration-boundary.md)。
 
+迁移后的 Q-Time 只使用 `qtime_alerts.xlsx`，每个厂别的 `alerts_<厂别>` 保存历史超规及行内 `flag`。程序只在新键写入 `TRUE`，原键保留已有值。旧台账只有业务键、缺少明细和厂别证据的记录保存在同一工作簿的 `alerts_unassigned`，补齐明细后随原 Flag 并入对应厂别。默认读取按 `timekey` 筛选上一完整 ISO 周，历史查询仍需发布覆盖。迁移前继续读取旧格式及原决策文件。
+
 ## 输入、业务键与结果
 
 | 对象 | 字段 / 含义 |

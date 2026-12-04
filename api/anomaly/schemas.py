@@ -45,7 +45,7 @@ class AnomalyQuery(BaseModel):
     entity_type: Literal['sheet', 'lot', 'capability'] | None = None
     entity_id: str | None = Field(
         default=None, min_length=1, max_length=128,
-        description='Sheet/Lot 编号；CPK/CPM 按 Sheet ID 成员匹配，返回该项目的完整编号列表。',
+        description='Sheet/Lot 编号；CPK/CPM 按可用的 Sheet ID 成员匹配，缺少片号的项目不匹配。',
     )
     limit: int | None = Field(default=None, ge=1, le=500)
     cursor: str | None = Field(default=None, min_length=1, max_length=2048)
@@ -123,9 +123,9 @@ class CapabilityRecord(_PublicRecordBase):
 
     event_type: Literal['CPK', 'CPM'] = Field(alias='异常事件')
     entity_type: Literal['capability'] = Field(alias='对象类型')
-    entity_id: list[str] = Field(
+    entity_id: list[str] | None = Field(
         alias='对象编号', min_length=1,
-        description='同产品、厂别、站点、参数及统计周内全部 Sheet ID，去重后按文本升序排列。',
+        description='同产品、厂别、站点、参数及统计周内全部 Sheet ID，去重后按文本升序排列。片号资料不可用时为 null。',
     )
     metric_value: float = Field(alias='指标值', allow_inf_nan=False)
     lower_bound: float = Field(alias='达标下限', allow_inf_nan=False)
@@ -136,8 +136,8 @@ class CapabilityRecord(_PublicRecordBase):
 
     @field_validator('entity_id', mode='before')
     @classmethod
-    def complete_sheet_membership(cls, value: object) -> list[str]:
-        return normalize_sheet_ids(value)
+    def complete_sheet_membership(cls, value: object) -> list[str] | None:
+        return normalize_sheet_ids(value) if value is not None else None
 
     @model_validator(mode='after')
     def complete_week(self) -> CapabilityRecord:

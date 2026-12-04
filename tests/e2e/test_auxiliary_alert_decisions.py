@@ -101,12 +101,12 @@ def test_upload_republication_local_edit_and_release(module, tmp_path, monkeypat
     assert save(frame).empty
     _verify_saved(module, ('M678',), today, 0, started)
     sheets = pd.read_excel(path, sheet_name=None, dtype=object, keep_default_na=False)
-    assert sheets[layout.decisions]['Flag'].tolist() == ['Delete']
-    assert len(sheets[layout.candidates]) == 1 and sheets[layout.sheet].empty
+    assert sheets[layout.sheet]['Flag'].tolist() == ['Delete']
+    assert layout.candidates not in sheets and layout.decisions not in sheets
 
     # A direct Excel edit of the maintained sheet invalidates already-read public results.
     with pd.ExcelWriter(path, mode='a', engine='openpyxl', if_sheet_exists='replace') as writer:
-        sheets[layout.decisions].assign(Flag=False).to_excel(writer, sheet_name=layout.decisions, index=False)
+        sheets[layout.sheet].assign(Flag=False).to_excel(writer, sheet_name=layout.sheet, index=False)
     result = read_alert_result(row_key, 'M678', today)
     assert result['state'] == 'alert'
     assert len(result['alerts']) == 1 and 'Flag' not in result['alerts']

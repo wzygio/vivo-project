@@ -127,7 +127,8 @@ def test_write_failure_keeps_previous_bytes(tmp_path, monkeypatch):
     publish(service)
     path = tmp_path / "lots.xlsx"
     before = path.read_bytes()
-    monkeypatch.setattr(module, "replace_workbook_sheets", lambda *args: type("Failure", (), {"written": False})())
+    monkeypatch.setattr(module, "replace_workbook_sheets",
+                        lambda *args, **kwargs: type("Failure", (), {"written": False, "error": "fixture"})())
     with pytest.raises(OSError):
         publish(service, records=[])
     assert path.read_bytes() == before
@@ -255,8 +256,8 @@ def test_lot_report_window_is_explicit_and_preserves_published_latest_source_anc
                     calculation_signature="scope", lot_reference_date="2026-10-18")
     from src.shared_kernel.utils.excel_tools import replace_workbook_sheets
     path = service.store.paths["lot"]
-    decisions = pd.read_excel(path, sheet_name="P1__flags").assign(flag=False)
-    assert replace_workbook_sheets(path, {"P1__flags": decisions}).written
+    decisions = pd.read_excel(path, sheet_name="P1").assign(flag=False)
+    assert replace_workbook_sheets(path, {"P1": decisions}).written
     # The latest source Lot can be normal and therefore absent from the alert rows.
     monthly = service.read("P1", "lot", DAY, time_period=30)
     assert monthly.records["超规 Lot ID"].tolist() == ["OLDER", "LATEST_ALERT"]
@@ -277,9 +278,8 @@ def test_upgrade_trend_keeps_current_marker_and_manual_decision(tmp_path, decisi
     store = service.store
     path = store.paths["trend"]
     legacy = pd.read_excel(path, sheet_name=None, dtype=object)
-    del legacy["P1__flags"]
-    legacy["P1__meta"] = legacy["P1__meta"].drop(columns="release_schema_version")
-    legacy["P1"] = legacy["P1"].drop(columns="flag")
+    legacy["P1__meta"] = legacy["P1__meta"].drop(columns=["release_schema_version", "coverage_windows"])
+    legacy["P1"] = legacy["P1"].drop(columns=["flag", "history_eligible"])
     if decision is not None:
         legacy["P1"]["flag"] = [True, decision]
     with pd.ExcelWriter(path) as writer:
@@ -290,7 +290,8 @@ def test_upgrade_trend_keeps_current_marker_and_manual_decision(tmp_path, decisi
     assert main(["--product", "P1", "--kind", "trend"], store=store, enabled_products=["P1"]) == 0
     after = pd.read_excel(path, sheet_name=None, dtype=object)
     expected = [False, False] if decision is None else [True, decision]
-    assert after["P1"]["flag"].tolist() == after["P1__flags"]["flag"].tolist() == expected
+    assert after["P1"]["flag"].tolist() == expected
+    assert "P1__flags" not in after
     assert after["P1"]["is_current"].tolist() == [False, True]
     assert after["P1__meta"]["generated_at"].equals(legacy["P1__meta"]["generated_at"])
     assert not store.initialize_controls("P1", "trend")

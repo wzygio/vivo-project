@@ -31,6 +31,7 @@ from src.indicator_domain.core.qtime.decoration import (
 from src.shared_kernel.data_health import (
     DataHealth, attach_data_health, get_data_health, make_data_health,
 )
+from src.shared_kernel.config import ConfigLoader
 
 
 class QTimeFilterOptions(TypedDict):
@@ -87,7 +88,10 @@ class QTimeReportService:
 
     def cache_signature(self, shop: Shop) -> tuple[object, ...]:
         signature = getattr(self._data_port, "cache_signature", lambda _shop: ())
-        return (signature(shop), str(self.decoration_path), self._constrain_display, tuple(sorted(self._spec_overrides.items())))
+        return (
+            signature(shop), str(self.decoration_path), self._constrain_display,
+            tuple(sorted(self._spec_overrides.items())), ConfigLoader.get_default_decoration_flag("qtime_oos"),
+        )
 
     def get_report(self, query: QTimeQuery) -> pd.DataFrame:
         return self._data_port.fetch_details(query)
@@ -150,7 +154,9 @@ class QTimeReportService:
             decisions = initialize(build_qtime_oos_detail(prepared))
         else:
             decisions = self.load_decisions()
-        decorated = apply_qtime_decoration(prepared, decisions)
+        decorated = apply_qtime_decoration(
+            prepared, decisions, default_flag=ConfigLoader.get_default_decoration_flag("qtime_oos"),
+        )
         return QTimeMonitoringResult(
             details=attach_data_health(
                 constrain_qtime_display(decorated.details, decorated.decoration)

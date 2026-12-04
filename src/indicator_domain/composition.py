@@ -18,9 +18,8 @@ from src.indicator_domain.application.qtime.chamber_settings import ChamberDecor
 from src.indicator_domain.infrastructure.qtime.chamber_database import DatabaseChamberQTimeRepository
 from src.indicator_domain.infrastructure.ijp.repository import IjpRepository
 from src.indicator_domain.infrastructure.ijp.alert_workbook import IjpAlertWorkbook
-from src.indicator_domain.infrastructure.qtime.decoration_repository import (
-    QTimeDecorationRepository,
-)
+from src.indicator_domain.infrastructure.qtime.alert_workbook import QTimeAlertWorkbook
+from src.indicator_domain.infrastructure.qtime.decoration_repository import QTimeDecorationRepository
 from src.indicator_domain.infrastructure.qtime.repository import OUTPUT_POLICY_VERSION, QTimeRepository
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
@@ -43,17 +42,18 @@ def build_qtime_repository(db_manager: DatabaseManager) -> QTimeRepository:
 
 def build_qtime_service(db_manager: DatabaseManager) -> QTimeReportService:
     settings = ConfigLoader.load_domain_config("indicator_domain", "qtime").get("qtime", {})
-    decoration_path = ConfigLoader.get_domain_resource_path(
-        "indicator_domain",
-        "qtime_oos_decoration",
-        "qtime_oos_decoration.xlsx",
-    )
+    publications = build_qtime_alert_results()
+    workbook = publications.store
+    if not isinstance(workbook, QTimeAlertWorkbook):
+        raise TypeError("Q-Time history requires its configured workbook")
+    decisions = (QTimeDecorationRepository(workbook.legacy_decision_path)
+                 if workbook.legacy_decision_path is not None and workbook.uses_legacy_layout() else workbook)
     return QTimeReportService(
         build_qtime_repository(db_manager),
-        QTimeDecorationRepository(decoration_path),
+        decisions,
         spec_overrides=settings.get("spec_overrides", {}),
         constrain_display=settings.get("constrain_display", False),
-        alert_results=build_qtime_alert_results(),
+        alert_results=publications,
     )
 
 
@@ -61,13 +61,12 @@ def build_qtime_alert_results(*, workbook_reader=None) -> "QTimeAlertResults":
     """Saved-result consumer and producer; constructing it never touches a database."""
     import hashlib
     from src.indicator_domain.application.qtime.alert_results import QTimeAlertResults
-    from src.indicator_domain.infrastructure.qtime.alert_workbook import QTimeAlertWorkbook
-
     kwargs = {"workbook_reader": workbook_reader} if workbook_reader is not None else {}
-    decision_path = ConfigLoader.get_domain_resource_path(
-        "indicator_domain", "qtime_oos_decoration", "qtime_oos_decoration.xlsx",
-    )
-    decisions = QTimeDecorationRepository(decision_path, **kwargs)
+    legacy_path = ConfigLoader.get_domain_resource_path("indicator_domain", "qtime_oos_decoration",
+                                                        "qtime_oos_decoration.xlsx")
+    workbook = QTimeAlertWorkbook(ConfigLoader.get_domain_resource_path("indicator_domain", "qtime_alerts"),
+                                  legacy_decision_path=legacy_path, **kwargs)
+    legacy = QTimeDecorationRepository(legacy_path, **kwargs) if workbook.uses_legacy_layout() else None
 
     def policy_signature(*extra) -> str:
         settings = (
@@ -81,15 +80,15 @@ def build_qtime_alert_results(*, workbook_reader=None) -> "QTimeAlertResults":
         return hashlib.sha256(repr(settings).encode()).hexdigest()
 
     return QTimeAlertResults(
-        QTimeAlertWorkbook(ConfigLoader.get_domain_resource_path("indicator_domain", "qtime_alerts"), **kwargs),
+        workbook,
         ttl_seconds=ConfigLoader.get_cache_ttl_seconds,
         policy_signature=policy_signature,
-        legacy_policy_matches=lambda digest: any(
+        decisions_provider=legacy.load_decisions if legacy else None,
+        decision_signature=_qtime_decision_signature if legacy else workbook.source_signature,
+        legacy_policy_matches=(lambda digest: any(
             digest == policy_signature(version) for version in
-            (None, _qtime_decision_signature(), decisions.legacy_file_version())
-        ),
-        decisions_provider=decisions.load_decisions,
-        decision_signature=lambda: (str(decision_path), _qtime_decision_signature()),
+            (None, _qtime_decision_signature(), legacy.legacy_file_version())
+        )) if legacy else None,
     )
 
 

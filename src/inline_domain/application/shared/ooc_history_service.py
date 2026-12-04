@@ -18,6 +18,7 @@ from src.inline_domain.core.shared.sheet_oos_decoration import (
     get_decision_sheet_name,
     merge_detail_with_decoration_flags,
 )
+from src.shared_kernel.config import ConfigLoader
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,8 @@ class OocDecisionAdminView:
 
 class OocHistoryService(OosHistoryService):
     """OOC variant of the shared fact-history/decision-ledger service."""
+
+    alarm_type = "ooc"
 
     def _file_name(self, scope: str) -> str:
         return SCOPE_OOC_DECORATION_FILE_NAME[scope]
@@ -60,7 +63,8 @@ class OocHistoryService(OosHistoryService):
             file_name, prod_code, contract.key_columns
         )
         detail = merge_detail_with_decoration_flags(
-            facts, decisions, contract.key_columns
+            facts, decisions, contract.key_columns,
+            default_flag=ConfigLoader.get_default_decoration_flag(f"{scope}_ooc"),
         )
         decision_columns = [*contract.key_columns, "flag"]
         editable_decisions = pd.concat([decisions, detail.reindex(columns=decision_columns)],

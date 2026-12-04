@@ -248,6 +248,7 @@ def test_station_decisions_change_report_matrix_and_api_without_republication(tm
 
     decisions = QTimeDecorationRepository(tmp_path / "flags.xlsx")
     results = service(tmp_path)
+    results.store.legacy_decision_path = decisions.decoration_path
     results.decisions_provider = decisions.load_decisions
     results.decision_signature = lambda: decisions.decoration_path.stat().st_mtime_ns
     monkeypatch.setattr(composition, "build_qtime_alert_results", lambda **_: results)
@@ -308,16 +309,17 @@ def test_station_decisions_change_report_matrix_and_api_without_republication(tm
 
 
 def test_atomic_publish_failure_preserves_old_success_and_other_shop_sheets(tmp_path, monkeypatch):
-    from src.indicator_domain.infrastructure.qtime import alert_workbook
+    from src.indicator_domain.application.qtime.errors import QTimeDecorationAccessError
+    from src.shared_kernel.utils import excel_tools
 
     results = service(tmp_path)
     publish_all(results)
     original = results.store.path.read_bytes()
-    monkeypatch.setattr(alert_workbook.os, "replace", lambda *_: (_ for _ in ()).throw(OSError("blocked")))
-    with pytest.raises(OSError):
+    monkeypatch.setattr(excel_tools.os, "replace", lambda *_: (_ for _ in ()).throw(OSError("blocked")))
+    with pytest.raises(QTimeDecorationAccessError):
         results.publish("ARRAY", rows(), rows().iloc[:1], HEALTH, AS_OF)
     assert results.store.path.read_bytes() == original
-    assert not list(tmp_path.glob(".qtime-alert-*.xlsx"))
+    assert not list(tmp_path.glob(".*.tmp.xlsx"))
 
 
 def test_legacy_publication_keeps_its_policy_and_applies_new_decisions(tmp_path, monkeypatch):
@@ -387,6 +389,8 @@ def test_snapshot_refresh_cli_replaces_outdated_publication_with_readable_result
         def load_decisions(self):
             return rows()[["prodcode", "step_desc", "lot_id", "timekey", "flag"]]
 
+    Decisions.decoration_path.touch()
+    results.store.legacy_decision_path = Decisions.decoration_path
     report = QTimeReportService(DataPort(), Decisions(), alert_results=results)
     for cached in get_qtime_cached_funcs():
         cached.clear()

@@ -11,22 +11,23 @@
 | `lot_oos_results` | `resources/yield_domain/sheet_lot/yield_lot_oos_results.xlsx` | Lot 超规记录 |
 | `trend_alert_results` | `resources/yield_domain/mwd_trend/yield_trend_alert_results.xlsx` | 分析期间全部 Group/Code 月度、周度结构化趋势报警及当前判定标记 |
 
-路径通过 `ConfigLoader.get_domain_resource_path` 和 Yield composition 解析；不根据产品重新拼固定文件名。首次成功生成时才创建文件，不以空模板伪装已经计算。每份工作簿的 `<产品>` sheet 保存当前结果，`<产品>__meta` sheet 保存该产品的发布元数据。
+路径通过 `ConfigLoader.get_domain_resource_path` 和 Yield composition 解析。迁移后的 Lot 工作簿只包含产品页，各页保存该产品的历史超规和同一行的 `flag`，以行内 `__publication` 列保存覆盖等信息。迁移后的趋势工作簿使用产品页保存历史和行内 `flag`，产品元数据页保留发布状态与覆盖区间。
 
 `application/alert_publication.py` 调用原报表服务并协调独立发布；`application/alert_results.py` 拥有发布/读取契约、有效性和预警范围；`infrastructure/alert_result_workbooks.py` 拥有整本解析缓存和 Excel 持久化。`composition.py` 装配端口。它们是 Yield 通用预警结果职责，未新增独立计算引擎或源快照层。
 
 ## 2. 生产规则与时机
 
 - Lot 复用 `core/sheet_lot/lot_alerts.compute_lot_oos_records`，使用报表已计算的 Lot 不良率与已读取警戒线。文件发布传入 `time_period=None`，保留所选期间内原 Lot 计算输出的全部超规；2026-11-02 起，页面、生产用例的当期返回及矩阵均只预警上一完整 ISO 周，即相对分析参考日的 `[上周一 00:00, 本周一 00:00)`。参考日通常为当前日；不能以数据最大入库日回溯或回退到更早有数据的周。当前周、上上周及未来日期不纳入当期 Lot 预警，跨年仍按周一至周日取完整七天。纯计算通过 `previous_week_as_of` 显式接收参考日；兼容的显式天数／全窗口查询保留，原 `app.components.alert_center` 保留同名导入兼容。
-- 2026-11-02 起暂时禁用月度趋势预警，系统文本预警、最新结构化记录及历史发布统一仅启用 `TREND_ALERT_SCOPES=("weekly",)`。趋势使用 `AlertService.get_dashboard_alert_history`，逐 ISO 周复用原 `AbnormalDetector.detect_system_trend_records` 判定，保存分析期间全部 weekly、group/code、周期、当前/前期值及命中规则。周度趋势继续沿用原最新逐序列判定，并不改为只检测上周；“仅上周”限制属于 Lot 超规。没有两个有效观察点时不虚构前期基线。`is_current` 由 `get_dashboard_alert_records` 生成，是程序计算的当前状态标记，不是人工决策字段。外部基准报表比较的文本报警不进入这份结果。
+- 月度趋势预警暂停，历史发布仅启用 `TREND_ALERT_SCOPES=("weekly",)`。趋势用 `AlertService.get_dashboard_alert_history` 逐 ISO 周复用原判据，保存各 Group／Code 的周期、当前值、前期值和命中规则。没有两个有效观察点时不虚构基线。计算历史与公开时间窗口独立，迁移后默认只公开上一完整 ISO 周。外部基准报表的文本报警不进入结果。
 - `monthly_full`、`weekly_full` 继续保留完整计算序列；历史趋势发布只消费 `weekly_full`。`monthly`、`weekly` 保持原最近 3 个图表周期，月度图表、修饰和图像月均门槛保持原业务口径。月标签保留原 `%Y-%m月`，兼容窗口解析不改写展示格式。仅重发某类结果时，生产用例的 `kinds` 参数限制对应分支，其他结果文件不变。
 - 入库分析页先生成并发布两类预警，之后才加载 Sheet/Mapping 与图像筛选设置。Lot 和趋势分别捕获失败，一种失败不阻止另一种发布；两者所需的原有计算缓存与资源手动刷新参数保持不变。
 - 来源状态正常且 Panel 输入确认为空时，Lot 发布无需读取规格表，发布为 `no_data`。有 Panel 输入时，巡检仍要求可用的 Lot 规格线。规格缺失影响 Lot 发布，趋势按自身计算结果独立发布。周报继续核验成功发布和整周覆盖。
 - 发布在计算缓存外调用。计算命中内存但结果文件缺失时仍能落盘；指纹和记录内容相同则不重写，不延长旧来源的刷新时间。计算过程中配置版本变化时不发布为成功。
 - Lot发布新增`defect_group`和`factory`。原计算已有分组事实，按`global.yaml → data_source.defect_group_factory_mapping`确定厂别；配置由既有ConfigLoader验证并在composition中注入，纯计算不读取YAML。初始规则为三类Array→ARRAY、OLED_Mura→OLED、两类TP→TP；可在全局配置中调整，无需改代码。未知分组保留超规记录但不猜厂别。该映射位于既有Yield策略签名覆盖的data_source中，修改后需正常重新发布，不延长旧结果的有效期。
-- 每个产品在 Lot 和趋势各自的工作簿中都有 `<产品>__flags` 决策表。Lot 以 Lot、异常 Code、入库日期匹配，新键默认 True。趋势以层级、缺陷组、缺陷名称、周期、周期类型匹配，组级候选允许空缺陷名称，新键默认 False。业务结果、决策与元数据一起原子发布。自动生产仅补充新键，已达标或本期缺测的历史键仍保留决定。
-- 在对应预警中心的管理员视图下载、上传台账。上传按业务键更新所提交的行，其他行保留。False 放行满足本期业务判据的候选，True 屏蔽，Delete 移出公开结果。报告和矩阵共享读取口径。Lot 的 API 还要求明确的 False 放行证据。趋势的 `is_current` 表示程序认定的当前记录。产品明细的 `flag` 显示巡检或管理员保存时同步的决定，人工维护以 `<产品>__flags` 为准。例如，本期记录的 `is_current=True`、`flag=True` 时，该预警暂停发布。
-- 现存旧工作簿可按产品运行 `python tools/initialize_yield_alert_controls.py --product <产品> --kind trend` 补齐决定列和决定表，保留原发布时间。Lot 使用 `--kind lot`。
+- 迁移后的 Lot 按「Lot + 异常 Code + 入库日期」合并。重算更新对应的明细，保留该键原有的 `flag`。只有首次出现的键由程序写入 `TRUE`。超出本轮计算窗口或本轮未复现的记录继续保留。
+- 管理员仍可主动提交 Flag 修改。Lot 和趋势均将决定保存到主表同一行。趋势新键默认 False，自动重算保留原 Flag。False 放行，True 屏蔽，Delete 排除出公开结果。
+- 迁移后的趋势发布按 `time_period` 取上一完整 ISO 周，限 `weekly`。本轮计算判定已撤回时，记录仍保存在产品页供追溯。仅剩业务键的旧记录保留原 Flag，缺少的明细留空，补齐后才纳入公开候选。
+- 旧 Lot 模式在正式迁移前继续使用原读写路径。迁移把旧页仅有业务键和 Flag 的历史记录放入产品页，缺失明细留空。这些行只供留档，补齐超规明细后再参与公开筛选。迁移不改变原成功发布的时间或推断未验证的覆盖日期。
 - 下载模板附带决策版本。保存时在文件锁内核对该产品与该类台账的版本，其他会话已更新时要求重新下载。旧模板可以单键明确修改，多行上传只能初始化或保留已有决定。
 - API从Lot发布记录取factory，发生站点与层别固定NULL，完全不依赖站点字典或旧Yield归属表。旧无厂别文件保持原报表读取兼容性，但已释放的缺厂别记录不能提供API完整结果；须正常重发。HTTP GET不迁移、不补算、不写工作簿。旧Yield归属工作表保留但不再使用。
 
@@ -34,13 +35,15 @@
 
 成功元数据包括 schema、产品、类型、参考日、显示时间覆盖、`has_data`、记录数、发布时间、来源健康/刷新时间与源时间覆盖、策略签名、计算签名和指纹。显示时间覆盖与来源健康中的源时间覆盖具有不同语义。
 
+Lot 新格式在每次成功发布时并入已验证的日期区间，保留区间之间的空档。默认读取按入库时间选取上一完整 ISO 周。指定日期查询时仍核对请求范围是否有发布覆盖。
+
 策略签名采用 `yield-alert-policy-v2:<sha256>`，对解析后的Yield相关配置内容做确定性摘要：结果schema版本，全局数据源／日期转发／截止策略，Yield资源注册，当前产品的数据源／路径／处理配置，以及Yield域配置。不使用配置文件mtime／大小作为业务策略；其它域新增资源、UI改动、注释或仅touch文件不应使Yield结果失效。真实Yield配置变化仍会使旧结果不可用。计算签名跟踪实际传入报表的指标版本及cache context。报表采用的手动资源刷新语义继续保留：规格/修饰表如何进入报表由原流程控制，不在矩阵重新加载这些输入后另算一次。
 
 2026-11-17 的 API 缺表约定：API 通过现有 store 的 `is_product_absent()` 将整个发布工作簿缺失、或该产品全部发布表缺失解释为正常无异常；不创建空表。已有发布的部分表缺失、损坏、过期或覆盖不足仍不可用。应用层 `read()` 继续保留 `missing` 以支持巡检完整性判断，此展示／API 解释不伪造成功生产证据，也不延长来源或发布 TTL。
 
 旧的文件mtime策略签名不被读取器无条件接受。2026-10-27的修复核实全局配置仅新增AOI／Q-Time三个无关资源项，产品／Yield域配置均早于原发布；在其它有效性检查通过后，仅迁移既有Lot／趋势产品元数据，保留结果行、源刷新时间与原发布时间，并保存原签名、迁移原因和迁移时间。迁移前完整文件备份位于`output/tmp/published-alert-repair-20261027-145955/`。这不是重新分析或延长结果有效期；无法证明业务配置未变时应走正常生产重发。
 
-读取要求参考日一致，策略版本一致，来源为 fresh，发布时间和来源刷新时间均处于全局 TTL 内。源快照的无时区时间按服务器本地 `Asia/Shanghai` 解释，再与 UTC 比较；带时区时间保留其含义。重写结果不能让旧来源重新变 fresh。Lot 的扫描覆盖必须包含上一完整 ISO 周；趋势覆盖必须包含参考日。Lot 默认读取后筛选 `[上周一, 本周一)`，分析页不再传近 30 天参数；趋势读取先限定启用的 weekly 范围，再读取 `is_current=True` 的记录，历史预警不改变当前红绿灯。旧文件中的月度记录即使标记为当前也不返回；只读过滤不改写原工作簿，待正常发布替换本产品结果。旧格式没有 `is_current` 时按原“全部为最新结果”的契约读取，但仍只保留 weekly。结果选择缓存签名包含启用的趋势周期，防止复用禁用月度前的展示载荷。
+读取要求参考日与策略版本一致，来源为 fresh，发布时间和来源刷新时间均处于全局 TTL 内。无时区时间按服务器本地 `Asia/Shanghai` 解释。迁移后的 Lot 和周趋势均要求覆盖上一完整 ISO 周，分别按入库时间和 `time_period` 取该周，再应用行级 Flag 与有效性条件。旧趋势格式在迁移前仍根据 `is_current` 读取原有周度结果。结果选择缓存签名包含启用的趋势周期。
 
 | 读取状态 | 含义 | 矩阵行为 |
 |---|---|---|

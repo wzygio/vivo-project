@@ -18,7 +18,8 @@ def test_region_replacement_empty_success_and_failure_preservation(tmp_path, mon
     store.save('孔区', rows('孔区'), date(2026, 10, 26))
     store.save('孔区', pd.DataFrame(columns=ALERT_COLUMNS), date(2026, 10, 26))
     sheets = pd.read_excel(path, sheet_name=None)
-    assert sheets['孔区'].empty and len(sheets['AA区']) == 1
+    assert len(sheets['孔区']) == len(sheets['AA区']) == 1
+    assert dict(zip(sheets['__meta__'].region, sheets['__meta__'].alert_count)) == {'AA区': 1, '孔区': 0}
     assert set(sheets['__meta__'].region) == {'AA区', '孔区'}
     original = path.read_bytes()
     def fail(*args):

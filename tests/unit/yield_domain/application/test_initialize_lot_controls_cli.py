@@ -41,14 +41,14 @@ def test_operator_initialization_is_idempotent_and_preserves_history(tmp_path, c
     store = YieldAlertWorkbookStore({"lot": path, "trend": tmp_path / "trend.xlsx"})
     assert main(["--product", "P1"], store=store, enabled_products=["P1"]) == 0
     assert json.loads(capsys.readouterr().out)["created"] is True
-    flags = pd.read_excel(path, sheet_name="P1__flags").assign(flag=False)
-    assert replace_workbook_sheets(path, {"P1__flags": flags}).written
+    flags = pd.read_excel(path, sheet_name="P1").assign(flag=False)
+    assert replace_workbook_sheets(path, {"P1": flags}).written
     before = path.read_bytes()
     assert main(["--product", "P1"], store=store, enabled_products=["P1"]) == 0
     assert json.loads(capsys.readouterr().out)["created"] is False
     assert path.read_bytes() == before
-    assert pd.read_excel(path, sheet_name="P1__flags")["flag"].tolist() == [False]
-    assert pd.read_excel(path, sheet_name="P1__meta")["generated_at"].tolist() == meta["generated_at"].tolist()
+    assert pd.read_excel(path, sheet_name="P1")["flag"].tolist() == [False]
+    assert store.read_product("P1", "lot")["metadata"]["generated_at"] == meta["generated_at"].item()
     assert pd.read_excel(path, sheet_name="manual").to_dict("records") == [{"note": "retained"}]
 
 

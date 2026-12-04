@@ -15,6 +15,7 @@ from src.indicator_domain.core.qtime.decoration import (
     QTIME_KEY_COLUMNS,
     normalize_qtime_flag,
 )
+from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.utils.excel_tools import (
     replace_workbook_sheets,
 )
@@ -73,7 +74,8 @@ class QTimeDecorationRepository:
             new = additions.loc[~pd.MultiIndex.from_frame(additions).isin(
                 pd.MultiIndex.from_frame(current[QTIME_KEY_COLUMNS]))]
             if not new.empty:
-                current = pd.concat([current, new.assign(flag=True)], ignore_index=True)
+                default_flag = ConfigLoader.get_default_decoration_flag("qtime_oos")
+                current = pd.concat([current, new.assign(flag=default_flag)], ignore_index=True)
                 self._write(current)
             return current
 

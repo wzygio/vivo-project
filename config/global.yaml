@@ -14,6 +14,32 @@ data_forward:
 report_cutoff:
   latest_day_time: "12:00:00"
 
+# 新业务键的 Flag 初值。true 默认修饰或隐藏预警，false 默认展示原值或已发布预警。
+# 仅首次建键时使用。已有 Flag（含 Delete）继续沿用，Inline 免修饰参数优先。
+decoration:
+  default_flags:
+    spc_oos: true
+    spc_ooc: true
+    spc_cpk: false
+    spc_cpm: false
+    ctq_oos: true
+    ctq_ooc: true
+    aoi_tt_oos: true
+    aoi_tt_ooc: true
+    aoi_tt_trend: false
+    aoi_rs_oos: true
+    aoi_rs_ooc: true
+    aoi_rs_trend: false
+    yield_lot: true
+    yield_trend: false
+    qtime_oos: true
+    ijp_aa: false
+    ijp_hole: false
+    parts: false
+    iqc_evaporation: false
+    iqc_lifetime: false
+    alert_matrix: false
+
 # 各 domain 配置文件路由（domain 配置文件路径的唯一真理来源）
 domain_config:
   inline_domain: config/domain/inline_domain.yaml

@@ -75,7 +75,7 @@ def test_openapi_documents_default_all_and_keeps_authentication_required(capabil
         assert client.get('/api/v1/sheet-anomalies').status_code == 401
         assert client.get('/api/v1/sheet-anomalies', headers={'X-API-Key': 'wrong-fixture-key'}).status_code == 401
         schema = client.get('/openapi.json', headers=HEADERS).json()
-    assert schema['info']['version'] == '1.4.0'
+    assert schema['info']['version'] == '1.5.0'
     parameter = next(item for item in schema['paths']['/api/v1/sheet-anomalies']['get']['parameters']
                      if item['name'] == 'event_type')
     assert parameter['required'] is False and parameter['schema'].get('default') is None

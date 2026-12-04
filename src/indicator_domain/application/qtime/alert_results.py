@@ -13,6 +13,7 @@ import pandas as pd
 
 from src.indicator_domain.core.qtime.decoration import QTIME_KEY_COLUMNS, normalize_qtime_flag
 from src.indicator_domain.application.qtime.errors import QTimeDecorationAccessError
+from src.shared_kernel.core.alert_history import alert_window_is_covered
 
 QTIME_ALERT_COLUMNS = [
     "shop", "prodcode", "f_step", "t_step", "step_desc", "lot_id", "q_spec",
@@ -149,25 +150,30 @@ class QTimeAlertResults:
                 if (set(QTIME_ALERT_COLUMNS) - set(saved)
                         or {"prodcode", "step_desc", "lot_id", "timekey"} - set(products)):
                     raise ValueError(f"Invalid Q-Time publication schema: shop={shop}")
-                # An empty alert table is a valid passing result, including an
-                # unpopulated shop or an older empty publication. Do not invent
-                # current source-health evidence or rewrite its publication time.
-                if not saved.empty:
-                    metadata = meta.loc[meta["shop"].eq(shop)]
+                metadata = meta.loc[meta["shop"].eq(shop)]
+                modern = len(metadata) == 1 and metadata.iloc[0].get("decision_schema") == 3
+                uses_decisions = False
+                check_window = modern and (start_date is not None or end_date is not None)
+                if check_window or not saved.empty:
                     if len(metadata) != 1:
                         raise ValueError("Missing or duplicate Q-Time shop metadata")
                     row = metadata.iloc[0]
                     uses_decisions = row.get("decision_schema") == 2
-                    expected_count = row["candidate_count"] if uses_decisions else row.alert_count
+                    expected_count = row["candidate_count"] if modern or uses_decisions else row.alert_count
                     if uses_decisions and ("flag" not in saved or int(saved["flag"].map(_released).sum()) != int(row.alert_count)):
                         raise ValueError("Invalid Q-Time published release count")
                     if (len(saved) != int(expected_count) or len(products) != int(row.product_count)
                             or row.status != "success" or row.source_status != "fresh"):
                         raise ValueError(f"Invalid Q-Time publication count/status: shop={shop}")
-                    if check_freshness:
-                        self._validate_freshness(row, reference_date, shop, uses_decisions)
-                    if (pd.Timestamp(row.coverage_start) > start
-                            or pd.Timestamp(row.coverage_end) < end - pd.Timedelta(days=1)):
+                    if modern and "flag" not in saved:
+                        raise ValueError("Missing Q-Time flag in history")
+                    if check_freshness and not saved.empty:
+                        self._validate_freshness(row, reference_date, shop, modern or uses_decisions)
+                    last_date = (end - pd.Timedelta(days=1)).date()
+                    windows = (json.loads(row.coverage_windows) if modern else
+                               [[pd.Timestamp(value).date().isoformat() for value in
+                                 (row.coverage_start, row.coverage_end)]])
+                    if not alert_window_is_covered(windows, start.date().isoformat(), last_date.isoformat()):
                         raise ValueError(
                             f"Insufficient Q-Time publication coverage: shop={shop} "
                             f"published={row.coverage_start}..{row.coverage_end} "
@@ -175,7 +181,7 @@ class QTimeAlertResults:
                         )
                 if not saved.empty and not saved["shop"].eq(shop).all():
                     raise ValueError("Q-Time shop sheet contains another shop")
-                if self.decisions_provider is not None and not saved.empty and "flag" in saved:
+                if not modern and self.decisions_provider is not None and not saved.empty and "flag" in saved:
                     if decisions is None:
                         decisions = self.decisions_provider()
                     keys = saved[QTIME_KEY_COLUMNS].astype(str)

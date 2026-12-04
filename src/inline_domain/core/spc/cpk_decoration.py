@@ -204,7 +204,7 @@ def merge_capability_detail_with_decoration_flags(
     detail_df: pd.DataFrame,
     existing_decoration_df: pd.DataFrame,
     metric: str = CAPABILITY_METRIC_CPK,
-    *, create_replacements: bool = True,
+    *, create_replacements: bool = True, default_flag: bool = False,
 ) -> pd.DataFrame:
     """Attach saved flags and replacement targets while keeping freshly computed values."""
     _validate_metric(metric)
@@ -217,7 +217,7 @@ def merge_capability_detail_with_decoration_flags(
     detail_df = _normalize_key_columns(_ordered_existing_columns(detail_df, detail_columns))
     if existing_decoration_df.empty or "flag" not in existing_decoration_df.columns:
         result = detail_df.copy()
-        result["flag"] = False
+        result["flag"] = default_flag
         if create_replacements:
             return initialize_capability_replacements(result, metric)
         result[replacement_column] = pd.NA
@@ -229,8 +229,8 @@ def merge_capability_detail_with_decoration_flags(
     user_values_df["flag"] = user_values_df["flag"].apply(_capability_action)
     user_values_df = user_values_df.drop_duplicates(CPK_KEY_COLUMNS, keep="last")
     result = detail_df.merge(user_values_df, on=CPK_KEY_COLUMNS, how="left", indicator="_saved")
-    result["flag"] = result["flag"].apply(_capability_action)
     new = result["_saved"].eq("left_only")
+    result["flag"] = result["flag"].astype(object).where(~new, default_flag)
     if create_replacements and new.any():
         initialized = initialize_capability_replacements(result.loc[new], metric)
         result.loc[new, replacement_column] = initialized[replacement_column]

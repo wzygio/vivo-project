@@ -8,8 +8,8 @@
 
 | 问题 / 关键词 | 首选文件 |
 |---|---|
-| 巡检如何向异常 API、邮件和页面供数、07:15／19:15 与 12 小时有效期、各报表复用哪些结果 | [异常 API、巡检、邮件与报表页面的数据流](domain/api/data-flow-anomaly-api.md) |
-| 自动巡检、无人访问仍生产预警、全看板模块、每日07:15、周一／周二邮件调度 | [自动巡检说明](domain/api/architecture-automatic-inspection.md) |
+| 巡检如何向异常 API、邮件和页面供数、SPC 周片号更新与历史查询 | [异常 API、巡检、邮件与报表页面的数据流](domain/api/anomaly/data-flow-anomaly-api.md) |
+| 自动巡检、无人访问仍生产预警、全看板模块、每日07:15、周一／周二邮件调度 | [自动巡检说明](domain/api/inspection/architecture-automatic-inspection.md) |
 | 预警邮件推送、责任人分派、测试收件人覆盖、SMTP、定时任务及失败重试 | [预警邮件规则](domain/api/notification/rules-alert-notification.md) |
 | Lot、Sheet、Glass、Panel、膜位、厂别等制造术语 | [术语表](domain/GLOSSARY.md) |
 | Inline 范围、SPC / CTQ / Monitor / AOI 职责 | [Inline 概览](domain/inline_domain/shared/overview-inline.md) |
@@ -23,10 +23,10 @@
 | 简要介绍 Cpk / Cpm 公式及各指标的计算方式 | [Cpk / Cpm 计算简要版](domain/inline_domain/spc/北极星-cpk_cpm计算公式.md) |
 | 全指标预警矩阵、计划任务、跨进程预计算快照、Yield/IJP 独立生产巡检、IJP/关键备件/IQC 已发布 Excel 状态与详情直读 | [预警看板架构](domain/inline_domain/monitor/architecture-alert-dashboard.md) |
 | 按项目 / domain / sub_domain 汇总当前矩阵各模块触发条件、阈值、优先级及未接入项（2026-11-11 核对快照） | [模块预警方案 Excel](domain/inline_domain/monitor/模块预警方案.xlsx) |
-| 异常明细 API 入门、HTTP 查询原理、与看板的关系 | [API 基础知识与技术原理](domain/api/overview-sheet-anomaly-api.md) |
-| API 服务部署、一键启动、进程关系与重复启动排查、凭证配置、站点字典、Yield厂别映射、CPK/CPM来源和公开政策 | [API 服务部署说明](domain/api/interaction-sheet-anomaly-api-deployment.md) |
-| API 调用、Python 查询程序、完整CSV下载、跨设备测试、分页、OOS/OOC与CPK/CPM完整周查询 | [API 调用说明](domain/api/interaction-sheet-anomaly-api-client.md) |
-| API 程序架构、能力周期对象、查询流程、缓存与容量、安全边界 | [API 程序介绍](domain/api/architecture-sheet-anomaly-api.md)；[ADR-0037](../docs/ADR/0037-published-anomaly-api.md) |
+| 异常明细 API 入门、HTTP 查询原理、与看板的关系 | [API 基础知识与技术原理](domain/api/anomaly/overview-sheet-anomaly-api.md) |
+| API 服务部署、一键启动、进程关系与重复启动排查、凭证配置、站点字典、Yield厂别映射、CPK/CPM来源和公开政策 | [API 服务部署说明](domain/api/anomaly/interaction-sheet-anomaly-api-deployment.md) |
+| API 调用、Python 查询程序、完整CSV下载、跨设备测试、分页、OOS/OOC与CPK/CPM完整周查询 | [API 调用说明](domain/api/anomaly/interaction-sheet-anomaly-api-client.md) |
+| API 程序架构、能力周期对象、查询流程、缓存与容量、安全边界 | [API 程序介绍](domain/api/anomaly/architecture-sheet-anomaly-api.md)；[ADR-0037](../docs/ADR/0037-published-anomaly-api.md) |
 | 预警展示解耦、报表与矩阵共用结果读取／筛选／内存缓存、生产与图像隔离、Q-Time与AOI趋势结果发布 | [已发布结果预警展示设计](design/inline_domain/shared/architecture-published-alert-display.md) |
 | CPK / CPM 独立汇总文件、快照分母、完整周向后归属、历史修复、最新周向上汇总与达标率柱线图 | [CPK / CPM 汇总工作簿规则](domain/inline_domain/monitor/rules-cpk-summary-workbook.md) |
 | AOI_RS监控看板、半年季度月周密度、周期历史复用、无L1取数、按产品Sheet下载 | [AOI_RS 周期监控规则](domain/inline_domain/monitor/rules-aoi-rs-period-monitor.md) |
@@ -65,7 +65,7 @@
 | 问题 / 关键词 | 首选文件 |
 |---|---|
 | Streamlit UI 开发、改造、排障、评审必读；预加载／按需查询、级联筛选、fragment、重复加载、缓存与刷新、Plotly 和页面滚动、浏览器验收 | [UI 交互与性能设计规范](design/shared_kernel/shared/interaction-streamlit-ui-standard.md) |
-| 数据修饰统一语义、原始事实 / 决策台账 / 报表投影、分层职责 | [数据修饰架构范式](design/shared_kernel/shared/architecture-data-decoration.md) |
+| 数据修饰统一语义、主表内 Flag、历史留存与时间筛选、分层职责 | [数据修饰架构范式](design/shared_kernel/architecture-data-decoration.md) |
 | Infrastructure 刷新、原始快照、增量回读、TTL、强刷、中午截止、Yield 精确入库时间；Streamlit 定时启动/重启、Windows 计划任务及进程清理 | [系统数据刷新机制](design/shared_kernel/shared/data-flow-infrastructure-refresh.md) |
 | 多用户共享缓存、max_entries、同键并发、查询收起、定向失效与跨进程边界 | [看板共享缓存设计](design/shared_kernel/shared/architecture-shared-dashboard-cache.md) |
 | 数据健康、空窗口、失败降级、应用出站端口、缓存隔离与架构守卫 | [数据健康与出站端口](design/shared_kernel/shared/architecture-data-health-and-outbound-ports.md) |

@@ -27,6 +27,7 @@ def render_matrix_decision_admin() -> None:
         path = compliance_manager.CONFIG_PATH or ConfigLoader.get_compliance_config_path()
         try:
             decisions = compliance_manager.load_matrix_config(path) if path.exists() else {}
+            default_flag = ConfigLoader.get_default_decoration_flag("alert_matrix")
         except Exception:
             logging.exception("Matrix decision ledger unavailable")
             st.error("矩阵显示台账读取失败。")
@@ -34,7 +35,7 @@ def render_matrix_decision_admin() -> None:
         name = st.selectbox("监控指标", names, key="matrix_decision_metric")
         product = st.selectbox("产品", products, key="matrix_decision_product")
         options = ["False", "True", "Delete"]
-        current = str(decisions.get((name, product), False))
+        current = str(decisions.get((name, product), default_flag))
         action = st.selectbox(
             "Flag", options, index=options.index(current),
             key=f"matrix_decision_flag_{name}_{product}_{current}",

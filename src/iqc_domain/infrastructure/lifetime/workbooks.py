@@ -12,6 +12,7 @@ from src.iqc_domain.core.lifetime.alerts import (
     LIFETIME_ALERT_COLUMNS, merge_lifetime_upload, normalize_lifetime_ledger,
     reconcile_lifetime_ledger, released_lifetime_alerts,
 )
+from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.alert_workbook import edit_alert_workbook, snapshot_metadata, workbook_bytes
 from src.shared_kernel.infrastructure.alert_workbook import SnapshotChangedError
 from src.shared_kernel.core.decoration_revision import VERSION_SHEET, upload_revision
@@ -125,6 +126,9 @@ class LifetimeAlertWorkbook:
         self, evaluations: pd.DataFrame, *, reference_date: date, products: tuple[str, ...],
     ) -> pd.DataFrame:
         with edit_alert_workbook(self.path, LEDGER_SHEET, preserve_text=True) as sheets:
-            ledger = reconcile_lifetime_ledger(_existing_ledger(sheets), evaluations)
+            ledger = reconcile_lifetime_ledger(
+                _existing_ledger(sheets), evaluations,
+                default_flag=ConfigLoader.get_default_decoration_flag("iqc_lifetime"),
+            )
             released = _set_ledger(sheets, ledger, reference_date, products)
         return released

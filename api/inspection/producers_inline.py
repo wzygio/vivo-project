@@ -19,7 +19,6 @@ import pandas as pd
 
 INLINE_SCOPES = ("spc", "ctq", "aoi_tt", "aoi_rs")
 _VERIFICATION_CODES = {
-    "Published SPC Sheet membership unavailable": "INLINE_MEMBERSHIP_INVALID",
     "Source refresh fell back to an older snapshot": "INLINE_SOURCE_FALLBACK",
     "Source snapshot does not cover the report window": "INLINE_SOURCE_UNCOVERED",
     "RS source refresh was not successful": "INLINE_RS_SOURCE_REFRESH_FAILED",
@@ -88,14 +87,16 @@ def _configure_read_only_connection(connection, record=None, proxy=None) -> None
 
 def produce_inline(product: str, reference_date: date, *,
                    scopes: tuple[str, ...] = INLINE_SCOPES,
+                   sheet_membership_weeks: int = 2,
                    _session_factory: Callable | None = None) -> list[dict]:
     """Produce full-product results, isolating failures per business module."""
     if not product or not scopes or len(set(scopes)) != len(scopes) or set(scopes) - set(INLINE_SCOPES):
         raise ValueError("Invalid Inline inspection scope")
     outcomes = []
-    factory = _session_factory or _production_session
     try:
-        with factory(product, reference_date) as session:
+        runtime = (_session_factory(product, reference_date) if _session_factory is not None
+                   else _production_session(product, reference_date, sheet_membership_weeks=sheet_membership_weeks))
+        with runtime as session:
             for scope in scopes:
                 outcome = {"module": scope, "product": product}
                 try:
@@ -130,7 +131,8 @@ def produce_inline(product: str, reference_date: date, *,
 
 
 @contextmanager
-def _production_session(product: str, reference_date: date) -> Iterator["InlineProductionSession"]:
+def _production_session(product: str, reference_date: date, *,
+                        sheet_membership_weeks: int) -> Iterator["InlineProductionSession"]:
     from sqlalchemy import event
     from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
@@ -141,7 +143,7 @@ def _production_session(product: str, reference_date: date) -> Iterator["InlineP
 
     event.listen(engine, "checkout", _configure_read_only_connection)
     try:
-        yield InlineProductionSession(manager, product, reference_date)
+        yield InlineProductionSession(manager, product, reference_date, sheet_membership_weeks=sheet_membership_weeks)
     finally:
         event.remove(engine, "checkout", _configure_read_only_connection)
         engine.dispose()
@@ -150,11 +152,12 @@ def _production_session(product: str, reference_date: date) -> Iterator["InlineP
 class InlineProductionSession:
     """Own one source refresh generation and the report adapters for one product."""
 
-    def __init__(self, manager: object, product: str, reference_date: date):
+    def __init__(self, manager: object, product: str, reference_date: date, *, sheet_membership_weeks: int = 2):
         from src.inline_domain.core.spc.spc_calculator import get_period_window_start
 
         self.manager, self.product, self.reference = manager, product, reference_date
         self.start = get_period_window_start(reference_date)
+        self.sheet_membership_weeks = sheet_membership_weeks
         self.revision = f"inspection:{reference_date.isoformat()}:{uuid4().hex}"
         self._refreshes: dict[str, Exception | None] = {}
         self.phase = "SOURCE_REFRESH"
@@ -248,6 +251,7 @@ class InlineProductionSession:
             kwargs["_data_port"] = PreparedPort()
             kwargs.update(_sheet_membership_store=inline.build_spc_sheet_membership_store(),
                           sheet_membership_policy_signature=self._spc_policy,
+                          sheet_membership_max_weeks=self.sheet_membership_weeks,
                           _sheet_membership_coverage=inline.build_spc_sheet_membership_coverage(self.product))
         service = {"spc": SpcReportService.get_spc_report_data, "ctq": CtqReportService.get_ctq_report_data,
                    "aoi_tt": AoiTtReportService.get_aoi_tt_report_data,
@@ -337,7 +341,6 @@ class InlineProductionSession:
         previous_monday = self.reference - timedelta(days=self.reference.weekday() + 7)
         year, week, _ = previous_monday.isocalendar()
         expected_label = f"{year}-W{week:02d}"
-        released = {}
         for metric in ("cpk", "cpm"):
             saved = inline.build_capability_latest_reader(metric, strict_empty=True,
                                                          workbook_reader=self._readback).read_product(self.product)
@@ -349,7 +352,6 @@ class InlineProductionSession:
             result = inline.build_capability_alert_query(metric, workbook_reader=self._readback).read(self.product, self.reference)
             if result["state"] not in ("ok", "alert"):
                 raise ValueError("Generated capability result did not validate")
-            released[metric] = result["records"]
         self._finalize_membership_policy(report)
         members = inline.build_spc_sheet_membership_store().read(self.product, previous_monday)
         if (members is None
@@ -357,15 +359,6 @@ class InlineProductionSession:
                 or members.get("coverage_start") != previous_monday.isoformat()
                 or members.get("coverage_end_exclusive") != (previous_monday + timedelta(days=7)).isoformat()):
             raise ValueError("SPC complete-week membership did not validate")
-        from src.inline_domain.application.spc.sheet_membership import SpcSheetMembershipQuery
-        verifier = SpcSheetMembershipQuery(inline.build_spc_sheet_membership_store(),
-                                          policy_signature=members["policy_signature"])
-        for metric, records in released.items():
-            for row in records.to_dict("records"):
-                verifier.sheet_ids(product=self.product, factory=row["factory"], step_id=row["step_id"],
-                                   parameter_name=row["param_name"], start_date=row["calendar_start"],
-                                   end_date=row["calendar_end"], expected_period_start=row["period_start"],
-                                   expected_period_end=row["period_end"], metric=metric, expected_value=row[metric])
 
     def _logical_membership_policy(self) -> str:
         """Compare actual preparation rules, independent of protected stat views."""
@@ -436,5 +429,6 @@ class InlineProductionSession:
             store=inline.build_spc_sheet_membership_store(), product=self.product,
             start_date=start, end_date=end, policy_signature=final,
             source_generation=self._spc_source_proof["source_generation"],
-            reference_date=self.reference, capability_records=anchors)
+            reference_date=self.reference, capability_records=anchors,
+            max_weeks=self.sheet_membership_weeks)
         self._spc_policy = final

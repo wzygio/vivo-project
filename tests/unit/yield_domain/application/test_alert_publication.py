@@ -95,8 +95,8 @@ def test_lot_publication_reads_configured_mapping_again_and_preserves_release_de
     assert not produce()['errors']
     path = publisher.store.paths['lot']
     assert pd.read_excel(path, sheet_name='P1')['factory'].tolist() == ['ARRAY']
-    flags = pd.read_excel(path, sheet_name='P1__flags').assign(flag=False)
-    assert replace_workbook_sheets(path, {'P1__flags': flags}).written
+    flags = pd.read_excel(path, sheet_name='P1').assign(flag=False)
+    assert replace_workbook_sheets(path, {'P1': flags}).written
     policy_path.write_text(yaml.safe_dump({'data_source': {'defect_group_factory_mapping': {'Array_Line': 'OLED'}}}))
     assert not produce()['errors']
     published = publisher.read('P1', 'lot', DAY)

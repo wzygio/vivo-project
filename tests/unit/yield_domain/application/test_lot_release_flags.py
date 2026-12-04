@@ -33,10 +33,10 @@ def test_new_lot_defaults_denied_and_manual_release_survives_publication(tmp_pat
     assert first.release_evidence is True
     assert first.records.empty
     path = results.store.paths["lot"]
-    flags = pd.read_excel(path, sheet_name="P1__flags")
+    flags = pd.read_excel(path, sheet_name="P1")
     assert flags["flag"].tolist() == [True]
     flags["flag"] = False
-    assert replace_workbook_sheets(path, {"P1__flags": flags}).written
+    assert replace_workbook_sheets(path, {"P1": flags}).written
     before = path.read_bytes()
     released = results.read("P1", "lot", DAY)
     assert released.records["超规 Lot ID"].tolist() == ["L1"]
@@ -52,8 +52,8 @@ def test_nonfalse_decisions_revoke_without_republication_or_rewriting(tmp_path, 
     results = service(tmp_path)
     publish(results)
     path = results.store.paths["lot"]
-    flags = pd.read_excel(path, sheet_name="P1__flags").assign(flag=flag)
-    assert replace_workbook_sheets(path, {"P1__flags": flags}).written
+    flags = pd.read_excel(path, sheet_name="P1").assign(flag=flag)
+    assert replace_workbook_sheets(path, {"P1": flags}).written
     before = path.read_bytes()
     result = results.read("P1", "lot", DAY)
     assert result.release_evidence is True and result.records.empty
@@ -65,27 +65,27 @@ def test_history_other_products_and_manual_sheets_survive_republication(tmp_path
     publish(results)
     publish(results, product="P2")
     path = results.store.paths["lot"]
-    flags = pd.read_excel(path, sheet_name="P1__flags").assign(flag=False)
+    flags = pd.read_excel(path, sheet_name="P1").assign(flag=False)
     note = pd.DataFrame([{"note": "maintained"}])
-    assert replace_workbook_sheets(path, {"P1__flags": flags, "manual": note}).written
+    assert replace_workbook_sheets(path, {"P1": flags, "manual": note}).written
     second = {**LOT, "超规 Lot ID": "L2"}
     publish(results, rows=[second])
-    history = pd.read_excel(path, sheet_name="P1__flags")
+    history = pd.read_excel(path, sheet_name="P1")
     assert dict(zip(history["超规 Lot ID"], history["flag"])) == {"L1": False, "L2": True}
-    assert results.read("P1", "lot", DAY).records.empty
+    assert results.read("P1", "lot", DAY).records["超规 Lot ID"].tolist() == ["L1"]
     assert results.read("P2", "lot", DAY).release_evidence is True
     assert pd.read_excel(path, sheet_name="manual").to_dict("records") == [{"note": "maintained"}]
     publish(results, rows=[LOT])
     assert results.read("P1", "lot", DAY).records["超规 Lot ID"].tolist() == ["L1"]
-    assert len(pd.read_excel(path, sheet_name="P1__flags")) == 2
+    assert len(pd.read_excel(path, sheet_name="P1")) == 2
 
 
 def make_legacy(results):
     path = results.store.paths["lot"]
-    sheets = pd.read_excel(path, sheet_name=None, dtype=object)
-    sheets["P1"] = sheets["P1"].drop(columns="flag")
-    sheets["P1__meta"] = sheets["P1__meta"].drop(columns="release_schema_version")
-    del sheets["P1__flags"]
+    payload = results.store.read_product("P1", "lot")
+    metadata = {k: v for k, v in payload["metadata"].items()
+                if k not in {"release_schema_version", "coverage_windows"}}
+    sheets = {"P1": payload["records"].drop(columns="flag"), "P1__meta": pd.DataFrame([metadata])}
     with pd.ExcelWriter(path) as writer:
         for name, frame in sheets.items():
             frame.to_excel(writer, sheet_name=name, index=False)
@@ -113,21 +113,21 @@ def test_controlled_publication_cannot_lose_its_decisions_or_have_duplicate_keys
     results = service(tmp_path)
     publish(results)
     path = results.store.paths["lot"]
-    flags = pd.read_excel(path, sheet_name="P1__flags")
-    duplicate = pd.concat([flags, flags.assign(flag=False)], ignore_index=True)
-    assert replace_workbook_sheets(path, {"P1__flags": duplicate}).written
+    flags = pd.read_excel(path, sheet_name="P1")
+    duplicate = pd.concat([flags, flags.assign(flag=False, __publication=None)], ignore_index=True)
+    assert replace_workbook_sheets(path, {"P1": duplicate}).written
     before = path.read_bytes()
     with pytest.raises(ValueError, match="Duplicate"):
         results.read("P1", "lot", DAY)
     assert path.read_bytes() == before
 
 
-def test_removing_control_sheet_does_not_downgrade_a_controlled_publication_to_legacy(tmp_path):
+def test_removing_flag_column_does_not_downgrade_a_controlled_publication_to_legacy(tmp_path):
     results = service(tmp_path)
     publish(results)
     path = results.store.paths["lot"]
     sheets = pd.read_excel(path, sheet_name=None, dtype=object)
-    del sheets["P1__flags"]
+    sheets["P1"] = sheets["P1"].drop(columns="flag")
     with pd.ExcelWriter(path) as writer:
         for name, frame in sheets.items():
             frame.to_excel(writer, sheet_name=name, index=False)
@@ -145,7 +145,7 @@ def test_failed_release_commit_preserves_original_bytes(tmp_path, monkeypatch):
     path = make_legacy(results)
     before = path.read_bytes()
     monkeypatch.setattr(alert_result_workbooks, "replace_workbook_sheets",
-        lambda *_: type("Failure", (), {"written": False})())
+        lambda *_, **_k: type("Failure", (), {"written": False, "error": "fixture"})())
     with pytest.raises(OSError):
         results.store.initialize_lot_controls("P1")
     assert path.read_bytes() == before

@@ -26,6 +26,7 @@ from src.inline_domain.application.shared.decoration_defaults import (
 from src.inline_domain.application.shared.decoration_ports import SheetDecorationPort
 from src.inline_domain.core.aoi_tt.aoi_tt_special_decoration import DEFAULT_SHEET_SPEC_RATIOS
 from src.inline_domain.core.shared.decoration_window import DecorationWindow
+from src.shared_kernel.config import ConfigLoader
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,7 @@ def prepare_aoi_tt_decoration(
     if workbook_path is not None:
         product_dir = Path(workbook_path).parent
     file_name = Path(workbook_path).name if workbook_path is not None else AOI_TT_OOS_DECORATION_FILE_NAME
+    default_flag = ConfigLoader.get_default_decoration_flag("aoi_tt_oos")
     if persist:
         persist_outcome = (
             decoration_port.persist_sheet_oos_decoration_outcome
@@ -76,6 +78,7 @@ def prepare_aoi_tt_decoration(
             product_revision=product_revision,
             decision_signature=decision_signature,
             now=now,
+            default_flag=default_flag,
             parameter_column="tt_name",
             exempt_param_name_contains=exempt_param_name_contains,
         )
@@ -92,7 +95,10 @@ def prepare_aoi_tt_decoration(
             prod_code,
             AOI_TT_OOS_KEY_COLUMNS,
         )
-        defaults = merge_detail_with_decoration_flags(detail, pd.DataFrame(), AOI_TT_OOS_KEY_COLUMNS)
+        defaults = merge_detail_with_decoration_flags(
+            detail, pd.DataFrame(), AOI_TT_OOS_KEY_COLUMNS,
+            default_flag=default_flag,
+        )
         defaults = release_exempt_parameter_flags(defaults, "tt_name", exempt_param_name_contains)
         flags = pd.concat([defaults, decisions], ignore_index=True)
         decoration = merge_detail_with_decoration_flags(detail, flags, AOI_TT_OOS_KEY_COLUMNS)

@@ -261,7 +261,33 @@ def test_only_physical_rule_view_change_republishes_same_prepared_generation(mon
     session._finalize_membership_policy(report)
     assert len(calls) == 1 and calls[0]['policy_signature'] == 'plain-view-hash'
     assert calls[0]['source_generation'] == 'generation-1'
+    assert calls[0]['max_weeks'] == 2
     assert session._spc_policy == 'plain-view-hash'
+
+
+def test_capability_readback_accepts_released_projects_without_matching_members(monkeypatch):
+    from src.inline_domain import composition
+
+    session = InlineProductionSession(object(), 'DEMO', DAY)
+    report = SimpleNamespace(period_capability_df=pd.DataFrame({'cpk': [1.2]}))
+    released = pd.DataFrame({'period_type': ['week'], 'period_label': ['2026-W45'],
+                             'cpk': [1.2], 'cpm': [1.2], 'param_name': ['MISSING_GROUP']})
+    monkeypatch.setattr(composition, 'build_capability_latest_reader', lambda *args, **kwargs:
+                        SimpleNamespace(read_product=lambda product: released))
+    monkeypatch.setattr(composition, 'build_capability_alert_query', lambda *args, **kwargs:
+                        SimpleNamespace(read=lambda product, reference: {'state': 'alert', 'records': released}))
+    monkeypatch.setattr(composition, 'build_spc_sheet_membership_policy_signature', lambda product: 'current-policy')
+    metadata = {'policy_signature': 'current-policy', 'coverage_start': '2026-11-02',
+                'coverage_end_exclusive': '2026-11-09', 'groups': []}
+    calls = []
+
+    def read(product, start):
+        calls.append((product, start))
+        return metadata
+
+    monkeypatch.setattr(composition, 'build_spc_sheet_membership_store', lambda: SimpleNamespace(read=read))
+    session._verify_capability(report)
+    assert calls == [('DEMO', date(2026, 11, 2))]
 
 
 def test_physical_view_change_still_rejects_a_different_raw_generation(monkeypatch):

@@ -29,6 +29,7 @@ from src.inline_domain.core.shared.sheet_oos_decoration import (
     merge_detail_with_decoration_flags,
     should_regenerate_detail,
 )
+from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.file_lock import publication_lock
 from src.shared_kernel.utils.excel_tools import (
     _read_encrypted_xlsx_via_com,
@@ -183,6 +184,7 @@ def persist_sheet_oos_decoration_outcome(
     now: datetime | None = None,
     force: bool = False,
     alarm_type: str | None = None,
+    default_flag: bool | None = None,
     parameter_column: str | None = None,
     exempt_param_name_contains: Iterable[str] | None = None,
 ) -> SheetOosPersistOutcome:
@@ -195,9 +197,11 @@ def persist_sheet_oos_decoration_outcome(
         decision_sheet = get_decision_sheet_name(sheet)
         sheet_names = list_workbook_sheet_names(path)
         decisions = load_sheet_oos_decisions(product_dir, file_name, sheet_name, keys)
-        # Alarm semantics are independent from a configurable workbook basename.
-        # Keep the filename inference only for legacy direct adapter callers.
-        default_rows = merge_detail_with_decoration_flags(detail_df, pd.DataFrame(), keys)
+        if default_flag is None:
+            default_flag = ConfigLoader.get_default_decoration_flag(f"{scope or 'spc'}_{alarm_type or 'oos'}")
+        default_rows = merge_detail_with_decoration_flags(
+            detail_df, pd.DataFrame(), keys, default_flag=default_flag,
+        )
         exemptions = tuple(sorted({
             str(value).strip().casefold()
             for value in exempt_param_name_contains or ()
@@ -208,7 +212,9 @@ def persist_sheet_oos_decoration_outcome(
         # Import decisions from a pre-ledger detail sheet before initializing new keys.
         previous = read_workbook_sheet(path, sheet, preserve_text=True) if sheet_names and sheet in sheet_names else pd.DataFrame()
         sources = [decisions]
-        if set(decision_columns).issubset(previous):
+        if set(keys).issubset(previous):
+            if DECISION_FLAG_COLUMN not in previous:
+                previous[DECISION_FLAG_COLUMN] = previous.get("Flag", True)
             sources.append(_normalize_key_columns(previous, keys)[decision_columns].drop_duplicates(keys, keep="last"))
         sources.append(default_rows[decision_columns])
         ledger = pd.concat(sources, ignore_index=True).drop_duplicates(keys, keep="first")

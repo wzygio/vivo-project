@@ -243,8 +243,10 @@ def merge_detail_with_decoration_flags(
     detail_df: pd.DataFrame,
     existing_decoration_df: pd.DataFrame,
     key_columns: Iterable[str] | None = None,
+    *,
+    default_flag: bool = True,
 ) -> pd.DataFrame:
-    """Attach existing user flags to current OOS details, defaulting to True."""
+    """Attach saved flags and initialize unseen keys."""
     if key_columns is None:
         detail_columns: list[str] = OOS_DETAIL_COLUMNS
         decoration_columns: list[str] = OOS_DECORATION_COLUMNS
@@ -260,14 +262,14 @@ def merge_detail_with_decoration_flags(
     )
     if existing_decoration_df.empty or "flag" not in existing_decoration_df.columns:
         result = detail_df.copy()
-        result["flag"] = True
+        result["flag"] = default_flag
         return result[decoration_columns]
 
     flags_df = _normalize_key_columns(existing_decoration_df, keys).copy()
     flags_df["flag"] = flags_df["flag"].apply(_normalize_flag_action)
     flags_df = flags_df[keys + ["flag"]].drop_duplicates(keys, keep="last")
     result = detail_df.merge(flags_df, on=keys, how="left")
-    result["flag"] = result["flag"].apply(_normalize_flag_action)
+    result["flag"] = result["flag"].astype(object).where(result["flag"].notna(), default_flag)
     return result[decoration_columns]
 
 

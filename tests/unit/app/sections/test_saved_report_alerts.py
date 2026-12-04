@@ -138,8 +138,8 @@ def test_yield_saved_center_selects_complete_previous_iso_week_across_year(monke
                           health={'status': 'fresh', 'refreshed_at': now.isoformat()},
                           calculation_signature='fixture')
     path = tmp_path / 'lots.xlsx'
-    flags = pd.read_excel(path, sheet_name='P__flags').assign(flag=False)
-    assert replace_workbook_sheets(path, {'P__flags': flags}).written
+    flags = pd.read_excel(path, sheet_name='P').assign(flag=False)
+    assert replace_workbook_sheets(path, {'P': flags}).written
     monkeypatch.setattr(composition, 'build_yield_alert_results', lambda: publisher)
     ui = UI()
     monkeypatch.setattr(yield_alerts, 'st', ui)

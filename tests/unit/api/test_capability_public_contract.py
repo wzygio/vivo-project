@@ -46,7 +46,7 @@ def test_capability_contract_rejects_false_identity_or_private_columns(changes):
         PUBLIC_RECORD_ADAPTER.validate_python(record(**changes))
 
 
-@pytest.mark.parametrize('members', [None, [], [''], ['  '], [None], [1], ['x' * 129]])
+@pytest.mark.parametrize('members', [[], [''], ['  '], [None], [1], ['x' * 129]])
 def test_capability_contract_requires_complete_textual_sheet_membership(members):
     with pytest.raises(ValidationError):
         PUBLIC_RECORD_ADAPTER.validate_python(record(entity_id=members))

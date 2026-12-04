@@ -2,13 +2,13 @@
 
 更新日期：2026-11-11。说明当前实现的功能、架构和处理流程，适用 API 1.4.0。
 
-部署操作见 [服务部署说明](interaction-sheet-anomaly-api-deployment.md)，参数、字段及实测步骤见 [调用说明](interaction-sheet-anomaly-api-client.md)。架构决定见 [ADR-0037](../../../docs/ADR/0037-published-anomaly-api.md)。
+部署操作见 [服务部署说明](interaction-sheet-anomaly-api-deployment.md)，参数、字段及实测步骤见 [调用说明](interaction-sheet-anomaly-api-client.md)。架构决定见 [ADR-0037](../../../../docs/ADR/0037-published-anomaly-api.md)。
 
 ## 1. 程序负责什么
 
 程序把各报表已经发布的异常结果，整理成统一的 HTTP 查询入口。其它系统取得调用凭证后，可以按产品、分类、厂别、日期、站点、层别、参数及对象编号查询异常明细。
 
-配套的 [Python 调用程序](../../../tools/fetch_sheet_anomalies.py) 是独立客户端，可在本机或其它设备运行；它通过 HTTP 取数、预览和导出，不直接读取业务文件或数据库。使用 `uv run --no-sync python tools/fetch_sheet_anomalies.py` 打开图形窗口，默认不分页，填写每页行数后自动完整取页；其它程序也可导入其中的调用函数。
+配套的 [Python 调用程序](../../../../tools/fetch_sheet_anomalies.py) 是独立客户端，可在本机或其它设备运行；它通过 HTTP 取数、预览和导出，不直接读取业务文件或数据库。使用 `uv run --no-sync python tools/fetch_sheet_anomalies.py` 打开图形窗口，默认不分页，填写每页行数后自动完整取页；其它程序也可导入其中的调用函数。
 
 它支持 SPC、CTQ、AOI_TT、AOI_RS 的 OOS／OOC，Yield、Q-Time 的 OOS，以及 SPC 的 CPK／CPM 周度不达项。返回对象保留片、Lot 或能力周期项目的真实含义。其它趋势、IJP、备件、IQC、图像和原始量测点不属于接口范围。
 
@@ -72,7 +72,7 @@ flowchart TD
 
 公开政策要求隐藏的来源返回空结果，不通过文件故障、记录数或游标暴露其内部数据。来源读取失败与“没有可提供的异常”分别表达；HTTP 200 也可能是部分成功，调用方必须检查 `meta.complete`。
 
-Inline 异常台账只在产生异常时创建对应产品工作表。因此，可读工作簿中没有产品工作表、已有表为空，或可读能力台账在所选完整周内没有记录，均为成功空结果，不加入 `failed_sources`，也不补建空表。AOI_RS 的空产品表无需 `chart_kind`；有记录时仍必须提供该列以区分 Sheet／Lot。文件缺失、读取错误、必要字段损坏，以及非空能力项目缺少匹配的片号快照，仍属于来源不可用。该空数据口径按用户 2026-11-11 的要求修订，替代此前将产品工作表缺失或能力台账缺周视为失败的处理。
+Inline 异常台账只在产生异常时创建对应产品工作表。因此，可读工作簿中没有产品工作表、已有表为空，或可读能力台账在所选完整周内没有记录，均为成功空结果，不加入 `failed_sources`，也不补建空表。AOI_RS 的空产品表无需 `chart_kind`；有记录时仍必须提供该列以区分 Sheet／Lot。所需台账或明细文件缺失、读取错误、必要字段损坏属于来源不可用。能力项目缺少片号时，仍可返回已发布的异常记录。
 
 2026-11-17 补充 Yield：公开政策允许后，Yield Lot 发布工作簿不存在，或该产品的主表、`__meta`、`__flags` 全部不存在，表示该产品未产生过对应异常，API 返回成功空结果，不列入失败来源。复用 Yield store 的 `is_product_absent()` 区分真实缺失和损坏；已有发布只缺主表、元数据或决定表的部分损坏，以及读取错误、覆盖不足，仍不可用。自 2026-11-26 起，API 在原有覆盖内继续读取上次发布结果，生产时效由巡检检查。
 
@@ -96,9 +96,9 @@ Inline 异常台账只在产生异常时创建对应产品工作表。因此，�
 
 能力查询使用 CPK 产品同名工作表和 CPM 的 `<产品>_cpm` 工作表，复用 `normalize_latest_cpk` 和完整记录选择函数。严格 `<1.33`、明确 False、实际数据跨度和周期日期排除共同决定是否返回；不可计算值不会当成零。已发布能力消费不额外套用单片 PPA 排除。CPK／CPM 分别检查矩阵公开开关，缺少政策时保持不可用，HTTP 不自动创建配置。
 
-能力记录由独立模型验证，指标值必须有限。旧片／Lot JSON 仍为 11 字段，能力记录为 17 字段；CSV 统一 17 列，普通记录的能力列为空。片／Lot 编号是字符串，能力项编号是全部 Sheet ID 的非空数组。数组去重、按文本升序且保留前导零；`entity_id` 按成员匹配，命中后返回整个项目名单。公开业务组合键负责项目排序，分页指纹覆盖完整名单，因此数值、片号或政策变化会使旧快照失效。
+能力记录由独立模型验证，指标值必须有限。旧片／Lot JSON 仍为 11 字段，能力记录为 17 字段；CSV 统一 17 列，普通记录的能力列为空。片／Lot 编号是字符串，能力项编号是去重、按文本升序的完整 Sheet ID 数组，保留前导零。名单不可用时编号为 `null`。按 `entity_id` 查询时，只返回能确认匹配该成员的项目。分页指纹覆盖公开记录，包括片号数组及 `null`。
 
-SPC 巡检和显式维护命令使用 By Sheet 的应用层制备点位，按产品和已结束的 ISO 周发布片号 JSON 至 `data/inline_domain/spc/sheet_membership/`。普通 SPC 报表使用自身报表数据。HTTP 按统计周、厂别、站点和参数读取已发布的 Sheet ID。规则签名、指标值与实际跨度的一致性归生产侧处理。已发布能力项目缺少对应片号时，API 保留来源不可用状态。
+SPC 巡检和显式维护命令使用 By Sheet 的应用层制备点位，按产品和已结束的 ISO 周发布片号 JSON 至 `data/inline_domain/spc/sheet_membership/`。HTTP 按统计周、厂别、站点和参数读取已发布的 Sheet ID。定时回写范围与读回校验见 [SPC 周片号更新与历史查询](data-flow-anomaly-api.md#21-spc-周片号更新与历史查询)。
 
 完整覆盖依据随同批点位携带的源快照证明：在原始快照事务锁内捕获真实覆盖与文件代际，经过显示时间前推，再随制备、特征及报表原生缓存传递。发布前再次核对当前来源，当前文件不能给旧缓存扩大覆盖范围。回退资料只覆盖半周时不会发布完整周；完整覆盖但本周变为空时发布空代，使旧名单失效。
 
@@ -137,18 +137,18 @@ API Key 是本项目选择的认证方式，用于绑定调用方、数据授权
 
 | 目的 | 入口 |
 |---|---|
-| 查看接口和错误处理 | [main.py](../../../api/anomaly/main.py)、[schemas.py](../../../api/anomaly/schemas.py) |
-| 查看查询与公开字段 | [query.py](../../../api/anomaly/query.py)、[service.py](../../../api/anomaly/service.py) |
-| 查看跨领域装配 | [composition.py](../../../api/anomaly/composition.py) |
-| 查看缓存和元数据 | [工作簿缓存](../../../src/shared_kernel/infrastructure/api_workbook_cache.py)、[站点元数据](../../../src/shared_kernel/infrastructure/api_alert_metadata.py) |
-| 验证真实临时文件到 HTTP | [文件集成测试](../../../tests/integration/test_anomaly_api_files.py) |
-| 验证查询选项 | [HTTP 查询测试](../../../tests/unit/api/test_query_options_http.py) |
-| 验证一键启动入口 | [启动脚本测试](../../../tests/unit/test_start_anomaly_api.py) |
-| 验证真实重启及清理 | [隔离健康页面生命周期测试](../../../tests/integration/test_anomaly_api_launcher_restart.py)，覆盖正常重启、失败、中断和其它程序占用端口 |
+| 查看接口和错误处理 | [main.py](../../../../api/anomaly/main.py)、[schemas.py](../../../../api/anomaly/schemas.py) |
+| 查看查询与公开字段 | [query.py](../../../../api/anomaly/query.py)、[service.py](../../../../api/anomaly/service.py) |
+| 查看跨领域装配 | [composition.py](../../../../api/anomaly/composition.py) |
+| 查看缓存和元数据 | [工作簿缓存](../../../../src/shared_kernel/infrastructure/api_workbook_cache.py)、[站点元数据](../../../../src/shared_kernel/infrastructure/api_alert_metadata.py) |
+| 验证真实临时文件到 HTTP | [文件集成测试](../../../../tests/integration/test_anomaly_api_files.py) |
+| 验证查询选项 | [HTTP 查询测试](../../../../tests/unit/api/test_query_options_http.py) |
+| 验证一键启动入口 | [启动脚本测试](../../../../tests/unit/test_start_anomaly_api.py) |
+| 验证真实重启及清理 | [隔离健康页面生命周期测试](../../../../tests/integration/test_anomaly_api_launcher_restart.py)，覆盖正常重启、失败、中断和其它程序占用端口 |
 
 单元与夹具验证不等于正式业务工作簿或其它设备已经验证。部署验收仍需健康检查、凭证调用、来源完整性和真实记录核对。
 
-此前 1.3.0 的片号、分页及导出验证见 [片号优化验收记录](../../../docs/ADR/0042-api-sheet-membership-delivery-2026-11-04.md)。当前正式版本为 1.4.0，省略事件时的真实结果已与 OOS／OOC／CPK／CPM 四次查询逐项对照；API／客户端回归 378 项、默认全选专项 10 项通过（有交集，不相加），见 [默认全选验收记录](../../../docs/ADR/0041-api-default-events-delivery-2026-11-04.md)。此后按用户要求移除查询启动器及其专用测试，统一直接运行 Python 客户端。另一台设备的数据查询需在该设备运行调用程序验证。
+此前 1.3.0 的片号、分页及导出验证见 [片号优化验收记录](../../../../docs/ADR/0042-api-sheet-membership-delivery-2026-11-04.md)。当前正式版本为 1.4.0，省略事件时的真实结果已与 OOS／OOC／CPK／CPM 四次查询逐项对照；API／客户端回归 378 项、默认全选专项 10 项通过（有交集，不相加），见 [默认全选验收记录](../../../../docs/ADR/0041-api-default-events-delivery-2026-11-04.md)。此后按用户要求移除查询启动器及其专用测试，统一直接运行 Python 客户端。另一台设备的数据查询需在该设备运行调用程序验证。
 
 ## 8. 后续扩展方向（尚未实现）
 

@@ -105,4 +105,9 @@ def get_scope_decision_signature(
     workbook_path = resolve_scope_decoration_path(
         normalized_scope, product_dir, resource_port=resource_port,
     )
-    return get_decision_signature(workbook_path, prod_code, signature_port=signature_port)
+    signature = get_decision_signature(workbook_path, prod_code, signature_port=signature_port)
+    oos = ConfigLoader.get_default_decoration_flag(f"{normalized_scope}_oos")
+    ooc = ConfigLoader.get_default_decoration_flag(f"{normalized_scope}_ooc")
+    if oos and ooc:
+        return signature
+    return f"{signature}:default_flags={oos},{ooc}"

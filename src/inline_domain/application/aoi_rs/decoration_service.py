@@ -66,6 +66,7 @@ def prepare_aoi_rs_decoration(
     if workbook_path is not None:
         product_dir = Path(workbook_path).parent
     file_name = Path(workbook_path).name if workbook_path is not None else AOI_RS_OOS_DECORATION_FILE_NAME
+    default_flag = ConfigLoader.get_default_decoration_flag("aoi_rs_oos")
     if persist:
         persist_outcome = (
             decoration_port.persist_sheet_oos_decoration_outcome
@@ -83,6 +84,7 @@ def prepare_aoi_rs_decoration(
             product_revision=product_revision,
             decision_signature=decision_signature,
             now=now,
+            default_flag=default_flag,
             parameter_column="rs_code",
             exempt_param_name_contains=exempt_param_name_contains,
         )
@@ -99,7 +101,10 @@ def prepare_aoi_rs_decoration(
             prod_code,
             AOI_RS_OOS_KEY_COLUMNS,
         )
-        defaults = merge_detail_with_decoration_flags(detail, pd.DataFrame(), AOI_RS_OOS_KEY_COLUMNS)
+        defaults = merge_detail_with_decoration_flags(
+            detail, pd.DataFrame(), AOI_RS_OOS_KEY_COLUMNS,
+            default_flag=default_flag,
+        )
         defaults = release_exempt_parameter_flags(defaults, "rs_code", exempt_param_name_contains)
         flags = pd.concat([defaults, decisions], ignore_index=True)
         decoration = merge_detail_with_decoration_flags(detail, flags, AOI_RS_OOS_KEY_COLUMNS)

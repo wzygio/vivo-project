@@ -82,23 +82,25 @@ def normalize_qtime_flag(value: object) -> bool | str:
 def _merge_decisions(
     oos_detail: pd.DataFrame,
     decisions: pd.DataFrame | None,
+    *,
+    default_flag: bool,
 ) -> pd.DataFrame:
     if oos_detail.empty:
         return pd.DataFrame(columns=QTIME_DECORATION_COLUMNS)
     result = _normalize_keys(oos_detail)
     if decisions is None or decisions.empty or "flag" not in decisions.columns:
-        result["flag"] = True
+        result["flag"] = default_flag
         return result[QTIME_DECORATION_COLUMNS]
 
     normalized = _normalize_keys(decisions)
     if not set(QTIME_KEY_COLUMNS).issubset(normalized.columns):
-        result["flag"] = True
+        result["flag"] = default_flag
         return result[QTIME_DECORATION_COLUMNS]
     normalized = normalized[QTIME_KEY_COLUMNS + ["flag"]].copy()
     normalized["flag"] = normalized["flag"].map(normalize_qtime_flag)
     normalized = normalized.drop_duplicates(QTIME_KEY_COLUMNS, keep="last")
     result = result.merge(normalized, on=QTIME_KEY_COLUMNS, how="left")
-    result["flag"] = result["flag"].map(normalize_qtime_flag)
+    result["flag"] = result["flag"].astype(object).where(result["flag"].notna(), default_flag)
     return result[QTIME_DECORATION_COLUMNS]
 
 
@@ -151,10 +153,12 @@ def constrain_qtime_display(details: pd.DataFrame, decoration: pd.DataFrame | No
 def apply_qtime_decoration(
     details: pd.DataFrame,
     decisions: pd.DataFrame | None,
+    *,
+    default_flag: bool = True,
 ) -> QTimeDecorationResult:
     """Apply True=decorate, False=preserve, and Delete=remove semantics."""
     oos_detail = build_qtime_oos_detail(details)
-    decoration = _merge_decisions(oos_detail, decisions)
+    decoration = _merge_decisions(oos_detail, decisions, default_flag=default_flag)
     if details.empty or decoration.empty:
         return QTimeDecorationResult(details=details.copy(), decoration=decoration)
 

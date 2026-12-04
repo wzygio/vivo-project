@@ -17,7 +17,7 @@ COM 和文件路径只是存储机制，不属于修饰规则。
 |---|---|---|
 | 源事实 | 数据库或原始快照中的可追溯事实 | Q-Time `wait_time`、Inline 点位值 |
 | 候选明细 | Core 根据规格识别出的待决策记录 | `wait_time > q_spec`、Sheet OOS |
-| 决策台账 | 用户维护的稳定业务键与动作 | `True`、`False`、`Delete` |
+| 行内 Flag | 程序为新键初始化、由管理员主动维护的动作 | `True`、`False`、`Delete` |
 | 修饰投影 | Core 将决策应用于源事实后生成的报表数据 | 截回规格内、保留、剔除 |
 
 三态动作的统一含义为：
@@ -25,11 +25,24 @@ COM 和文件路径只是存储机制，不属于修饰规则。
 - `True`：执行领域定义的确定性修饰；
 - `False`：保留真实值，并允许其进入对应预警口径；
 - `Delete`：仅从当前报表投影中排除，不删除数据库事实或原始快照；
-- 新键按来源填写默认值。Q-Time、Yield Lot 和 Inline 单片超规/失控通常为 `True`，Inline 指定免修饰参数按豁免规则初始化。SPC CPK/CPM、AOI 周期趋势、Yield 趋势、IJP、备件、IQC 蒸镀、寿命和矩阵显示决定为 `False`。
+- 新键按 [global.yaml](../../../config/global.yaml) 中 `decoration.default_flags` 的对应模块配置初始化。使用 YAML 布尔值 `true` 或 `false`。`true` 采用模块的修饰或预警抑制规则，`false` 保留原值，并按模块的报警资格和时间窗口发布。
+
+| 模块 | 配置项 | 默认值 |
+|---|---|---|
+| Inline SPC、CTQ、AOI-TT、AOI-RS 单片异常 | `spc_oos`、`spc_ooc`、`ctq_oos`、`ctq_ooc`、`aoi_tt_oos`、`aoi_tt_ooc`、`aoi_rs_oos`、`aoi_rs_ooc` | `true` |
+| SPC 能力 | `spc_cpk`、`spc_cpm` | `false` |
+| AOI 周期趋势 | `aoi_tt_trend`、`aoi_rs_trend` | `false` |
+| Yield | `yield_lot`、`yield_trend` | 分别为 `true`、`false` |
+| Q-Time | `qtime_oos` | `true` |
+| IJP | `ijp_aa`、`ijp_hole` | `false` |
+| 备件、IQC 蒸镀、IQC 寿命 | `parts`、`iqc_evaporation`、`iqc_lifetime` | `false` |
+| 矩阵新增的指标 × 产品单元格 | `alert_matrix` | `false` |
+
+配置变化在下次处理新业务键时生效，既有 `True`、`False` 和 `Delete` 继续沿用。省略模块配置时沿用表中的默认值。Inline 的免修饰参数优先以 `False` 初始化。旧版工作簿缺少 Flag 列时，历史记录按原台账口径补全。
 
 ### 2.1 台账生命周期
 
-每个有预警来源的子域在 `resources/<domain>/<sub_domain>/` 保存本地 Excel 台账，在 `config/global.yaml` 注册资源路径。同一工作簿可分别保存候选、决定及公开明细。按产品或事项分表时，工作表作用域也是业务键的一部分。
+每个有预警来源的子域在 `resources/<domain>/<sub_domain>/` 保存本地 Excel 工作簿，在 `config/global.yaml` 注册资源路径。主表保存业务明细、历史和同一行的 Flag。按产品或事项分表时，工作表作用域也是业务键的一部分。正式文件经过迁移的来源使用行内 Flag，下载给管理员的工作表可只包含业务键、Flag 与版本信息。
 
 | 场景 | 自动处理 | 公开结果 |
 |---|---|---|
@@ -44,6 +57,19 @@ COM 和文件路径只是存储机制，不属于修饰规则。
 纯预警项的 `True` 表示修饰并抑制发布。有替代数值的指标按本域规则生成报表数值，预警发布还应遵守该指标的放行条件，例如 SPC 能力预警要求明确的 False。
 
 `Delete` 隐去相应的公开记录，台账中的决定与源数据均保留。旧工作簿中有效的布尔值继续沿用；新增字段的初值须保持旧有发布行为。有 Flag 的人工提交必须是明确动作，不能把无法识别的文字当作布尔真值。
+
+#### 按时间发布的历史主表
+
+先按业务日期选出已确认的当期记录，再按行内 Flag 放行。历史保留与发布选择在读取时完成。重新确认同一期间时，本轮已撤回的候选保留在主表供追溯，读取公开结果时排除。迁移旧决定时，只有业务键的历史记录保留原 Flag，缺少的指标值留空，得到完整候选明细后才参与发布。发布元数据记录覆盖、成功状态及本轮范围，供巡检和读取校验。
+
+| 工作簿 | 明细页 | 发布时间 |
+|---|---|---|
+| 关键备件 | 超规备件 | 成功巡检的业务日期。备件的测量时间可能早于巡检日，原测量时间保留 |
+| IJP | AA区、孔区 | `period_start` 和 `period_end` 均匹配上一完整 ISO 周 |
+| IQC 蒸镀材料 | 超规材料 | 检验时间在上一完整 ISO 周内。报检日期仍参与业务键 |
+| Yield 周趋势 | 产品页 | `time_period` 对应上一完整 ISO 周，`period_scope=weekly` |
+
+上述新键按各自配置初始化，仓库当前配置均为 `false`。备件再次观测到同一物理对象时沿用存量决定，保留各巡检日的明细。人工改值通过授权入口提交，程序更新本轮事实及有效状态时保留存量 Flag。
 
 ### 2.2 管理员入口与消费端
 
@@ -72,7 +98,7 @@ Core                         Infrastructure
 ### Core
 
 - 只接收 DataFrame、值对象或领域 DTO，返回新对象，不原地污染调用方输入；
-- 拥有超规判定、业务键、动作解析、默认决策、截断/倍率/删除等业务规则；
+- 拥有超规判定、业务键、动作解析、首次建键及截断/倍率/删除等业务规则；
 - 不导入 Infrastructure，不读取或写入 Excel/Parquet/数据库/sidecar；
 - 不知道文件路径、sheet 枚举、COM、锁或原子替换。
 

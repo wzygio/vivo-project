@@ -128,6 +128,23 @@ def test_complete_empty_republication_invalidates_old_members_without_erasing_ot
         read(SpcSheetMembershipQuery(store, policy_signature="fixture-policy"), metric="cpk", expected_value=1.2)
 
 
+@pytest.mark.parametrize(('limit', 'expected'), [(1, ('2026-W46',)), (2, ('2026-W45', '2026-W46'))])
+def test_publication_limit_updates_latest_complete_weeks_and_preserves_older_snapshot(tmp_path, limit, expected):
+    store = SpcSheetMembershipJsonStore(tmp_path)
+    publish(store)
+    old_file = tmp_path / 'P1' / '2026-W44.json'
+    previous = old_file.read_bytes()
+
+    for run_date in (date(2026, 11, 19), date(2026, 11, 20)):
+        written = publish_spc_sheet_memberships(
+            pd.DataFrame(), store=store, product='P1', start_date='2026-10-19', end_date='2026-11-22',
+            reference_date=run_date, policy_signature='recent-policy', max_weeks=limit,
+        )
+        assert written == expected
+    assert old_file.read_bytes() == previous
+    assert {path.stem for path in old_file.parent.glob('*.json')} == {'2026-W44', *expected}
+
+
 def test_new_week_publication_preserves_previous_week_and_generation_is_week_local(tmp_path):
     store = SpcSheetMembershipJsonStore(tmp_path)
     publish(store, source_generation="raw-snapshot-a")
@@ -180,7 +197,7 @@ def test_store_rejects_path_like_product_ids(tmp_path, product):
         SpcSheetMembershipJsonStore(tmp_path).read(product, date(2026,10,26))
 
 
-def _isolated_report(monkeypatch, tmp_path, payload):
+def _isolated_report(monkeypatch, tmp_path, payload, *, start_date="2026-10-26", end_date="2026-11-04"):
     from src.inline_domain.application.spc import spc_service
     from src.inline_domain.application.spc.dtos import SpcQueryConfig
     captured = []
@@ -192,7 +209,7 @@ def _isolated_report(monkeypatch, tmp_path, payload):
         captured.append(kwargs)
         return payload
     monkeypatch.setattr(spc_service.SpcReportService, "fetch_spc_report_payload", cached)
-    query = SpcQueryConfig(prod_code="P1", start_date="2026-10-26", end_date="2026-11-04")
+    query = SpcQueryConfig(prod_code="P1", start_date=start_date, end_date=end_date)
     return spc_service, query.model_dump_json(), captured
 
 
@@ -210,6 +227,24 @@ def test_report_publishes_outside_cached_payload_and_policy_reaches_prepared_cac
     assert "_sheet_membership_store" not in calls[0]
     assert read(SpcSheetMembershipQuery(store, policy_signature="policy-b"), metric="cpk", expected_value=1.2) == ["0001", "0002"]
     assert not any("membership" in key for key in payload)
+
+
+def test_report_applies_inspection_week_limit_at_publication(monkeypatch, tmp_path):
+    store = SpcSheetMembershipJsonStore(tmp_path)
+    publish(store)
+    older = tmp_path / 'P1' / '2026-W44.json'
+    original = older.read_bytes()
+    service, query_json, _ = _isolated_report(
+        monkeypatch, tmp_path, {"raw_measurements_df": pd.DataFrame()},
+        start_date="2026-10-19", end_date="2026-11-22",
+    )
+    service.SpcReportService.get_spc_report_data(
+        _data_port=object(), query_config_json=query_json, _sheet_membership_store=store,
+        _sheet_membership_coverage=lambda: (date(2026, 10, 19), date(2026, 11, 22)),
+        sheet_membership_max_weeks=2,
+    )
+    assert older.read_bytes() == original
+    assert {path.stem for path in older.parent.glob('*.json')} == {'2026-W44', '2026-W45', '2026-W46'}
 
 
 def test_report_empty_payload_replaces_requested_week_with_explicit_unavailable_generation(monkeypatch, tmp_path):

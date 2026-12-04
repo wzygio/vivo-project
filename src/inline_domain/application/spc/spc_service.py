@@ -409,6 +409,8 @@ class SpcReportService:
         _sheet_membership_store: SpcSheetMembershipStore | None = None,
         sheet_membership_policy_signature: str = "",
         _sheet_membership_coverage: Callable[[], tuple[date, date]] | None = None,
+        *,
+        sheet_membership_max_weeks: int | None = None,
     ) -> SpcReportViewModel:
         """Load cached CPM data and construct project ViewModels outside the pickle boundary."""
         resolved_capability_exemptions = (
@@ -439,6 +441,8 @@ class SpcReportService:
         capability_signature = (
             str(capability_path.resolve()), *capability_stat,
             f"weekly_span_hours={alert_min_span_hours}",
+            ConfigLoader.get_default_decoration_flag("spc_cpk"),
+            ConfigLoader.get_default_decoration_flag("spc_cpm"),
             "capability_weekly_reconciliation_v2_week_isolated_points",
         )
         prepared_signature = f"{SPC_WEEKLY_POINT_POLICY}:{PARAM_CLASSIFICATION_SIGNATURE}:{SPC_POINT_DECORATION_SIGNATURE}:{snapshot_signature}"
@@ -480,11 +484,14 @@ class SpcReportService:
                                      else prepared_signature)
                 # Outside st.cache_data: the store and COM-free write lifecycle
                 # are never serialized into a shared cached payload.
+                membership_reference = pd.Timestamp(query.end_date).date() if sheet_membership_max_weeks is not None else None
                 publish_spc_sheet_memberships(
                     measurements, store=_sheet_membership_store, product=query.prod_code,
                     start_date=coverage_start, end_date=coverage_end,
                     policy_signature=sheet_membership_policy_signature or MEMBERSHIP_POLICY,
                     source_generation=source_generation, capability_records=anchors,
+                    max_weeks=sheet_membership_max_weeks,
+                    reference_date=membership_reference,
                 )
             except (OSError, ValueError, TypeError, KeyError) as exc:
                 logger.error("[SPC] Sheet membership publication failed: product=%s cause=%s",

@@ -74,6 +74,7 @@ def prepare_capability_decoration(
             load_decoration(product_dir, sheet_name, metric, **path_kwargs),
             metric,
             create_replacements=False,
+            default_flag=ConfigLoader.get_default_decoration_flag(f"spc_{metric}"),
         )
     )
     return CpkDecorationResult(

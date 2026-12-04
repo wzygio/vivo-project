@@ -99,12 +99,20 @@ SPC 应用提供成员发布及只读查询接口。来源是现有报表 By She
 
 这是用户明确授权的运行方式调整，取代一键入口此前“已运行则复用”的约定。底层 `start` 与登录启动项仍保留幂等启动行为。重启会短暂中断调用、使旧游标失效；新版本启动失败时可能需要维护恢复。验证使用独立项目副本和最小健康检查页面，不连接数据库，不操作正式服务。
 
+## 2026-12-04：片号作为能力记录的可选字段
+
+已发布且符合授权和放行条件的 CPK／CPM 项目继续返回。片号快照缺失或无法读取时，`对象编号` 为 `null`。带片号筛选的查询只匹配能够确认片号的项目。定时巡检默认更新最近两个已结束、完整覆盖的 ISO 周，按配置决定周数。巡检验证上一完整周快照的存在、覆盖和策略签名，取消对已放行项目逐条匹配片号的检查。[执行规则](../../references/domain/api/anomaly/data-flow-anomaly-api.md#21-spc-周片号更新与历史查询)
+
+## 2026-12-04：Yield Lot 与 Q-Time 的历史明细和 Flag
+
+Yield Lot 按产品页保存全部已保留记录，按入库时间取上一完整 ISO 周。Q-Time 把旧台账合并进预警工作簿，保留厂别分表并按 timekey 筛选。自动计算只为新键写入 TRUE。仅有业务键的旧记录保留，缺失明细留空并暂不公开。两类成功发布分别保留已验证的日期覆盖。验证副本期间兼容正式文件旧格式，切换时须迁移工作簿。[更新与读取流程](../../references/domain/api/anomaly/data-flow-anomaly-api.md#22-yield-lot-和-q-time-超规历史)
+
 ## Traceability
 
 - 需求：[feat-API](../dev_docs/dev_spec/inline_domain/monitor/feat-API.md)、[获批规格](../../.scratch/sheet-anomaly-api/PRD.md)、[执行计划](../../.planning/2026-11-02-sheet-anomaly-api/task_plan.md)。
 - 实现：[HTTP入口](../../api/anomaly/main.py)、[跨域组合](../../api/anomaly/composition.py)、[公开投影](../../api/anomaly/service.py)、[Inline共同查询](../../src/inline_domain/application/monitor/sheet_alert_query.py)、[公开规则](../../src/shared_kernel/core/alert_visibility.py)、[本地维护元数据](../../src/shared_kernel/infrastructure/api_alert_metadata.py)。
 - 测试：[本地文件到HTTP集成](../../tests/integration/test_anomaly_api_files.py)、[Inline查询](../../tests/unit/inline_domain/application/monitor/test_sheet_alert_query.py)、[元数据](../../tests/unit/shared_kernel/test_api_alert_metadata.py)、[缓存](../../tests/unit/shared_kernel/test_api_workbook_cache.py)、[依赖守卫](../../tests/architecture/test_backend_dependencies.py)。
-- 部署：[API服务部署说明](../../references/domain/api/interaction-sheet-anomaly-api-deployment.md)；调用：[API调用说明](../../references/domain/api/interaction-sheet-anomaly-api-client.md)；实现：[API程序介绍](../../references/domain/inline_domain/api/architecture-sheet-anomaly-api.md)。
+- 部署：[API服务部署说明](../../references/domain/api/anomaly/interaction-sheet-anomaly-api-deployment.md)；调用：[API调用说明](../../references/domain/api/anomaly/interaction-sheet-anomaly-api-client.md)；实现：[API程序介绍](../../references/domain/api/anomaly/architecture-sheet-anomaly-api.md)。
 - 2.2：[获批查询规格](../../.scratch/anomaly-api-query/PRD.md)、[执行计划](../../.planning/2026-11-02-api-query/task_plan.md)、[查询协调](../../api/anomaly/query.py)、[HTTP查询回归](../../tests/unit/api/test_query_options_http.py)、[交付记录](../dev_docs/generated/inline_domain/api/api-query-optimization-2026-11-02.md)。
 
 ## Verification and acceptance

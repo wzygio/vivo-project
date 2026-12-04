@@ -109,6 +109,7 @@ def publish_spc_sheet_memberships(
     raw_measurements_df: pd.DataFrame, *, store: SpcSheetMembershipStore, product: str,
     start_date: str | date, end_date: str | date, policy_signature: str = MEMBERSHIP_POLICY,
     source_generation: str = "", reference_date: date | None = None,
+    max_weeks: int | None = None,
     capability_records: pd.DataFrame | Sequence[pd.DataFrame] | None = None,
 ) -> tuple[str, ...]:
     """Explicit producer entry: save only complete covered weeks, retaining older shards.
@@ -119,6 +120,10 @@ def publish_spc_sheet_memberships(
     if not isinstance(policy_signature, str) or not policy_signature:
         raise ValueError("Membership policy signature unavailable")
     weeks = _whole_weeks(start_date, end_date, reference_date or date.today())
+    if max_weeks is not None:
+        if type(max_weeks) is not int or max_weeks < 1:
+            raise ValueError("Membership week limit must be a positive integer")
+        weeks = weeks[-max_weeks:]
     if not weeks:
         return ()
     points = _prepared_points(raw_measurements_df, product)

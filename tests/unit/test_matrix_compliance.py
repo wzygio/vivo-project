@@ -67,20 +67,26 @@ def test_missing_or_wrong_sheet_does_not_silently_enable_compliance(tmp_path):
         manager.load_matrix_config(path)
 
 
-def test_matrix_ledger_retains_edits_and_historical_cells_on_warmup(tmp_path):
+def test_matrix_ledger_retains_edits_and_historical_cells_on_warmup(tmp_path, monkeypatch):
+    from src.shared_kernel.config import ConfigLoader
     from src.shared_kernel.infrastructure.matrix_decisions import update_matrix_decisions
 
+    monkeypatch.setattr(ConfigLoader, "get_project_root", lambda: tmp_path)
     path = tmp_path / "matrix.xlsx"
     row = "SPC 单片异常"
     update_matrix_decisions(path, [row], ["M626", "M678"])
     update_matrix_decisions(path, [row], ["M626"], edit=(row, "M626", "Delete"))
+    config = tmp_path / "config" / "global.yaml"
+    config.parent.mkdir()
+    config.write_text("decoration:\n  default_flags:\n    alert_matrix: true\n", encoding="utf-8")
     update_matrix_decisions(path, [row, "新指标"], ["M678"])
     decisions = manager.load_matrix_config(path)
     assert decisions[(row, "M626")] == "Delete"
     with pytest.raises(ValueError, match="已变更"):
         update_matrix_decisions(path, [row], ["M626"], edit=(row, "M626", True), expected=False)
     assert manager.load_matrix_config(path)[(row, "M626")] == "Delete"
-    assert decisions[("新指标", "M678")] is False
+    assert decisions[("新指标", "M678")] is True
+    assert decisions[(row, "M678")] is False
     assert ("spc", "M626") not in manager.apply_matrix_compliance(payload(), decisions)["cells"]
     update_matrix_decisions(path, [row], ["M626"], edit=(row, "M626", False))
     assert manager.apply_matrix_compliance(payload(), manager.load_matrix_config(path)) == payload()

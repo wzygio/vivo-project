@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.core.alert_visibility import ROW_COLUMN, parse_matrix_config
 from src.shared_kernel.core.decoration_flags import DecorationFlag, parse_decoration_flag
 from src.shared_kernel.infrastructure.file_lock import publication_lock
@@ -18,7 +19,8 @@ def update_matrix_decisions(
     edit: tuple[str, str, DecorationFlag] | None = None,
     expected: DecorationFlag | None = None,
 ) -> None:
-    """Extend the matrix with False and optionally edit one administrator-selected cell."""
+    """Initialize new cells and optionally edit one administrator-selected cell."""
+    default_flag = ConfigLoader.get_default_decoration_flag("alert_matrix")
     with publication_lock(path):
         if path.exists():
             frame = read_workbook_sheets(path, preserve_text=True)[SHEET_NAME]
@@ -29,7 +31,7 @@ def update_matrix_decisions(
             frame = pd.DataFrame(index=pd.Index([], name=ROW_COLUMN))
         rows = list(dict.fromkeys([*frame.index, *names]))
         columns = list(dict.fromkeys([*frame.columns, *products]))
-        result = frame.reindex(index=rows, columns=columns, fill_value=False).astype(object)
+        result = frame.reindex(index=rows, columns=columns, fill_value=default_flag).astype(object)
         if edit is not None:
             name, product, action = edit
             if name not in result.index or product not in result.columns:

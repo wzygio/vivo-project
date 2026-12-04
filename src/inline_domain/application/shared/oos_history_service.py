@@ -88,6 +88,8 @@ class OosHistoryService:
     composition uses LiveHistoryStore and never persists OOS/OOC decisions.
     """
 
+    alarm_type = "oos"
+
     def __init__(
         self,
         store: OosHistoryStorePort,
@@ -128,7 +130,8 @@ class OosHistoryService:
                 file_name, prod_code, contract.key_columns
             )
             decorated = merge_detail_with_decoration_flags(
-                snapshot.frame, decisions, contract.key_columns
+                snapshot.frame, decisions, contract.key_columns,
+                default_flag=ConfigLoader.get_default_decoration_flag(f"{scope}_{self.alarm_type}"),
             )
             source = "computed_cache" if getattr(self._store, "is_computed_cache", False) else "history"
             refreshed_at = pd.to_datetime(snapshot.metadata.refreshed_at, errors="coerce")
@@ -173,6 +176,7 @@ class OosHistoryService:
             return self._store.source_signature(products, scopes)
         parts: list[str] = [repr(ConfigLoader.get_inline_data_exclusion())]
         for scope in sorted(set(scopes)):
+            parts.append(str(ConfigLoader.get_default_decoration_flag(f"{scope}_{self.alarm_type}")))
             workbook = self._decisions.source_path(file_names[scope])
             parts.append(self._path_signature(workbook))
             for prod_code in sorted(set(products)):

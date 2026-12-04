@@ -14,6 +14,30 @@ from src.shared_kernel.config_model import AppConfig
 from src.shared_kernel.data_forward import DataForwardPolicy
 from src.shared_kernel.report_cutoff import ReportCutoffPolicy
 
+_DEFAULT_DECORATION_FLAGS = dict.fromkeys((
+    "spc_oos", "spc_ooc", "ctq_oos", "ctq_ooc",
+    "aoi_tt_oos", "aoi_tt_ooc", "aoi_rs_oos", "aoi_rs_ooc", "yield_lot", "qtime_oos",
+), True) | dict.fromkeys((
+    "spc_cpk", "spc_cpm", "aoi_tt_trend", "aoi_rs_trend", "yield_trend",
+    "ijp_aa", "ijp_hole", "parts", "iqc_evaporation", "iqc_lifetime", "alert_matrix",
+), False)
+
+
+@lru_cache(maxsize=16)
+def _decoration_flags(path: Path, mtime_ns: int, size: int) -> dict[str, bool]:
+    config = ConfigLoader._read_config_mapping(path)
+    section = config.get("decoration", {})
+    flags = section.get("default_flags", {}) if isinstance(section, dict) else None
+    if not isinstance(flags, dict):
+        raise ValueError("global.yaml: decoration.default_flags must be a mapping")
+    for key, value in flags.items():
+        if key not in _DEFAULT_DECORATION_FLAGS:
+            raise ValueError(f"global.yaml: unknown decoration.default_flags key {key!r}")
+        if type(value) is not bool:
+            raise ValueError(f"global.yaml: decoration.default_flags.{key} must be true or false")
+    return _DEFAULT_DECORATION_FLAGS | flags
+
+
 @lru_cache(maxsize=16)
 def _domain_routes(path: Path, mtime_ns: int, size: int) -> dict:
     """Keep session hot-reload checks cheap; a new file version reloads the routes."""
@@ -33,6 +57,16 @@ class ConfigLoader:
     纯静态工具类，负责按需加载配置。
     不持有任何状态，不创建全局单例。
     """
+
+    @classmethod
+    def get_default_decoration_flag(cls, module: str) -> bool:
+        """Read the first-write policy for a single decoration module."""
+        path = cls.get_project_root() / "config" / "global.yaml"
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            return _DEFAULT_DECORATION_FLAGS[module]
+        return _decoration_flags(path, stat.st_mtime_ns, stat.st_size)[module]
 
     @classmethod
     def get_enabled_products(cls, *, strict: bool = False) -> List[str]:

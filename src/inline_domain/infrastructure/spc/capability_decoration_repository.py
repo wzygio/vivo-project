@@ -22,6 +22,7 @@ from src.inline_domain.core.spc.cpk_decoration import (
     merge_capability_detail_with_decoration_flags,
     previous_week_detail,
 )
+from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.file_lock import publication_lock
 from src.shared_kernel.core.decoration_flags import parse_decoration_flag
 from src.shared_kernel.core.decoration_revision import validate_decision_update
@@ -208,6 +209,7 @@ def _reconcile_capability_rows(
     *, computed_detail_df: pd.DataFrame | None, reference_date: date,
     workbook_path: Path | None, raise_on_error: bool,
 ) -> pd.DataFrame:
+    default_flag = ConfigLoader.get_default_decoration_flag(f"spc_{metric}")
     path = get_cpk_decoration_path(product_dir, workbook_path=workbook_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     version = workbook_version(path)
@@ -220,14 +222,16 @@ def _reconcile_capability_rows(
             raise
         # A read failure is not a successfully read empty sheet. Preserve the file.
         return merge_capability_detail_with_decoration_flags(
-            detail_df, _empty_decoration_frame(metric), metric, create_replacements=False,
+            detail_df, _empty_decoration_frame(metric), metric, create_replacements=False, default_flag=default_flag,
         )
     keys = CPK_KEY_COLUMNS
     candidates = _normalize_key_columns(detail_df).drop_duplicates(keys, keep="last")
     if not existing.empty and not candidates.empty:
         known = pd.MultiIndex.from_frame(_normalize_key_columns(existing)[keys])
         candidates = candidates.loc[~pd.MultiIndex.from_frame(candidates[keys]).isin(known)]
-    current = merge_capability_detail_with_decoration_flags(candidates, _empty_decoration_frame(metric), metric)
+    current = merge_capability_detail_with_decoration_flags(
+        candidates, _empty_decoration_frame(metric), metric, default_flag=default_flag,
+    )
     sheet_names = list_workbook_sheet_names(path)
     if sheet_names is None:
         if raise_on_error:
