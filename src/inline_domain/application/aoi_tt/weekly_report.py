@@ -14,8 +14,9 @@ from src.inline_domain.application.shared.weekly_summary import (
 from src.inline_domain.core.aoi_tt.aoi_tt_calculator import (
     PARTICLE_SIZE_OPTIONS, build_period_trend_df, attach_spec_values,
 )
-from src.inline_domain.core.aoi_tt.parameters import is_aoi_tt_parameter
+from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask
 from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
+from src.shared_kernel.config import ConfigLoader
 
 ARRAY_TT_LAYERS = {"11620": "3layer", "12620": "M1", "13620": "M2", "15620": "M3", "18620": "M4"}
 _FACTORY_BY_STEP = {**dict.fromkeys(ARRAY_TT_LAYERS, "ARRAY"), "21320": "OLED", "43620": "TP"}
@@ -23,7 +24,9 @@ _KEYS = ["factory", "step_id", "tt_name", "particle_size"]
 _DETAIL_COLUMNS = ["factory", "step_id", "tt_name", "start_time", "sheet_id", "tt_qty"]
 
 
-def _prepare(frame: pd.DataFrame, product: str, *, details: bool) -> pd.DataFrame:
+def _prepare(
+    frame: pd.DataFrame, product: str, *, details: bool, station_suffixes: tuple[str, ...],
+) -> pd.DataFrame:
     required = _DETAIL_COLUMNS if details else ["step_id", "tt_name"]
     if not isinstance(frame, pd.DataFrame):
         raise ValueError("TT report input must be a DataFrame")
@@ -38,7 +41,7 @@ def _prepare(frame: pd.DataFrame, product: str, *, details: bool) -> pd.DataFram
         if result[key].isna().any() or result[key].astype(str).str.strip().eq("").any():
             raise ValueError(f"TT report input contains an empty {key}")
         result[key] = result[key].astype(str).str.strip()
-    result = result.loc[result["tt_name"].map(is_aoi_tt_parameter)].copy()
+    result = result.loc[aoi_tt_station_mask(result["step_id"], station_suffixes)].copy()
     if details:
         result["factory"] = result["factory"].str.upper()
         result["start_time"] = pd.to_datetime(result["start_time"], errors="coerce")
@@ -76,10 +79,11 @@ def build_weekly_tt_tables(
     week_label = f"{iso.year}-W{iso.week:02d}"
     prepared = []
     factory_by_step = dict(_FACTORY_BY_STEP)
+    station_suffixes = ConfigLoader.get_aoi_tt_station_suffixes()
     for product in products:
         report = load_report(product)
-        details = _prepare(report.tt_details_df, product, details=True)
-        specs = _prepare(report.spec_df, product, details=False)
+        details = _prepare(report.tt_details_df, product, details=True, station_suffixes=station_suffixes)
+        specs = _prepare(report.spec_df, product, details=False, station_suffixes=station_suffixes)
         for row in details[["factory", "step_id"]].drop_duplicates().itertuples(index=False):
             if row.step_id in factory_by_step and factory_by_step[row.step_id] != row.factory:
                 raise ValueError("Conflicting TT station factory metadata")

@@ -8,10 +8,7 @@ from typing import Protocol
 from src.inline_domain.application.shared.ooc_history_service import OocHistoryService
 from src.inline_domain.application.shared.oos_history_service import OosHistoryService, OosProductRead
 from src.inline_domain.core.monitor.excel_contract import ExcelAlarmReadError
-from src.inline_domain.core.monitor.monitor_param_classifier import (
-    PARAM_CLASSIFICATION_SIGNATURE,
-)
-from src.inline_domain.core.aoi_tt.parameters import is_aoi_tt_parameter
+from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE, aoi_tt_station_mask
 from src.shared_kernel.config import ConfigLoader
 
 
@@ -40,6 +37,7 @@ class ExcelAlarmReader:
     def source_signature(self, products: list[str], scopes: list[str]) -> str:
         parts = [
             PARAM_CLASSIFICATION_SIGNATURE,
+            repr(ConfigLoader.get_aoi_tt_station_suffixes()),
             self.alarm_type,
             self._store.source_signature(products, scopes),
             repr(ConfigLoader.get_inline_data_exclusion()),
@@ -70,10 +68,10 @@ class ExcelAlarmReader:
         self._validate(scope, prod_code, frame)
         if "flag" in frame:
             frame = frame.loc[frame["flag"].ne("Delete")].copy()
-        if scope == "aoi_tt" and "tt_name" in frame:
-            # Old generated sheets may contain non-TT facts with null spec types.
-            # Apply current ownership on a copy without rewriting decisions.
-            frame = frame.loc[frame["tt_name"].map(is_aoi_tt_parameter)].copy()
+        if not frame.empty and scope in {"aoi_tt", "spc", "ctq"}:
+            # Reapply current station ownership without rewriting saved decisions.
+            tt_station = aoi_tt_station_mask(frame["step_id"], ConfigLoader.get_aoi_tt_station_suffixes())
+            frame = frame.loc[tt_station if scope == "aoi_tt" else ~tt_station].copy()
         frame.attrs["refreshed_at"] = self._refresh_time(payload["refresh_meta"], scope, prod_code)
         return frame
 

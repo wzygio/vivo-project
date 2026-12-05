@@ -73,7 +73,7 @@ def _detail_rows(scope: str) -> pd.DataFrame:
             oos_type="USL", ooc_type="UCL", ucl=9., lcl=4.,
         )
         if scope == "aoi_tt":
-            row.update(tt_name="TDSUM", start_time=when, tt_qty=12.)
+            row.update(step_id="11620", tt_name="TDSUM", start_time=when, tt_qty=12.)
         if scope == "aoi_rs":
             row.update(
                 chart_kind="sheet" if index == 0 else "lot", point_id=f"P{index}",
@@ -146,7 +146,7 @@ def test_factory_keeps_tt_classification_and_date_exclusion_in_reader(tmp_path, 
 
     path = tmp_path / "tt.xlsx"
     rows = _detail_rows("aoi_tt").iloc[:2].copy()
-    rows.loc[rows.index[0], "tt_name"] = "PPA_X"
+    rows.loc[rows.index[0], "step_id"] = "11629"
     rows.loc[rows.index[1], "factory"] = "OLED"
     rows.to_excel(path, sheet_name="P1", index=False)
     original = path.read_bytes()

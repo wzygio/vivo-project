@@ -758,7 +758,7 @@ def _prepare_sheet_chart_dataframe(
         return pd.DataFrame()
 
     base_cols = [
-        col for col in ['sheet_id', 'lot_id', 'warehousing_time', 'array_input_time']
+        col for col in ['sheet_id', 'lot_id', 'warehousing_time', 'array_input_time', 'total_panels']
         if col in group_summary.columns
     ]
     if 'sheet_id' not in base_cols:

@@ -23,7 +23,11 @@ def database(monkeypatch):
         connection.execute(text('''CREATE TABLE mdw.dwt_inout_sub_unit_gls (
             glass_id TEXT, eqp_id TEXT, unit_id TEXT, sub_unit_id TEXT,
             factory TEXT, prod_type TEXT, inout_type TEXT, date_timekey TEXT,
-            event_timekey TEXT, oper_in_time TEXT, oper_out_time TEXT, prod_id TEXT)'''))
+            event_timekey TEXT, oper_in_time TEXT, oper_out_time TEXT,
+            prod_id TEXT, sub_prod_id TEXT)'''))
+        connection.execute(text('''CREATE TABLE mdw.dwr_mes_productrequest_v (
+            sub_prod_id TEXT, sub_prod_type TEXT, factory TEXT, create_time TEXT)'''))
+        connection.execute(text("INSERT INTO mdw.dwr_mes_productrequest_v VALUES ('DEFAULT','P','OLED',NULL)"))
         connection.execute(text('CREATE TABLE mdw.dwr_mes_productspec (productspecname TEXT, productcode TEXT)'))
         connection.execute(text("INSERT INTO mdw.dwr_mes_productspec VALUES ('S1','M626'),('S2','DISABLED')"))
     try:
@@ -32,14 +36,14 @@ def database(monkeypatch):
         engine.dispose()
 
 
-def event(engine, glass, chamber, when, kind='IN', eqp='3CEE01'):
+def event(engine, glass, chamber, when, kind='IN', eqp='3CEE01', *, work_order='DEFAULT'):
     timestamp = pd.Timestamp(when)
     with engine.begin() as connection:
         connection.execute(text('''INSERT INTO mdw.dwt_inout_sub_unit_gls VALUES
-            (:glass,:eqp,'UNIT',:chamber,'OLED','P',:kind,:day,:key,:when,:when,:spec)'''),
+            (:glass,:eqp,'UNIT',:chamber,'OLED','P',:kind,:day,:key,:when,:when,:spec,:work_order)'''),
             {'glass': glass, 'eqp': eqp, 'chamber': eqp + '-' + chamber, 'kind': kind,
              'day': timestamp.strftime('%Y%m%d'), 'key': timestamp.strftime('%Y%m%d%H%M%S%f'),
-             'when': timestamp.isoformat(sep=' '), 'spec': glass+'_SPEC'})
+             'when': timestamp.isoformat(sep=' '), 'spec': glass+'_SPEC', 'work_order': work_order})
 
 
 def product(engine, glass, spec='S1'):
@@ -57,12 +61,34 @@ def service(engine, forward=0):
     return ChamberQTimeService(source, enabled_products=('M626',))
 
 
-def passage(engine, glass, start, eqp='3CEE01', seconds=120):
+def passage(engine, glass, start, eqp='3CEE01', seconds=120, *, work_order='DEFAULT'):
     when = pd.Timestamp(start)
-    event(engine, glass, 'BL0-LL1', when, eqp=eqp)
+    event(engine, glass, 'BL0-LL1', when, eqp=eqp, work_order=work_order)
     event(engine, glass, 'BL0-PT1', when + pd.Timedelta(seconds=5), eqp=eqp)
     event(engine, glass, 'BL0-PT1', when + pd.Timedelta(seconds=10), 'OUT', eqp)
     event(engine, glass, 'BL1-C11', when + pd.Timedelta(seconds=10 + seconds), eqp=eqp)
+
+
+def test_entry_work_order_allowlist_uses_request_master_and_updates_cache(database, monkeypatch):
+    with database.begin() as connection:
+        connection.execute(text('''INSERT INTO mdw.dwr_mes_productrequest_v VALUES
+            ('SAMPLE','XPSY','OLED',NULL), ('SAMPLE','XPSY','OLED','2020-01-01'),
+            ('FUTURE','XPSY','OLED','2999-01-01'), ('WRONG_FACTORY','XPSY','TP',NULL)'''))
+    product(database, 'G')
+    for hour, (work_order, seconds) in enumerate(
+        [('DEFAULT', 10), ('SAMPLE', 20), ('MISSING', 30), ('FUTURE', 40), ('WRONG_FACTORY', 50)], start=8,
+    ):
+        passage(database, 'G', f'2026-09-01 {hour}:00:00', seconds=seconds, work_order=work_order)
+    selection = dict(as_of=date(2026, 9, 2), start_date=date(2026, 9, 1), end_date=date(2026, 9, 1))
+
+    monkeypatch.setattr(ConfigLoader, 'get_work_order_types', lambda: ['P'])
+    production = service(database)
+    monkeypatch.setattr(ConfigLoader, 'get_work_order_types', lambda: ['XPSY'])
+    sample = service(database)
+
+    assert production.cache_signature()[-1] != sample.cache_signature()[-1]
+    assert production.load(**selection)['details'].duration_seconds.tolist() == [10]
+    assert sample.load(**selection)['details'].duration_seconds.tolist() == [20]
 
 
 def test_out_to_next_event_seconds_duplicates_repasses_and_line_isolation(database):

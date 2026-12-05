@@ -6,12 +6,15 @@ import pandas as pd
 import pytest
 
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
+from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
+from src.inline_domain.infrastructure.aoi_tt.aoi_tt_repository import AoiTtRepository
 from src.inline_domain.infrastructure.ctq.ctq_repository import CtqRepository
 from src.inline_domain.infrastructure.shared.measurement_preparation import (
     InlineMeasurementPreparationRepository,
 )
 from inline_domain.infrastructure.spc.spc_repository import SpcRepository
 from src.inline_domain.infrastructure.spc.spc_repository import spc_input_signature
+from src.shared_kernel.config import ConfigLoader
 
 
 class FakeRawMeasurements:
@@ -137,37 +140,60 @@ def test_spc_repository_derives_spc_view_from_shared_raw_port(monkeypatch) -> No
     assert "sheet_start_time" in result.columns
 
 
-@pytest.mark.parametrize("raw_type", [None, "", "AOI", "CTQ", "SPC"])
-@pytest.mark.parametrize("scope", ["SPC", "CTQ", "AOI"])
-def test_ppa_is_exclusively_spc_even_when_catalog_type_is_missing_or_wrong(
-    monkeypatch, raw_type, scope: str,
+@pytest.mark.parametrize("suffix, aoi_station, spc_station", [
+    ("20", "21320", "21329"), ("29", "21329", "21320"),
+])
+def test_station_classification_is_exclusive_even_for_the_same_parameter(
+    monkeypatch, suffix: str, aoi_station: str, spc_station: str,
 ) -> None:
-    raw = FakeRawMeasurements().get_measurements("M678", "2026-08-10")
-    raw = raw.iloc[:1].assign(param_name="offset_ppa_y")
-    catalog = pd.DataFrame([{"ref_param_name": "OFFSET_PPA_Y", "data_type": raw_type}])
+    load_config = ConfigLoader.load_domain_config
+    monkeypatch.setattr(ConfigLoader, "load_domain_config", lambda domain, *modules:
+        {"aoi_tt": {"station_suffixes": [suffix]}}
+        if (domain, modules) == ("inline_domain", ("aoi_tt",))
+        else load_config(domain, *modules))
+    point = FakeRawMeasurements().get_measurements("M678", "2026-08-10").iloc[:1]
+    raw = pd.concat([
+        point.assign(factory="OLED", step_id=step_id, param_name=name)
+        for step_id in ("21320", "21329")
+        for name in ("DSUM_L", "DSUM_O", "PPA_X", "NEW_PARAM")
+    ], ignore_index=True)
+    catalog = pd.DataFrame([
+        {"ref_param_name": "DSUM_L", "data_type": "SPC"},
+        {"ref_param_name": "DSUM_O", "data_type": "SPC"},
+        {"ref_param_name": "PPA_X", "data_type": "CTQ"},
+    ])
+    specs = pd.DataFrame([
+        {"prod_code": "M678", "step_id": aoi_station, "param_name": "PPA_X",
+         "param_type": "SPC", "usl": 10.0, "ucl": 8.0},
+        {"prod_code": "M678", "step_id": spc_station, "param_name": "DSUM_L",
+         "param_type": None, "usl": 10.0, "ucl": 8.0},
+    ]).assign(main_step_id=lambda frame: frame.step_id, main_eqp_type="EQP")
     monkeypatch.setattr(
         InlineMeasurementPreparationRepository, "_apply_outlier_filters",
         lambda _self, frame, _product: frame,
     )
-    repository = SpcRepository(InlineMeasurementPreparationRepository(
-        raw_measurements=SimpleNamespace(get_measurements=lambda *_args: raw),
-        metadata=SimpleNamespace(
-            get_parameter_catalog=lambda _product: catalog,
-            get_parameter_specs=lambda _product: pd.DataFrame(),
-        ),
-        main_process_history=FakeMainProcessHistory(),
-    ))
+    facts = SimpleNamespace(get_measurements=lambda *_args: raw)
+    metadata = SimpleNamespace(
+        get_parameter_catalog=lambda _product: catalog,
+        get_parameter_specs=lambda _product: specs,
+    )
+    spc = SpcRepository(InlineMeasurementPreparationRepository(facts, metadata, FakeMainProcessHistory()))
+    tt = AoiTtRepository(facts, metadata)
+    window = dict(prod_code="M678", start_date="2026-08-01", end_date="2026-08-10")
 
-    result = repository.get_spc_measurements(SpcQueryConfig(
-        prod_code="M678", start_date="2026-08-01", end_date="2026-08-10",
-        data_type_filter=scope,
-    ))
-
-    if scope == "SPC":
-        assert result.param_name.tolist() == ["offset_ppa_y"]
-        assert result.data_type.tolist() == ["SPC"]
-    else:
-        assert result.empty
+    spc_details = spc.get_spc_measurements(SpcQueryConfig(**window, data_type_filter="SPC"))
+    assert set(zip(spc_details.step_id, spc_details.param_name)) == {
+        (spc_station, "DSUM_L"), (spc_station, "DSUM_O"),
+    }
+    ctq_details = spc.get_spc_measurements(SpcQueryConfig(**window, data_type_filter="CTQ"))
+    assert list(zip(ctq_details.step_id, ctq_details.param_name)) == [(spc_station, "PPA_X")]
+    tt_details = tt.get_tt_details(AoiTtQueryConfig(**window))
+    assert set(zip(tt_details.step_id, tt_details.tt_name)) == {
+        (aoi_station, "DSUM_L"), (aoi_station, "DSUM_O"),
+        (aoi_station, "PPA_X"), (aoi_station, "NEW_PARAM"),
+    }
+    tt_specs = tt.get_tt_spec_limits("M678")
+    assert list(zip(tt_specs.step_id, tt_specs.tt_name)) == [(aoi_station, "PPA_X")]
 
 
 @pytest.mark.parametrize("scope", ["SPC", "CTQ"])

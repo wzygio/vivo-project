@@ -18,12 +18,18 @@ from __future__ import annotations
 
 import logging
 import hashlib
+from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
+from app.charts.report_pdf import ReportChartRow
+from app.components.report_export import clear_report_export, render_report_pdf_export
+from app.utils.admin_mode import is_admin_mode
 from src.shared_kernel.config import ConfigLoader
 from app.charts.inline_domain.aoi_tt.chart import (
     create_aoi_tt_point_chart,
@@ -56,7 +62,7 @@ from src.inline_domain.core.aoi_tt.aoi_tt_decoration import (
     AOI_TT_OOS_KEY_COLUMNS,
 )
 from src.inline_domain.core.shared.sheet_oos_alerts import build_sheet_oos_alerts
-from src.inline_domain.core.aoi_tt.parameters import is_aoi_tt_parameter
+from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask
 from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
     SheetOosDecorationReadError,
     load_sheet_oos_decoration,
@@ -140,6 +146,7 @@ def publish_aoi_tt_report_alerts(product: str, reference_date: date, report: obj
 def render_aoi_tt_report_interaction(
     report: object, *, product: str, reference_date: date,
     step_desc_map: dict[str, str] | None = None, publication_failed: bool = False,
+    data_signature: tuple = (),
 ) -> None:
     factory, codes, steps, particles, queried = render_aoi_tt_filters(
         indicator_df=report.indicators_df, step_desc_map=step_desc_map,
@@ -148,15 +155,49 @@ def render_aoi_tt_report_interaction(
         st.warning("趋势预警更新失败，请稍后重试。")
     render_saved_aoi_tt_alerts(product, reference_date=reference_date, report=report,
                              step_desc_map=step_desc_map, publish_report=False)
-    if not queried:
+    export_key = "aoi_tt_report_pdf"
+    can_export = (
+        all((factory, steps, codes, particles))
+        and is_admin_mode(st.query_params)
+        and product in ConfigLoader.get_enabled_products()
+    )
+    if not (can_export or queried):
+        clear_report_export(export_key)
         st.info("当前筛选条件尚未查询。")
         return
-    render_aoi_tt_indicator_sections(
-        tt_details_df=filter_aoi_tt_report(report.tt_details_df, factory, codes, steps, particles),
+
+    available_details = report.tt_details_df
+    if "particle_size" not in available_details.columns:
+        available_details = available_details.assign(particle_size="Total")
+    details = filter_aoi_tt_report(available_details, factory, codes, steps, particles)
+    indicators = filter_aoi_tt_report(report.indicators_df, factory, codes, steps)
+    chart_data = dict(
+        tt_details_df=details, indicators_df=indicators,
         spec_df=report.spec_df,
-        indicators_df=filter_aoi_tt_report(report.indicators_df, factory, codes, steps),
-        end_date=reference_date, step_desc_map=step_desc_map,
+        end_date=reference_date,
     )
+    if can_export and not details.empty and not indicators.empty:
+        chart_inputs = tuple(
+            hashlib.sha256(pd.util.hash_pandas_object(frame).to_numpy().tobytes()).hexdigest()
+            for frame in (details, indicators, report.spec_df)
+        )
+        station_labels = tuple(format_step_label(step, step_desc_map) for step in steps)
+        start_date = get_default_aoi_tt_start_date(reference_date)
+        render_report_pdf_export(
+            key=export_key, title="AOI_TT监控报表",
+            filename=f"AOI_TT_{product}_{start_date}_{reference_date}.pdf",
+            selection=(product, data_signature, factory, tuple(steps), tuple(codes), tuple(particles),
+                       station_labels, chart_inputs),
+            start_date=start_date, end_date=reference_date,
+            build_rows=lambda: _iter_aoi_tt_pdf_rows(product, step_desc_map, **chart_data),
+        )
+    else:
+        clear_report_export(export_key)
+
+    if queried:
+        render_aoi_tt_indicator_sections(step_desc_map=step_desc_map, **chart_data)
+    else:
+        st.info("当前筛选条件尚未查询。")
 
 
 def get_default_aoi_tt_start_date(end_date: date) -> date:
@@ -262,7 +303,7 @@ def _code_spec_map(
     }
 
 
-def _render_particle_size_charts(
+def _build_particle_size_charts(
     *,
     particle_size: str,
     code: str,
@@ -272,10 +313,8 @@ def _render_particle_size_charts(
     sheet_df: pd.DataFrame,
     usl: float | None,
     ucl: float | None,
-    chart_key_prefix: str,
-) -> None:
-    """Render the three AOI TT charts for one particle-size slice."""
-    st.markdown(f"**Particle Size：{particle_size}**")
+) -> tuple[tuple[str, go.Figure], ...]:
+    """Build the three charts for screen and PDF from the same particle slice."""
     trend_points = trend_df[
         (trend_df["tt_name"].astype(str) == code)
         & (trend_df["particle_size"].astype(str) == particle_size)
@@ -288,67 +327,56 @@ def _render_particle_size_charts(
         (sheet_df["tt_name"].astype(str) == code)
         & (sheet_df["particle_size"].astype(str) == particle_size)
     ]
+    trend_title = "月周天趋势（平均每片 TT 个数）"
+    lot_title = "By Lot（Lot 内平均每片 TT 个数）"
+    sheet_title = "By Sheet（每片的 TT 个数）"
+    return (
+        (trend_title, create_aoi_tt_trend_chart(
+            trend_df=trend_points, throughput_df=throughput_df, usl=usl, ucl=ucl,
+            code_name=code, title=trend_title,
+        )),
+        (lot_title, create_aoi_tt_point_chart(
+            point_df=lot_points, id_col="lot_id", code_specs={code: (usl, ucl)},
+            title=lot_title, y_title="平均每片 TT 个数", y_col="value",
+        )),
+        (sheet_title, create_aoi_tt_point_chart(
+            point_df=sheet_points, id_col="sheet_id", code_specs={code: (usl, ucl)},
+            title=sheet_title, y_title="TT 个数",
+        )),
+    )
+
+
+def _render_particle_size_charts(
+    *, particle_size: str, chart_key_prefix: str, code: str, **chart_inputs,
+) -> None:
+    st.markdown(f"**Particle Size：{particle_size}**")
+    figures = _build_particle_size_charts(particle_size=particle_size, code=code, **chart_inputs)
     digest = hashlib.sha256(f"{chart_key_prefix}|{code}|{particle_size}".encode("utf-8")).hexdigest()[:16]
-
-    c_trend, c_lot, c_sheet = st.columns(3)
-    with c_trend:
-        st.plotly_chart(
-            create_aoi_tt_trend_chart(
-                trend_df=trend_points,
-                throughput_df=throughput_df,
-                usl=usl,
-                ucl=ucl,
-                code_name=code,
-                title="月周天趋势（平均每片 TT 个数）",
-            ),
-            width="stretch",
-            key=f"{chart_key_prefix}_{digest}_trend",
-            config={"scrollZoom": False},
-        )
-    with c_lot:
-        st.plotly_chart(
-            create_aoi_tt_point_chart(
-                point_df=lot_points,
-                id_col="lot_id",
-                code_specs={code: (usl, ucl)},
-                title="By Lot（Lot 内平均每片 TT 个数）",
-                y_title="平均每片 TT 个数",
-                y_col="value",
-            ),
-            width="stretch",
-            key=f"{chart_key_prefix}_{digest}_lot",
-            config={"scrollZoom": False},
-        )
-    with c_sheet:
-        st.plotly_chart(
-            create_aoi_tt_point_chart(
-                point_df=sheet_points,
-                id_col="sheet_id",
-                code_specs={code: (usl, ucl)},
-                title="By Sheet（每片的 TT 个数）",
-                y_title="TT 个数",
-            ),
-            width="stretch",
-            key=f"{chart_key_prefix}_{digest}_sheet",
-            config={"scrollZoom": False},
-        )
+    for column, slot, (_, figure) in zip(st.columns(3), ("trend", "lot", "sheet"), figures):
+        with column:
+            st.plotly_chart(
+                figure, width="stretch", key=f"{chart_key_prefix}_{digest}_{slot}",
+                config={"scrollZoom": False},
+            )
 
 
-def render_aoi_tt_indicator_sections(
+@dataclass(frozen=True)
+class _IndicatorChartInputs:
+    factory: str
+    step_id: str
+    code: str
+    particle_sizes: tuple[str, ...]
+    inputs: dict
+
+
+def _iter_indicator_chart_inputs(
     *,
     tt_details_df: pd.DataFrame,
     spec_df: pd.DataFrame,
     indicators_df: pd.DataFrame,
     end_date: date,
-    step_desc_map: dict[str, str] | None = None,
-    chart_key_prefix: str = "aoi_tt_report",
     aggregation_details_df: pd.DataFrame | None = None,
-) -> None:
-    """按（厂别+站点）分组，组内每个 TT 一个默认展开的 Expander，并列渲染三张图。"""
-    if tt_details_df.empty or indicators_df.empty:
-        st.info("当前筛选条件下暂无 AOI TT 数据。")
-        return
-
+) -> Iterator[_IndicatorChartInputs]:
     if "particle_size" not in tt_details_df.columns:
         tt_details_df = tt_details_df.assign(particle_size="Total")
     # Alert selection must not shrink station denominators or its date axis.
@@ -369,8 +397,6 @@ def render_aoi_tt_indicator_sections(
             (indicators_df["factory"].astype(str) == factory)
             & (indicators_df["step_id"].astype(str) == step_id)
         ]
-        st.subheader(f"{factory} | 站点 {format_step_label(step_id, step_desc_map)}")
-
         step_trend = trend_df[
             (trend_df["factory"].astype(str) == factory)
             & (trend_df["step_id"].astype(str) == step_id)
@@ -392,28 +418,66 @@ def render_aoi_tt_indicator_sections(
         for indicator in group_indicators.itertuples(index=False):
             code = str(indicator.tt_name)
             usl, ucl = code_specs.get(code, (None, None))
-            with st.expander(f"{code} | 站点 {format_step_label(step_id, step_desc_map)}", expanded=True):
-                available_sizes = set(
-                    tt_details_df.loc[
-                        tt_details_df["factory"].astype(str).eq(factory)
-                        & tt_details_df["step_id"].astype(str).eq(step_id)
-                        & tt_details_df["tt_name"].astype(str).eq(code),
-                        "particle_size",
-                    ].astype(str)
+            available_sizes = set(
+                tt_details_df.loc[
+                    tt_details_df["factory"].astype(str).eq(factory)
+                    & tt_details_df["step_id"].astype(str).eq(step_id)
+                    & tt_details_df["tt_name"].astype(str).eq(code),
+                    "particle_size",
+                ].astype(str)
+            )
+            yield _IndicatorChartInputs(
+                factory, step_id, code,
+                tuple(size for size in PARTICLE_SIZE_OPTIONS if size in available_sizes),
+                dict(trend_df=step_trend, throughput_df=step_throughput, lot_df=step_lot,
+                     sheet_df=step_sheet, usl=usl, ucl=ucl),
+            )
+
+
+def render_aoi_tt_indicator_sections(
+    *,
+    tt_details_df: pd.DataFrame,
+    spec_df: pd.DataFrame,
+    indicators_df: pd.DataFrame,
+    end_date: date,
+    step_desc_map: dict[str, str] | None = None,
+    chart_key_prefix: str = "aoi_tt_report",
+    aggregation_details_df: pd.DataFrame | None = None,
+) -> None:
+    """按厂别和站点展示各 TT 指标与粒径图。"""
+    if tt_details_df.empty or indicators_df.empty:
+        st.info("当前筛选条件下暂无 AOI TT 数据。")
+        return
+    previous_station = None
+    for indicator in _iter_indicator_chart_inputs(
+        tt_details_df=tt_details_df, spec_df=spec_df, indicators_df=indicators_df,
+        end_date=end_date, aggregation_details_df=aggregation_details_df,
+    ):
+        station = (indicator.factory, indicator.step_id)
+        step_label = format_step_label(indicator.step_id, step_desc_map)
+        if station != previous_station:
+            st.subheader(f"{indicator.factory} | 站点 {step_label}")
+            previous_station = station
+        with st.expander(f"{indicator.code} | 站点 {step_label}", expanded=True):
+            for particle_size in indicator.particle_sizes:
+                _render_particle_size_charts(
+                    particle_size=particle_size, code=indicator.code,
+                    chart_key_prefix=f"{chart_key_prefix}_{indicator.factory}_{indicator.step_id}",
+                    **indicator.inputs,
                 )
-                ordered_sizes = [size for size in PARTICLE_SIZE_OPTIONS if size in available_sizes]
-                for particle_size in ordered_sizes:
-                    _render_particle_size_charts(
-                        particle_size=particle_size,
-                        code=code,
-                        trend_df=step_trend,
-                        throughput_df=step_throughput,
-                        lot_df=step_lot,
-                        sheet_df=step_sheet,
-                        usl=usl,
-                        ucl=ucl,
-                        chart_key_prefix=f"{chart_key_prefix}_{factory}_{step_id}",
-                    )
+
+
+def _iter_aoi_tt_pdf_rows(
+    product: str, step_desc_map: dict[str, str] | None, **chart_data,
+) -> Iterator[ReportChartRow]:
+    for indicator in _iter_indicator_chart_inputs(**chart_data):
+        label = format_step_label(indicator.step_id, step_desc_map)
+        for particle_size in indicator.particle_sizes:
+            figures = _build_particle_size_charts(particle_size=particle_size, code=indicator.code, **indicator.inputs)
+            yield ReportChartRow(
+                product, indicator.factory, f"{indicator.code} | 站点 {label} | Particle Size: {particle_size}",
+                figures,
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -482,7 +546,9 @@ def build_aoi_tt_sheet_oos_alerts(
     if decoration_df is None or decoration_df.empty:
         return pd.DataFrame(columns=AOI_TT_ALERT_OUTPUT_COLUMNS)
     alerts = build_sheet_oos_alerts(
-        decoration_df.loc[decoration_df["tt_name"].map(is_aoi_tt_parameter)],
+        decoration_df.loc[aoi_tt_station_mask(
+            decoration_df["step_id"], ConfigLoader.get_aoi_tt_station_suffixes(),
+        )],
         time_column="start_time",
         reference_date=reference_date,
     )

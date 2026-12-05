@@ -835,6 +835,18 @@ class ConfigLoader:
         )
 
     @classmethod
+    def get_aoi_tt_station_suffixes(cls) -> tuple[str, ...]:
+        """Read the station suffixes that determine AOI_TT ownership."""
+        report = cls.load_domain_config("inline_domain", "aoi_tt").get("aoi_tt", {})
+        suffixes = report.get("station_suffixes", ["20"]) if isinstance(report, dict) else None
+        if (
+            not isinstance(suffixes, list) or not suffixes
+            or any(not isinstance(suffix, str) or not suffix.strip() for suffix in suffixes)
+        ):
+            raise ValueError("aoi_tt.station_suffixes must be a non-empty list of strings")
+        return tuple(sorted({suffix.strip().upper() for suffix in suffixes}))
+
+    @classmethod
     def get_aoi_tt_special_decoration_factories(cls) -> list[str]:
         """Read the independent AOI_TT special-rule factory allowlist."""
         return cls._aoi_special_decoration_factories("aoi_tt")

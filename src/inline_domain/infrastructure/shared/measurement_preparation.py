@@ -13,7 +13,7 @@ import logging
 import pandas as pd
 from dateutil.relativedelta import relativedelta
 
-from src.inline_domain.core.monitor.monitor_param_classifier import classify_param_type
+from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.inline_domain.application.ports.measurement_snapshot import (
     MainProcessHistoryPort,
@@ -203,28 +203,7 @@ class InlineMeasurementPreparationRepository:
         )
         if partition_spc_weeks:
             prepared = prepared.drop(columns="_spc_dedup_week")
-        catalog = self.metadata.get_parameter_catalog(config.prod_code)
-        if catalog is None:
-            prepared["data_type"] = "UNKNOWN"
-        elif catalog.empty:
-            return prepared.iloc[0:0]
-        else:
-            typed = catalog.copy()
-            typed["data_type"] = [
-                classify_param_type(raw_type, param_name)
-                for raw_type, param_name in zip(typed["data_type"], typed["ref_param_name"])
-            ]
-            typed = typed.drop_duplicates()
-            target = (config.data_type_filter or "ALL").upper()
-            if target != "ALL":
-                typed = typed[typed["data_type"].eq(target)]
-            prepared["param_name_upper"] = prepared["param_name"].astype(str).str.upper()
-            prepared = prepared.merge(
-                typed,
-                left_on="param_name_upper",
-                right_on="ref_param_name",
-                how="inner",
-            ).drop(columns=["param_name_upper", "ref_param_name"])
+        prepared = self._classify_measurements(prepared, config)
         prepared = self._apply_outlier_filters(prepared, config.prod_code)
         start = pd.Timestamp(config.start_date)
         end = pd.Timestamp(config.end_date) + pd.Timedelta(days=1)
@@ -247,6 +226,45 @@ class InlineMeasurementPreparationRepository:
             history_end=pd.Timestamp(config.end_date),
         )
         return apply_main_process_history(routed, history)
+
+    def _classify_measurements(
+        self, measurements: pd.DataFrame, config: SpcQueryConfig,
+    ) -> pd.DataFrame:
+        target = (config.data_type_filter or "ALL").upper()
+        tt_station = aoi_tt_station_mask(
+            measurements["step_id"], ConfigLoader.get_aoi_tt_station_suffixes(),
+        )
+        if target in {"AOI", "AOI_TT"}:
+            return measurements.loc[tt_station].assign(data_type="AOI")
+
+        non_tt = measurements.loc[~tt_station]
+        if non_tt.empty:
+            classified = non_tt.assign(data_type="UNKNOWN")
+        else:
+            classified = self._classify_catalog_measurements(non_tt, config.prod_code, target)
+        if target == "ALL" and tt_station.any():
+            return pd.concat([classified, measurements.loc[tt_station].assign(data_type="AOI")],
+                             ignore_index=True)
+        return classified
+
+    def _classify_catalog_measurements(
+        self, measurements: pd.DataFrame, product: str, target: str,
+    ) -> pd.DataFrame:
+        catalog = self.metadata.get_parameter_catalog(product)
+        if catalog is None:
+            return measurements.assign(data_type="UNKNOWN")
+        if catalog.empty:
+            return measurements.iloc[0:0].assign(data_type="UNKNOWN")
+        types = catalog["data_type"].astype("string").str.strip().str.upper().fillna("")
+        types = types.mask(types.isin(["", "AOI", "AOI_TT"]), "UNKNOWN")
+        typed = catalog.assign(data_type=types).drop_duplicates()
+        if target != "ALL":
+            typed = typed.loc[typed["data_type"].eq(target)]
+        return measurements.assign(
+            param_name_upper=measurements["param_name"].astype(str).str.upper(),
+        ).merge(
+            typed, left_on="param_name_upper", right_on="ref_param_name", how="inner",
+        ).drop(columns=["param_name_upper", "ref_param_name"])
 
     def _apply_outlier_filters(self, df: pd.DataFrame, prod_code: str) -> pd.DataFrame:
         """Load workbook rules for exclusions and offsets before Sheet aggregation."""

@@ -157,4 +157,5 @@ publication_failed = not publish_aoi_tt_report_alerts(
 render_aoi_tt_report_interaction(
     view_model, product=current_product, reference_date=default_end_dt.date(),
     step_desc_map=step_desc_map, publication_failed=publication_failed,
+    data_signature=(product_cache_signature, product_revision, decision_signature),
 )

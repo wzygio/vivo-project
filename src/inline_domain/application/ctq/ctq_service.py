@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 import streamlit as st
+from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE
 from src.inline_domain.core.shared.sheet_oos_decoration import SHEET_POINT_DECORATION_SIGNATURE
 
 from src.inline_domain.application.shared.decorated_features import (
@@ -167,13 +168,17 @@ class CtqReportService:
         """Build the CTQ ViewModel outside the Streamlit pickle boundary."""
         try:
             date_exclusion = ConfigLoader.get_inline_data_exclusion()
+            station_suffixes = ConfigLoader.get_aoi_tt_station_suffixes()
         except ValueError as exc:
-            logger.exception("[CTQ] invalid report date exclusion configuration")
+            logger.exception("[CTQ] invalid report configuration")
             raise CtqReportBuildError("CTQ report configuration is invalid.") from exc
         payload = CtqReportService.fetch_ctq_report_payload(
             _data_port=_data_port,
             query_config_json=query_config_json,
-            snapshot_signature=f"{SHEET_POINT_DECORATION_SIGNATURE}:{snapshot_signature}",
+            snapshot_signature=(
+                f"{SHEET_POINT_DECORATION_SIGNATURE}:{PARAM_CLASSIFICATION_SIGNATURE}:"
+                f"{station_suffixes!r}:{snapshot_signature}"
+            ),
             product_revision=product_revision,
             decision_signature=decision_signature,
             date_exclusion=date_exclusion,

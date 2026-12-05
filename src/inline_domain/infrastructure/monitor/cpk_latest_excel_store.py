@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 import pandas as pd
 
+from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE, aoi_tt_station_mask
 from src.inline_domain.core.monitor.cpk_latest import normalize_latest_cpk
 from src.inline_domain.core.spc.cpk_decoration import CPK_KEY_COLUMNS
 from src.shared_kernel.config import ConfigLoader
@@ -33,6 +34,7 @@ class CpkLatestExcelStore:
             stat = self.path.stat()
             return (
                 f"{self.path.resolve()}:{stat.st_mtime_ns}:{stat.st_size}"
+                f":{PARAM_CLASSIFICATION_SIGNATURE}:{ConfigLoader.get_aoi_tt_station_suffixes()!r}"
                 f":weekly_span_hours={ConfigLoader.get_spc_capability_alert_min_span_hours()}"
             )
         except FileNotFoundError:
@@ -58,7 +60,9 @@ class CpkLatestExcelStore:
                 raise ValueError(f"{product} {self.metric.upper()} 明细列重复")
             if missing := required - set(frame.columns):
                 raise ValueError(f"{product} {self.metric.upper()} 明细缺少列: {sorted(missing)}")
-        return normalize_latest_cpk(
+        records = normalize_latest_cpk(
             frame, product, metric=self.metric,
             min_span_hours=ConfigLoader.get_spc_capability_alert_min_span_hours(),
         )
+        tt_station = aoi_tt_station_mask(records["step_id"], ConfigLoader.get_aoi_tt_station_suffixes())
+        return records.loc[~tt_station].reset_index(drop=True)

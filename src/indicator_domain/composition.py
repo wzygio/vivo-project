@@ -155,7 +155,9 @@ def build_ijp_alert_store() -> IjpAlertWorkbook:
     ))
 
 
-def build_point_test_service(path: str | Path | None = None) -> "PointTestReportService":
+def build_point_test_service(
+    path: str | Path | None = None, *, work_order_types: tuple[str, ...] | None = None,
+) -> "PointTestReportService":
     """File-only composition; a directly supplied path remains caller-owned."""
     from src.indicator_domain.application.point_test.service import PointTestReportService
     from src.indicator_domain.infrastructure.point_test.workbook import PointTestWorkbook
@@ -163,4 +165,5 @@ def build_point_test_service(path: str | Path | None = None) -> "PointTestReport
     source_path = path if path is not None else ConfigLoader.get_domain_resource_path(
         "indicator_domain", "point_test_workbook",
     )
-    return PointTestReportService(PointTestWorkbook(source_path))
+    orders = tuple(ConfigLoader.get_work_order_types()) if work_order_types is None else work_order_types
+    return PointTestReportService(PointTestWorkbook(source_path), work_order_types=orders)

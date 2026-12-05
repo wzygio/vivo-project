@@ -1,5 +1,8 @@
 # AOI_TT Particle Size：默认按站点比例稳定生成；关闭后改读 ARRAY/TP 缺陷明细表。
 aoi_tt:
+  # 按 step_id 后缀归类，优先于参数目录的 data_type。
+  station_suffixes: ["20"]
+
   # 与 AOI_RS 独立配置；以 UCL 为基准，先修饰 Total，再生成粒径明细。
   special_decoration:
     enabled: true

@@ -76,6 +76,34 @@ def test_product_pairs_are_discovered_without_mixing_products():
     assert set(report["Z576"]["summary"]["产品"]) == {"Z576"}
 
 
+def test_work_order_scope_filters_details_and_verifiable_sheet_summaries():
+    source = MemorySource({
+        "Z576-detail": pd.DataFrame([
+            ["SHEET_ID", "SITE_NAME", "PARAM_NAME", "PARAM_VALUE", "WORKORDER_TYPE"],
+            ["S00", 1, "CD1", 11, " P "],
+            ["S01", 1, "CD1", 12, "E"],
+            ["S02", 1, "CD1", 13, None],
+            ["S10", 1, "CD1", 14, "XPSY"],
+            ["S10", 2, "CD1", 15, "E"],
+        ]),
+        "Z576-summary": pd.DataFrame(summary_rows()),
+    })
+
+    result = PointTestReportService(source, work_order_types=("P", "XPSY")).read_report()["Z576"]
+
+    assert result["detail"]["PARAM_VALUE"].tolist() == [11, 14]
+    assert set(result["summary"]["SHEET_ID"]) == {"S00"}
+
+
+def test_legacy_workbook_without_work_order_type_keeps_details_and_summary():
+    service = PointTestReportService(MemorySource(), work_order_types=("P",))
+
+    result = service.read_report()["Z576"]
+
+    assert len(result["detail"]) == 1
+    assert len(result["summary"]) == 12
+
+
 @pytest.mark.parametrize("problem", ["orphan", "no_pairs", "detail_header", "summary_header",
                                       "missing_stage", "missing_id", "missing_metric", "duplicate"])
 def test_invalid_workbooks_fail_instead_of_showing_partial_results(problem):

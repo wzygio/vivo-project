@@ -49,10 +49,12 @@ def alert_result_signature(row_key: str, product: str, reference_date: date, **s
     """Policy/file/time validity is checked before consulting cached selection."""
     if row_key in SHEET_ROWS:
         from src.inline_domain.infrastructure.shared.resource_paths import scope_decoration_path
-        from src.inline_domain.core.monitor.monitor_param_classifier import PARAM_CLASSIFICATION_SIGNATURE
+        from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE
         scope = row_key.removesuffix("_sheet_oos")
         parts = [_file_version(scope_decoration_path(scope)), PARAM_CLASSIFICATION_SIGNATURE,
                  repr(ConfigLoader.get_inline_data_exclusion())]
+        if scope != "aoi_rs":
+            parts.append(repr(ConfigLoader.get_aoi_tt_station_suffixes()))
         if scope == "spc":
             parts.append(repr(ConfigLoader.get_spc_sheet_oos_alert_param_exclusions()))
     elif row_key in CAPABILITY_ROWS:

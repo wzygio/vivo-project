@@ -199,4 +199,8 @@ render_code_analysis_section(
     mapping_layout=active_config.processing.get('mapping_layout'),
     detail_loader=detail_loader,
     data_signature=data_signature,
+    report_period=(
+        pd.Timestamp(yield_cache_context["analysis_start_date"]).date(),
+        pd.Timestamp(yield_cache_context["analysis_end_date"]).date(),
+    ),
 )

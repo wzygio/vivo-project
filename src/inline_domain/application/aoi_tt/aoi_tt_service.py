@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import pandas as pd
 import streamlit as st
 
-from src.inline_domain.core.monitor.monitor_param_classifier import (
+from src.inline_domain.core.aoi_tt.stations import (
     PARAM_CLASSIFICATION_SIGNATURE,
 )
 from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
@@ -343,6 +343,7 @@ class AoiTtReportService:
             special_factories = tuple(ConfigLoader.get_aoi_tt_special_decoration_factories())
             decoration_window = ConfigLoader.get_aoi_tt_special_decoration_window()
             sheet_spec_ratios = ConfigLoader.get_aoi_tt_special_decoration_sheet_ratios()
+            station_suffixes = ConfigLoader.get_aoi_tt_station_suffixes()
         except ValueError as exc:
             logger.exception("[AOI_TT] invalid report decoration configuration")
             raise AoiTtReportBuildError("AOI_TT report configuration is invalid.") from exc
@@ -350,7 +351,7 @@ class AoiTtReportService:
         payload = AoiTtReportService.fetch_aoi_tt_report_payload(
             _data_port=_data_port,
             query_config_json=query_config_json,
-            snapshot_signature=f"{PARAM_CLASSIFICATION_SIGNATURE}:{snapshot_signature}",
+            snapshot_signature=f"{PARAM_CLASSIFICATION_SIGNATURE}:{station_suffixes!r}:{snapshot_signature}",
             product_revision=product_revision,
             decision_signature=decision_signature,
             generate_particle_sizes=generated,

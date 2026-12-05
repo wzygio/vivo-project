@@ -18,7 +18,7 @@
 │  shared/             共享测量能力（唯一数据源入口，原 measurement/）            │
 │  spc/                SPC 薄投影（data_type_filter="SPC"）     │
 │  ctq/                CTQ 薄投影（data_type_filter="CTQ"）     │
-│  aoi_tt/             AOI_TT 投影（规格表 param_type 识别）    │
+│  aoi_tt/             AOI_TT 投影（站点后缀归类）             │
 │  monitor/            monitor 门面 + 报废适配器                │
 │  aoi_rs/             独立链路（不在共享体系内）                │
 ├────────────────────────────────────────────────────────────┤
@@ -85,7 +85,7 @@ param_name, site_name, unit_id, param_value`。**任何派生规则不回写原�
   → 清洗（类型 coercion、dropna）
   → 排除参数过滤（LOSS 关键字）
   → 按 sheet_start_time 稳定升序排序去重（prod/step/param/sheet/site 五键 keep="last"，同时间保留输入末条）
-  → 白名单 merge（classify_param_type 分类）+ data_type 注入 + data_type_filter 过滤
+  → 按站点后缀识别 AOI_TT，其他站点匹配目录类型 → 按所请求的业务类型投影
   → 异常点过滤与保留点位偏移（resources/inline_domain/spc/spc_outlier_filters.xlsx）
   → 时间窗口 [start, end+1d) + factory/step_id/param_name 维度过滤
   → 主制程追溯（attach_main_process_spec → 履历查询 → apply_main_process_history）
@@ -95,7 +95,7 @@ param_name, site_name, unit_id, param_value`。**任何派生规则不回写原�
 
 1. 排除参数过滤在 data_type 过滤**之前** → 所有类型的数据都剔 LOSS。
 2. 异常点过滤在 data_type 过滤**之后** → monitor 传 `ALL` 时规则作用于 AOI 行。
-3. 白名单为空 → 返回空；白名单查询失败（None）→ 全量放行并标 `data_type='UNKNOWN'`。
+3. 目录为空时仅能识别 AOI_TT 站点。兼容调用方传入 `None` 时，其余站点标为 `UNKNOWN`。正式数据源读取失败时抛出错误。
 
 ### 3.2 异常值过滤规则
 
@@ -110,8 +110,7 @@ param_name, site_name, unit_id, param_value`。**任何派生规则不回写原�
 
 ### 3.3 data_type 分类
 
-`core/monitor/monitor_param_classifier.classify_param_type`：NULL/空白 → `AOI`，
-其余去白转大写（`SPC`/`CTQ`）。分类在制备层经白名单 merge 注入。
+`core/aoi_tt/stations.aoi_tt_station_mask` 判定 AOI_TT 站点。共享制备层对其他站点使用参数目录类型，见 [分类规则](../spc/data-flow-spc.md#23-匹配参数白名单与-spc-分类)。
 
 ---
 
@@ -121,13 +120,11 @@ param_name, site_name, unit_id, param_value`。**任何派生规则不回写原�
 |---|---|---|
 | spc | `spc/spc_repository.py`（约 30 行） | 委托制备 port，`data_type_filter="SPC"` 由应用层固定 |
 | ctq | `ctq/ctq_repository.py` | 委托制备 port，`data_type_filter="CTQ"` 在 repository 注入 |
-| aoi_tt | `aoi_tt/aoi_tt_repository.py` | 直接用快照 + 规格 DAO；规格表 `param_type IS NULL` 识别 TT；保留 lot；不走白名单/异常点/追溯/覆盖 |
+| aoi_tt | `aoi_tt/aoi_tt_repository.py` | 按站点后缀从共享快照投影量测，保留 Lot；规格 DAO 独立提供 USL/UCL |
 | monitor | `monitor/monitor_repository.py`（门面）+ `monitor/scrap_repository.py`（报废） | 制备 port 传 `data_type_filter="ALL"`；报废读 `resources/inline_domain/scrap_sheets.xlsx`（全产品单文件）+ `config/domain/inline_domain.yaml → monitor.scrap_factory_mapping` 厂别推断，伪装为 OOC 行 |
 | aoi_rs | `aoi_rs/data_loader.py` | 独立 DAO，不在共享体系内 |
 
-**注意**：monitor 的 AOI 与 aoi_tt 不是同一份数据（参数识别、lot 粒度、语义均不同），
-两者仅共享同一原始快照。monitor-AOI 免 Sheet OOS 修饰（D3 对齐）；参数识别集统一
-为已知差异，单独立项。
+monitor 的量测类型 `AOI` 与 AOI_TT 共享站点归类。两者继续维护各自的去重粒度和统计口径。
 
 ---
 

@@ -27,14 +27,14 @@ def test_database_page_date_changes_query_results_and_clears_stale_charts():
     assert not app.exception and points(app) == [40]
 
 
-def test_database_page_safe_failure_and_empty_states():
-    for scenario, expected in [('failure','蒸镀单腔停留时间数据读取失败，请稍后重试。'),
-                               ('empty','当前筛选条件下暂无单腔停留时间数据。')]:
+def test_database_page_keeps_failure_and_empty_results_out_of_the_report(caplog):
+    for scenario in ('failure', 'empty'):
         clear_chamber_cache()
+        caplog.clear()
         app = AppTest.from_file(str(FIXTURE))
         app.query_params['scenario'] = scenario
         app.run()
         app.button(key='chamber_search').click().run()
         assert not app.exception and not points(app)
-        messages = [item.value for item in app.error] + [item.value for item in app.info]
-        assert expected in messages
+        assert not app.error and not app.info
+        assert ('Chamber Q-Time report query failed' in caplog.text) == (scenario == 'failure')

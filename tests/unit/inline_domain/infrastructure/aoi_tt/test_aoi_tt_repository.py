@@ -38,7 +38,7 @@ class FakeRawMeasurements:
                     "start_time": "2026-08-01 08:00:00",
                     "sheet_id": "SHEET-1",
                     "lot_id": "LOT-1",
-                    "step_id": "11620",
+                    "step_id": "11629",
                     "param_name": "SE_L1T",
                     "site_name": "P1",
                     "unit_id": "SPC-1",
@@ -67,7 +67,7 @@ class FakeMetadata:
         )
 
 
-def test_aoi_tt_repository_projects_only_step_parameter_pairs_from_shared_raw_data() -> None:
+def test_aoi_tt_repository_projects_only_aoi_tt_stations_from_shared_raw_data() -> None:
     repository = AoiTtRepository(
         raw_measurements=FakeRawMeasurements(),
         metadata=FakeMetadata(),
@@ -95,7 +95,7 @@ def test_aoi_tt_repository_projects_only_step_parameter_pairs_from_shared_raw_da
 
 
 @pytest.mark.parametrize("parameter", ["PPA_B_X", "offset_ppa_y", " Ppa "])
-def test_ppa_with_missing_spec_type_never_enters_tt_details_or_limits(parameter: str) -> None:
+def test_parameter_name_does_not_override_tt_station(parameter: str) -> None:
     raw = pd.DataFrame([
         _tt_fact(param_name=parameter, param_value=20),
         _tt_fact(param_name="TDSUM", param_value=10),
@@ -111,21 +111,17 @@ def test_ppa_with_missing_spec_type_never_enters_tt_details_or_limits(parameter:
     details = repository.get_tt_details(_query())
     limits = repository.get_tt_spec_limits("Z517")
 
-    assert details.tt_name.tolist() == ["TDSUM"]
-    assert limits.tt_name.tolist() == ["TDSUM"]
+    assert details.tt_name.tolist() == [parameter, "TDSUM"]
+    assert limits.tt_name.tolist() == [parameter, "TDSUM"]
 
 
 @pytest.mark.parametrize("factory", ["ARRAY", "OLED", "TP"])
-def test_null_spec_types_do_not_turn_spc_parameters_into_tt(factory: str) -> None:
-    tt_names = ["TDSUM", "DSUM_L", "DSUM_O", "TOTAL_O_L"]
-    other_names = [
-        "4PP_Rs", "4PP_UNI", "CD1", "CD2", "CD3", "OVL1_X_X", "OVL1_Y_Y",
-        "SE_L1T", "SE_L1T_UNI", "SE_L2T", "SE_L2T_UNI", "TPPOS_X_DIFF",
-        "TPPOS_Y_DIFF", "PPA_B_X", "OTHER_SUM",
-    ]
+def test_null_spec_types_do_not_turn_other_stations_into_tt(factory: str) -> None:
+    names = ["TDSUM", "DSUM_L", "DSUM_O", "TOTAL_O_L", "CD1", "PPA_B_X", "OTHER_SUM"]
     raw = pd.DataFrame([
-        _tt_fact(factory=factory, param_name=name)
-        for name in [*tt_names, *other_names]
+        _tt_fact(factory=factory, step_id=step, param_name=name)
+        for step in ("11629", "11620")
+        for name in names
     ])
     original = raw.copy(deep=True)
     specs = raw[["prod_code", "step_id", "param_name"]].assign(
@@ -139,13 +135,13 @@ def test_null_spec_types_do_not_turn_spc_parameters_into_tt(factory: str) -> Non
     details = repository.get_tt_details(_query())
     limits = repository.get_tt_spec_limits("Z517")
 
-    assert details.tt_name.tolist() == tt_names
-    assert limits.tt_name.tolist() == tt_names
+    assert list(zip(details.step_id, details.tt_name)) == [("11620", name) for name in names]
+    assert list(zip(limits.step_id, limits.tt_name)) == [("11620", name) for name in names]
     pd.testing.assert_frame_equal(raw, original)
 
 
 @pytest.mark.parametrize("param_type", ["SPC", "CTQ", ""])
-def test_tt_names_still_require_the_original_null_spec_type(param_type: str) -> None:
+def test_tt_station_accepts_specs_regardless_of_spec_type(param_type: str) -> None:
     raw = pd.DataFrame([_tt_fact()])
     specs = raw[["prod_code", "step_id", "param_name"]].assign(
         param_type=param_type, usl=5, ucl=3,
@@ -155,8 +151,8 @@ def test_tt_names_still_require_the_original_null_spec_type(param_type: str) -> 
         metadata=SimpleNamespace(get_parameter_specs=lambda _product: specs),
     )
 
-    assert repository.get_tt_details(_query()).empty
-    assert repository.get_tt_spec_limits("Z517").empty
+    assert repository.get_tt_details(_query()).tt_name.tolist() == ["TDSUM"]
+    assert repository.get_tt_spec_limits("Z517").tt_name.tolist() == ["TDSUM"]
 
 
 def test_aoi_tt_repository_exposes_injected_particle_size_counts() -> None:

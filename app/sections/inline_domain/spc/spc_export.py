@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
@@ -17,8 +16,10 @@ import streamlit as st
 from app.utils.admin_mode import is_admin_mode
 
 from app.components.product_labels import get_product_label_formatter
+from app.components.report_export import clear_report_export, render_report_export_actions
 from app.charts.inline_domain.indicator_pdf import IndicatorPdfReport, format_spc_pdf_figure
 from app.charts.inline_domain.spc_charts import iter_spc_chart_groups
+from app.charts.report_pdf import ReportExportError
 from app.components.indicator_cache import build_indicator_product_cache_signature
 from app.sections.inline_domain.shared.constants import INLINE_FACTORY_OPTIONS
 from src.inline_domain.application.shared.decision_signature import (
@@ -34,15 +35,15 @@ from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_ran
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
-logger = logging.getLogger(__name__)
 PRODUCT_SELECTION_KEY = "spc_export_pdf_products"
 FACTORY_SELECTION_KEY = "spc_export_pdf_factories"
-EXPORT_STATUS_KEY = "spc_pdf_generation_status"
+EXPORT_KEY = "spc_pdf"
+EXPORT_STATUS_KEY = f"{EXPORT_KEY}_generation_status"
 EXPORT_BATCH_SIZE = 24
 MAX_REPORT_BYTES = 200 * 1024 * 1024
 
 
-class SpcExportError(ValueError):
+class SpcExportError(ReportExportError):
     """An export limitation with a safe user-facing explanation."""
 
 
@@ -155,11 +156,13 @@ def render_spc_export(
 ) -> None:
     """Generate on request; offer a native download only after a PDF is ready."""
     if not is_admin_mode(st.query_params):
+        clear_report_export(EXPORT_KEY)
         return
     enabled = ConfigLoader.get_enabled_products()
     if current_product is not None:
         enabled = [current_product] if current_product in enabled else []
     if not enabled:
+        clear_report_export(EXPORT_KEY)
         return
     filters = [(FACTORY_SELECTION_KEY, INLINE_FACTORY_OPTIONS, ["ARRAY"])]
     if current_product is None:
@@ -172,13 +175,6 @@ def render_spc_export(
             retained = [item for item in previous if item in options]
             if retained != previous:
                 st.session_state[key] = retained
-    if EXPORT_STATUS_KEY not in st.session_state:
-        st.session_state[EXPORT_STATUS_KEY] = {"kind": "idle", "message": "", "data": None}
-    status = st.session_state[EXPORT_STATUS_KEY]
-    if status["data"] is not None and (
-        not status.get("products") or not set(status["products"]).issubset(enabled)
-    ):
-        status.update(kind="error", message="产品范围已变化，请重新生成报告。", data=None)
 
     with st.expander("SPC 报告导出", expanded=False):
         selected = enabled
@@ -223,49 +219,21 @@ def render_spc_export(
                 period_sigma_source=ConfigLoader.get_spc_period_sigma_source(),
             )
 
-        def generate() -> None:
-            if status["kind"] == "busy":
-                return
-            status.update(kind="busy", message="正在生成 SPC 报告，请稍候。")
-            try:
-                with st.spinner("正在生成 SPC 报告，请稍候。"):
-                    data = build_spc_pdf(
-                        products, factories=factories, load_report=load_report,
-                        start_date=start_date, end_date=end_date,
-                        period_box_source=ConfigLoader.get_spc_period_box_source(),
-                        line_param_name_contains=ConfigLoader.get_spc_line_chart_param_name_contains(),
-                        step_desc_map=step_desc_map,
-                    )
-                status.update(
-                    kind="success", message="SPC 报告已生成，临时图片已清理。请点击下载按钮保存。",
-                    data=data, products=products, filename=f"SPC_{start_date}_{end_date}.pdf",
-                    scope=f"已生成报告：{'、'.join(products)}；厂别：{'、'.join(factories)}；"
-                          f"期间：{start_date} ~ {end_date}。",
-                )
-            except Exception as exc:
-                logger.exception("SPC report generation failed for %s", products)
-                message = str(exc) if isinstance(exc, SpcExportError) else "SPC 报告生成失败，请稍后重试。"
-                status.update(kind="error", message=message)
-            finally:
-                # Preserve cancellation while restoring the ability to retry.
-                if status["kind"] == "busy":
-                    status.update(kind="error", message="报告生成已中断，请重新生成。")
-
-        st.button(
-            "生成报告", key="spc_pdf_generate", on_click=generate,
-            disabled=status["kind"] == "busy", icon=":material/description:",
-        )
-        if status["data"] is not None:
-            st.caption(status["scope"])
-            st.download_button(
-                "下载报告（PDF）", data=status["data"], file_name=status["filename"],
-                mime="application/pdf", key="spc_pdf_ready_download",
-                on_click="ignore", icon=":material/download:",
+        def build() -> bytes:
+            return build_spc_pdf(
+                products, factories=factories, load_report=load_report,
+                start_date=start_date, end_date=end_date,
+                period_box_source=ConfigLoader.get_spc_period_box_source(),
+                line_param_name_contains=ConfigLoader.get_spc_line_chart_param_name_contains(),
+                step_desc_map=step_desc_map,
             )
-        if status["kind"] == "error":
-            st.error(status["message"])
-        elif status["message"]:
-            st.caption(status["message"])
+
+        render_report_export_actions(
+            key=EXPORT_KEY, selection=tuple(enabled), filename=f"SPC_{start_date}_{end_date}.pdf",
+            build=build, changed_selection_message="产品范围已变化，请重新生成报告。",
+            scope_label=f"已生成报告：{'、'.join(products)}；厂别：{'、'.join(factories)}；"
+                        f"期间：{start_date} ~ {end_date}。",
+        )
 
 
 @st.fragment

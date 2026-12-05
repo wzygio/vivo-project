@@ -364,12 +364,13 @@ class InlineProductionSession:
         """Compare actual preparation rules, independent of protected stat views."""
         from src.shared_kernel.config import ConfigLoader
         from src.inline_domain.infrastructure.shared.outlier_filter_rules import load_outlier_filter_rules
-        from src.inline_domain.core.monitor.monitor_param_classifier import PARAM_CLASSIFICATION_SIGNATURE
+        from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE
         from src.inline_domain.core.spc.spc_calculator import SPC_WEEKLY_POINT_POLICY
 
         path = ConfigLoader.get_domain_resource_path("inline_domain", "spc_outlier_filters")
         rules = load_outlier_filter_rules(path, ConfigLoader.get_project_root() / "output/decrypted_files")
-        policy = [SPC_WEEKLY_POINT_POLICY, PARAM_CLASSIFICATION_SIGNATURE, ConfigLoader.get_data_forward_policy().signature,
+        policy = [SPC_WEEKLY_POINT_POLICY, PARAM_CLASSIFICATION_SIGNATURE, ConfigLoader.get_aoi_tt_station_suffixes(),
+                  ConfigLoader.get_data_forward_policy().signature,
                   ConfigLoader.get_inline_data_exclusion(), str(path.resolve()),
                   rules.to_json(orient="split", index=False, date_format="iso")]
         if self.product == "Z622":

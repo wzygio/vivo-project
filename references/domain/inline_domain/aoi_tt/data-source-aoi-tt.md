@@ -13,7 +13,7 @@ AOI_TT 报表与 AOI_RS 报表同构（样式完全一致），差异在于：
 | 明细表 | `eda.spc_tzbjx_rs_{array,oled,tsp}` | `eda.spc_tzbjx_{array,oled,tsp}`（SPC 测量明细表） |
 | 测量值 | `code_qty`（RS Code 个数，加和） | `param_value`（AOI Total Defect 个数，整数计数） |
 | 指标粒度 | 厂别+站点+RS Code(rs_code) | 厂别+站点+TT(param_name) |
-| 指标识别 | 明细表 rs_code 全量 | **固定 TT 名称准入 + 当前产品中 `param_type IS NULL` 的 (step,param) 组合匹配**；当前规则见 [TT 参数识别](data-flow-aoi-tt.md#43-tt-参数识别)，原始规则见 §1-A |
+| 指标识别 | 明细表 rs_code 全量 | 按配置匹配站点后缀，使用该站点的实测参数。见 [TT 参数识别](data-flow-aoi-tt.md#43-tt-参数识别) |
 | 规格表 | `mdw.dwd_imp_rs_code_xishu_fo_tzsbjx`（type_flag 区分图类型） | `mdw.dwd_imp_dv_param_spec`（粒度 prod+step+param，取 **USL/UCL** 两条上限线，适用全部图） |
 | 趋势分母 | 过货视图 distinct sheet（按站点过滤） | **测量表自身 distinct sheet**（过货视图不含 AOI 站点记录，见 §2-2） |
 | 筛选框 | 厂别、站点、Code 名称 | 厂别、站点、Code 名称 + Particle Size（ARRAY/TP：Total/S/M/L/H；OLED：Total） |
@@ -25,7 +25,7 @@ AOI_TT 报表与 AOI_RS 报表同构（样式完全一致），差异在于：
 3. By Sheet 别点线图：每个 sheet/glass 的 TT 个数（每 (step,sheet,param) 恰一行，Σ 即原值），叠加 USL/UCL。
 
 颗粒度（从大到小）：产品型号 → 厂别 → 站点 → TT → TT 个数（明细）。
-参数与规格：「产品型号、厂别、站点、TT」经规格表锁定唯一参数及 USL/UCL（step_id 全局唯一，厂别由明细来源表决定）。
+参数与规格：按产品、站点、参数关联 USL/UCL。厂别由明细来源表决定。
 
 ## 1. 数据源确认清单
 
@@ -56,7 +56,7 @@ AOI_TT 报表与 AOI_RS 报表同构（样式完全一致），差异在于：
 （`%SUM%` 命名）完全对应。因此以规格表 `param_type IS NULL` 的 (prod_code, step_id, param_name)
 驱动 TT 明细查询。初始实现（`d1983354`）只使用空类型规格及站点/参数匹配，并没有把上述四个名称写成准入集合。这一实现依赖当时的数据观察，不能保证后续空类型参数仍全部属于 TT。
 
-2026-10-21 排查确认：此前 PPA 修复只增加 PPA 排除，没有扩大 TT 集合；它也没有约束 CD、OVL、SE、4PP 等其它非 TT 参数。只要这些参数满足旧有空类型规格条件，就仍可能进入报表。此次将名称正向准入作为必要条件，当前唯一执行口径见 [TT 参数识别](data-flow-aoi-tt.md#43-tt-参数识别)。这说明旧条件存在缺口，不代表已经核实生产库中各参数的类型或数据变更时间。
+2026-10-21 曾在空类型规格条件上增加固定名称准入。2026-12-04 改为 [按站点后缀归类](data-flow-aoi-tt.md#43-tt-参数识别)，站点归属同时作用于 SPC 和 AOI_TT。
 
 #### SPC 与 AOI_TT 的分类字段及重复归属原因
 
@@ -71,7 +71,7 @@ AOI_TT 报表与 AOI_RS 报表同构（样式完全一致），差异在于：
 
 原分类器遇到白名单类型为空时返回 `AOI` 标签；这个标签不等于已经通过 AOI_TT 的规格筛选。以上是代码条件推导，本次修复未查询生产库中的实际白名单与规格，不能据此断言具体产品的 PPA 当时满足哪组条件。
 
-此前 PPA 修复后，PPA 的优先归属按 [SPC 参数分类规则](../spc/data-flow-spc.md#23-匹配参数白名单与-spc-分类) 执行，AOI_TT 的明细、规格及旧结果预警读取排除 PPA。2026-10-21 又将 AOI_TT 收紧为固定名称准入，见上述当前规则。旧 TT 结果不会直接转换成 SPC 特征，SPC 预警仍使用自身链路生成的结果。
+当前 SPC 与 AOI_TT 的互斥归属见 [SPC 参数分类规则](../spc/data-flow-spc.md#23-匹配参数白名单与-spc-分类)。
 
 ### B. By Lot 维度 ✅
 
@@ -93,7 +93,7 @@ AOI_TT 报表与 AOI_RS 报表同构（样式完全一致），差异在于：
 | `usl` | 规格上限（如 M626 12620 TDSUM usl=770） |
 | `ucl` | 管控上限（如 ucl=500） |
 | `lsl`/`lcl`/`target`/`cl`/`sigma_*` | TT 为越小越好型，不用 |
-| `param_type` | NULL 是必要的规格条件，还须满足 [TT 参数识别](data-flow-aoi-tt.md#43-tt-参数识别) 中的名称准入及站点匹配；不能单凭 NULL 断言参数属于 TT |
+| `param_type` | 规格源元数据。当前分类使用站点后缀 |
 
 样例（M626）：`11620 TDSUM usl=618 ucl=468`、`12620 TDSUM usl=770 ucl=500`、`13620 TDSUM usl=1308 ucl=600`、`21320 DSUM_L/DSUM_O/TOTAL_O_L usl=1700 ucl=1300`、`43620 TDSUM usl=4999 ucl=4500`。
 8 个产品（M626/M673/M678/Z517/Z553/Z559/Z571/Z576）× 7 站点均有规格行。

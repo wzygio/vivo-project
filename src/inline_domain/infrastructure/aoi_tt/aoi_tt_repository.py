@@ -11,48 +11,35 @@ from src.inline_domain.application.ports.measurement_snapshot import (
     MeasurementMetadataPort,
     MeasurementSnapshotPort,
 )
-from src.inline_domain.core.aoi_tt.parameters import is_aoi_tt_parameter
+from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask
 from src.inline_domain.infrastructure.shared.date_exclusion import apply_inline_date_exclusion
 from src.inline_domain.infrastructure.shared.measurement_preprocessor import (
     keep_latest_measurements,
 )
+from src.shared_kernel.config import ConfigLoader
 
 
 TT_DETAIL_COLUMNS = [
     "factory", "prod_code", "start_time", "sheet_id", "lot_id",
     "step_id", "tt_name", "tt_qty",
 ]
+TT_SPEC_COLUMNS = ["prod_code", "step_id", "tt_name", "usl", "ucl"]
 ParticleSizeLoader = Callable[[AoiTtQueryConfig], pd.DataFrame]
 ParticleSizeRatioLoader = Callable[[], pd.DataFrame]
 
 
-def _tt_specs(specs: pd.DataFrame) -> pd.DataFrame:
-    """Require both a TT parameter name and the original null-type spec contract."""
-    return specs.loc[
-        specs["param_type"].isna() & specs["param_name"].map(is_aoi_tt_parameter)
-    ]
-
-
-def _project_tt_param_set(specs: pd.DataFrame) -> pd.DataFrame:
-    if specs.empty:
-        return pd.DataFrame(columns=["step_id", "param_name"])
-    return _tt_specs(specs)[["step_id", "param_name"]].drop_duplicates()
-
-
-def _project_tt_spec_limits(specs: pd.DataFrame) -> pd.DataFrame:
-    if specs.empty:
-        return pd.DataFrame(columns=["prod_code", "step_id", "tt_name", "usl", "ucl"])
-    return (
-        _tt_specs(specs)[["prod_code", "step_id", "param_name", "usl", "ucl"]]
-        .rename(columns={"param_name": "tt_name"})
-        .reset_index(drop=True)
-    )
+def _tt_station_rows(frame: pd.DataFrame) -> pd.DataFrame:
+    if frame.empty:
+        return frame.copy()
+    return frame.loc[aoi_tt_station_mask(
+        frame["step_id"], ConfigLoader.get_aoi_tt_station_suffixes(),
+    )].copy()
 
 
 class AoiTtRepository:
     supports_shared_history_persistence = True
 
-    """Apply AOI TT parameter and field contracts to shared measurements."""
+    """Project AOI TT stations from shared measurements and specifications."""
 
     def __init__(
         self,
@@ -70,17 +57,10 @@ class AoiTtRepository:
         raw = apply_inline_date_exclusion(
             self.raw_measurements.get_measurements(query.prod_code, query.end_date),
         )
-        specs = self.metadata.get_parameter_specs(query.prod_code)
-        param_set = _project_tt_param_set(specs)
-        if raw.empty or param_set.empty:
-            return pd.DataFrame(columns=TT_DETAIL_COLUMNS)
-
-        pairs = param_set[["step_id", "param_name"]].drop_duplicates()
-        details = raw.merge(pairs, on=["step_id", "param_name"], how="inner")
+        details = _tt_station_rows(raw)
         if details.empty:
             return pd.DataFrame(columns=TT_DETAIL_COLUMNS)
 
-        details = details.copy()
         details["start_time"] = pd.to_datetime(details["start_time"], errors="coerce")
         details["param_value"] = pd.to_numeric(details["param_value"], errors="coerce").fillna(0)
         start = pd.Timestamp(query.start_date)
@@ -118,14 +98,17 @@ class AoiTtRepository:
         )
 
     def get_tt_spec_limits(self, prod_code: str) -> pd.DataFrame:
-        return _project_tt_spec_limits(self.metadata.get_parameter_specs(prod_code))
+        specs = _tt_station_rows(self.metadata.get_parameter_specs(prod_code))
+        if specs.empty:
+            return pd.DataFrame(columns=TT_SPEC_COLUMNS)
+        return specs.rename(columns={"param_name": "tt_name"})[TT_SPEC_COLUMNS].reset_index(drop=True)
 
     def get_particle_size_counts(self, query: AoiTtQueryConfig) -> pd.DataFrame:
         if self.particle_size_loader is None:
             return pd.DataFrame()
-        return apply_inline_date_exclusion(self.particle_size_loader(query))
+        return _tt_station_rows(apply_inline_date_exclusion(self.particle_size_loader(query)))
 
     def get_particle_size_ratios(self) -> pd.DataFrame:
         if self.particle_size_ratio_loader is None:
             return pd.DataFrame()
-        return self.particle_size_ratio_loader()
+        return _tt_station_rows(self.particle_size_ratio_loader())

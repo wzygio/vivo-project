@@ -99,6 +99,8 @@ data_source:
     - "LCFG" # 量产返工
     - "SLCFG" # 试量产返工
     - "SYZLC" # 实验转量产
+    - "XMSY"
+    - "XPSY" # 新品送样
     
 # UI界面相关的配置
 ui:

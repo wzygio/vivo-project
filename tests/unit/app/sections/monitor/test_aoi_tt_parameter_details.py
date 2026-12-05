@@ -13,15 +13,12 @@ from src.inline_domain.infrastructure.shared import resource_paths
 from src.shared_kernel.config import ConfigLoader
 
 
-@pytest.mark.parametrize("names, expected", [
-    (["CD1", "OVL1_X", "SE_L1T", "4PP_Rs", "PPA_X", "TPPOS_X_DIFF"], set()),
-    (["CD1", "OVL1_X", "SE_L1T", "4PP_Rs", "PPA_X", "TPPOS_X_DIFF",
-      "TDSUM", "DSUM_L", "DSUM_O", "TOTAL_O_L"],
-     {"TDSUM", "DSUM_L", "DSUM_O", "TOTAL_O_L"}),
-])
-def test_matrix_tt_details_exclude_non_tt_workbook_rows(monkeypatch, tmp_path, names, expected):
+@pytest.mark.parametrize("step_id", ["11620", "11629"])
+def test_matrix_tt_details_follow_workbook_station_classification(monkeypatch, tmp_path, step_id):
+    names = ["CD1", "OVL1_X", "SE_L1T", "4PP_Rs", "PPA_X", "TDSUM", "DSUM_L", "DSUM_O"]
+    expected = set(names) if step_id == "11620" else set()
     frame = pd.DataFrame([
-        dict(factory="ARRAY", prod_code="M678", step_id="11620", tt_name=name,
+        dict(factory="ARRAY", prod_code="M678", step_id=step_id, tt_name=name,
              sheet_id=f"S{index}", start_time="2026-08-20 10:00:00", tt_qty=5, usl=3, flag=False)
         for index, name in enumerate(names)
     ])

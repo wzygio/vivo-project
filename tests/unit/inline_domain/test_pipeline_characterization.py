@@ -110,7 +110,7 @@ def _build_shared_raw() -> pd.DataFrame:
             # Dedup winner (keep="last" after sorting by sheet_start_time).
             _raw_row("2026-08-03 10:00:00", "S1", "100", "SPC_PARAM", "P1", 9.9),
             _raw_row("2026-08-02 11:00:00", "S1", "100", "CTQ_PARAM", "P1", 5.1),
-            _raw_row("2026-08-02 12:00:00", "S1", "100", "AOI_PARAM", "P1", 7.7),
+            _raw_row("2026-08-02 12:00:00", "S1", "11620", "AOI_PARAM", "P1", 7.7),
             # LOSS keyword: physically excluded before any whitelist merge.
             _raw_row("2026-08-02 13:00:00", "S1", "100", "LOSS_YIELD", "P1", 1.0),
             # Not present in the parameter catalog: dropped by the inner merge.
@@ -130,8 +130,8 @@ def _build_catalog() -> pd.DataFrame:
         [
             {"ref_param_name": "SPC_PARAM", "data_type": "SPC"},
             {"ref_param_name": "CTQ_PARAM", "data_type": "CTQ"},
-            # NULL data_type classifies to AOI.
-            {"ref_param_name": "AOI_PARAM", "data_type": None},
+            # Station ownership takes precedence over this catalog label.
+            {"ref_param_name": "AOI_PARAM", "data_type": "SPC"},
         ]
     )
 
@@ -199,8 +199,7 @@ def test_pipeline_cleans_dedups_merges_whitelist_and_traces(monkeypatch) -> None
     ]
     assert s1_spc["param_value"].tolist() == [9.9]
 
-    # data_type injected from the whitelist; NULL classified as AOI;
-    # the lowercase param_name still matches the whitelist.
+    # Station classification wins over the catalog; lowercase names still match.
     data_type_by_param = dict(zip(result["param_name"], result["data_type"]))
     assert data_type_by_param == {
         "SPC_PARAM": "SPC",
@@ -211,7 +210,7 @@ def test_pipeline_cleans_dedups_merges_whitelist_and_traces(monkeypatch) -> None
 
     # Main-process trace: empty specs fall back to step_id/EQP, empty history
     # falls back to the measurement unit.
-    assert set(result["main_step_id"]) == {"100", "200"}
+    assert set(result["main_step_id"]) == {"100", "200", "11620"}
     assert set(result["main_eqp_type"]) == {"EQP"}
     assert set(result["main_process_unit_id"]) == {"EQ1"}
     assert set(result["main_process_trace_source"]) == {"measurement_unit_fallback"}
@@ -226,7 +225,7 @@ def test_pipeline_cleans_dedups_merges_whitelist_and_traces(monkeypatch) -> None
 @pytest.mark.parametrize(
     ("data_type_filter", "expected_params", "expected_rows"),
     [
-        ("SPC", {"SPC_PARAM", "spc_param"}, 3),
+        ("SPC", {"SPC_PARAM", "spc_param"}, 4),
         ("CTQ", {"CTQ_PARAM"}, 1),
         ("AOI", {"AOI_PARAM"}, 1),
     ],
@@ -276,17 +275,18 @@ def test_pipeline_dimension_filters(monkeypatch) -> None:
     assert param_only["param_name"].tolist() == ["CTQ_PARAM"]
 
 
-def test_pipeline_empty_catalog_returns_empty(monkeypatch) -> None:
+def test_pipeline_empty_catalog_keeps_only_classified_aoi_tt_stations(monkeypatch) -> None:
     repository, _, _ = _build_repository(
         monkeypatch, _build_shared_raw(), pd.DataFrame()
     )
 
     result = repository.get_spc_measurements(_query())
 
-    assert result.empty
+    assert result["step_id"].tolist() == ["11620"]
+    assert result["data_type"].tolist() == ["AOI"]
 
 
-def test_pipeline_missing_catalog_marks_all_rows_unknown(monkeypatch) -> None:
+def test_pipeline_missing_catalog_classifies_aoi_tt_and_marks_other_rows_unknown(monkeypatch) -> None:
     repository, _, _ = _build_repository(monkeypatch, _build_shared_raw(), None)
 
     result = repository.get_spc_measurements(_query())
@@ -294,7 +294,8 @@ def test_pipeline_missing_catalog_marks_all_rows_unknown(monkeypatch) -> None:
     # No whitelist merge: UNLISTED_PARAM survives; LOSS rows are still excluded.
     assert "UNLISTED_PARAM" in set(result["param_name"])
     assert "LOSS_YIELD" not in set(result["param_name"])
-    assert set(result["data_type"]) == {"UNKNOWN"}
+    assert result.loc[result["step_id"].eq("11620"), "data_type"].tolist() == ["AOI"]
+    assert set(result.loc[result["step_id"].ne("11620"), "data_type"]) == {"UNKNOWN"}
 
 
 @pytest.mark.parametrize(("offset", "expected"), [(0, 4.2), (100, 104.2), (-5, -0.8)])
@@ -379,8 +380,9 @@ def test_pipeline_step_only_outlier_rule_removes_all_parameters(
 
     result = repository.get_spc_measurements(_query())
 
-    assert result["step_id"].tolist() == ["200"]
-    assert result["sheet_id"].tolist() == ["S3"]
+    assert set(zip(result["step_id"], result["sheet_id"])) == {
+        ("200", "S3"), ("11620", "S1"),
+    }
 
 
 # ---------------------------------------------------------------------------

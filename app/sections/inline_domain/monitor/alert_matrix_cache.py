@@ -48,9 +48,6 @@ from src.indicator_domain.composition import build_qtime_service
 from src.inline_domain.infrastructure.monitor.cpk_latest_excel_store import CpkLatestExcelStore
 from src.inline_domain.composition import build_capability_latest_reader
 from src.inline_domain.infrastructure.shared.resource_paths import scope_decoration_path
-from src.inline_domain.core.monitor.monitor_param_classifier import (
-    PARAM_CLASSIFICATION_SIGNATURE,
-)
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.data_health import attach_data_health, make_data_health
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager

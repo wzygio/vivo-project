@@ -4,6 +4,8 @@
 - Date: 2026-08-10
 - Scope: `src/inline_domain/{infrastructure,application,core}/aoi_tt/`、`app/sections/aoi_tt/`、`app/pages/AOI_TT监控报表.py`
 
+2026-12-04 变更：用户决定统一使用可配置的站点后缀判定 AOI_TT 归属，优先于目录类型。当前分类替代本文记录的历史名称与空规格类型规则。趋势分母继续取 AOI_TT 检测片数。见 [当前站点分类](../../references/domain/inline_domain/aoi_tt/data-flow-aoi-tt.md#43-tt-参数识别)。
+
 ## Context
 
 任务 `docs/dev_docs/dev_prompt/feat-AOI_TT.md` 要求仿照 AOI_RS 报表（ADR-0007）制作 AOI Total Defect（TT）报表，样式与 AOI_RS 完全一致。开发前已对 Greenplum 实库三轮探查（证据：`.scratch/probe_aoi_tt*_result.md`，结论固化于 `references/domain/aoi_tt/spec-data_source.md`），发现两处无法照搬 RS 链路的事实：

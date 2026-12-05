@@ -40,10 +40,12 @@ def chamber_interval_sql(dialect: str) -> TextClause:
         WITH events AS (
             SELECT DISTINCT glass_id, eqp_id, unit_id, sub_unit_id, inout_type, prod_id,
                 event_timekey, oper_in_time,
+                CASE WHEN sub_unit_id IN ('3CEE01-BL0-LL1','3CEE02-BL0-LL1')
+                           AND inout_type = 'IN' THEN sub_prod_id END AS ll1_work_order,
                 CASE WHEN inout_type = 'IN' THEN oper_in_time ELSE oper_out_time END AS event_time
             FROM mdw.dwt_inout_sub_unit_gls
             WHERE date_timekey >= :scan_start AND date_timekey < :scan_end
-              AND factory LIKE 'OLED%' AND prod_type IN ('P', 'E')
+              AND factory LIKE 'OLED%'
               AND eqp_id IN ('3CEE01', '3CEE02') AND glass_id IS NOT NULL
               AND ({unit_filter} OR sub_unit_id IN ('3CEE01-BL0-LL1', '3CEE02-BL0-LL1'))
         ), passages AS (
@@ -53,19 +55,27 @@ def chamber_interval_sql(dialect: str) -> TextClause:
                       ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS entry_time
             FROM events
         ), identified AS (
-            SELECT *, FIRST_VALUE(prod_id) OVER (
+            SELECT *, FIRST_VALUE(prod_id) OVER entry AS entry_prod_id,
+                FIRST_VALUE(ll1_work_order) OVER entry AS entry_work_order
+            FROM passages WHERE entry_time >= :start_time AND entry_time < :end_time
+            WINDOW entry AS (
                 PARTITION BY eqp_id, glass_id, entry_time
                 ORDER BY event_timekey, sub_unit_id, inout_type
-            ) AS entry_prod_id
-            FROM passages WHERE entry_time >= :start_time AND entry_time < :end_time
+            )
         ), paired AS (
             SELECT *,
                 LEAD(sub_unit_id) OVER w AS next_unit,
                 LEAD(unit_id) OVER w AS next_parent,
                 LEAD(event_time) OVER w AS next_time
-            FROM identified
+            FROM identified AS passage
             WHERE sub_unit_id NOT IN ('3CEE01-BL0-LL1','3CEE02-BL0-LL1')
-              AND entry_time >= :start_time AND entry_time < :end_time
+              AND EXISTS (
+                  SELECT 1 FROM mdw.dwr_mes_productrequest_v AS request
+                  WHERE request.sub_prod_id = passage.entry_work_order
+                    AND request.factory = 'OLED'
+                    AND request.sub_prod_type IN :work_order_types
+                    AND (request.create_time IS NULL OR request.create_time <= CURRENT_TIMESTAMP)
+              )
             WINDOW w AS (PARTITION BY eqp_id, glass_id, entry_time
                          ORDER BY event_timekey, sub_unit_id, inout_type)
         ), intervals AS (
@@ -77,7 +87,7 @@ def chamber_interval_sql(dialect: str) -> TextClause:
         FROM intervals WHERE chamber IS NOT NULL
         ORDER BY entry_time, eqp_id, glass_id, event_timekey
         LIMIT :row_limit
-    ''')
+    ''').bindparams(bindparam('work_order_types', expanding=True))
 
 
 class DatabaseChamberQTimeRepository:
@@ -88,13 +98,14 @@ class DatabaseChamberQTimeRepository:
     ) -> None:
         self._engine = db_manager.engine
         self._target_seconds = target_seconds
+        self._work_order_types = tuple(ConfigLoader.get_work_order_types())
         self._data_policy = data_policy if data_policy is not None else ConfigLoader.get_data_forward_policy()
         self._cutoff_policy = cutoff_policy if cutoff_policy is not None else ConfigLoader.get_report_cutoff_policy()
 
     def cache_signature(self) -> tuple:
-        return ('chamber-database-v1', self._data_policy.signature,
+        return ('chamber-database-v2', self._data_policy.signature,
                 self._cutoff_policy.latest_day_time, ConfigLoader.get_indicator_data_exclusion(),
-                self._target_seconds, id(self._engine))
+                self._target_seconds, self._work_order_types, id(self._engine))
 
     def read(self, *, as_of: date, start_date: date | None = None, end_date: date | None = None) -> dict:
         start_date = start_date or as_of.replace(day=1)
@@ -115,6 +126,7 @@ class DatabaseChamberQTimeRepository:
         params = {'start_time': start.isoformat(sep=' '), 'end_time': end.isoformat(sep=' '),
                   'scan_start': (start - pd.Timedelta(days=1)).strftime('%Y%m%d'),
                   'scan_end': (end + pd.Timedelta(days=1)).strftime('%Y%m%d'),
+                  'work_order_types': self._work_order_types,
                   'row_limit': MAX_INTERVALS + 1}
         with self._engine.connect() as connection:
             if connection.dialect.name == 'postgresql':

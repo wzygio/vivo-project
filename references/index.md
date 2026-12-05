@@ -12,8 +12,10 @@
 | 自动巡检、无人访问仍生产预警、全看板模块、每日07:15、周一／周二邮件调度 | [自动巡检说明](domain/api/inspection/architecture-automatic-inspection.md) |
 | 预警邮件推送、责任人分派、测试收件人覆盖、SMTP、定时任务及失败重试 | [预警邮件规则](domain/api/notification/rules-alert-notification.md) |
 | Lot、Sheet、Glass、Panel、膜位、厂别等制造术语 | [术语表](domain/GLOSSARY.md) |
+| 全局工单类型白名单、各模块数据源及实际筛选范围 | [工单类型筛选规则](domain/shared_kernel/rules-work-order-type-scope.md) |
 | Inline 范围、SPC / CTQ / Monitor / AOI 职责 | [Inline 概览](domain/inline_domain/shared/overview-inline.md) |
 | Inline 共享测量、制备管线、快照、Z553 固定历史保留起点、薄投影与装配 | [Inline 基础设施架构](domain/inline_domain/shared/architecture-inline-infrastructure.md) |
+| Z622 按模块、厂别查看取数表、ARRAY PDS 批次及 OLED 产品映射 | [Z622 取数表](domain/inline_domain/shared/data-source-z622-by-module-and-factory.md) |
 | SPC 按日过货、能力元数据、周度 Sheet 成员和历史副本的字段、读写入口及点位定位 | [SPC 本地快照的用途与结构](domain/inline_domain/shared/data-source-spc-snapshots.md) |
 | Inline data_exclusion、厂别日期排除、去重与修饰之前过滤、快照与历史保留 | [Inline 日期排除规则](domain/inline_domain/shared/rules-inline-date-exclusion.md) |
 | SPC 后端输入、分层处理、前端筛选、预警与图表数据流；Z622 三厂取数、ARRAY PDS 批次与监控清单 | [SPC 数据流](domain/inline_domain/spc/data-flow-spc.md) |

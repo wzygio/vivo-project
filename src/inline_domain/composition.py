@@ -63,12 +63,16 @@ def build_decoration_port() -> DecorationPort:
 def build_trend_alert_results(scope: str):
     """Bind independent evaluation publication and file-only display reads."""
     from src.inline_domain.application.monitor.trend_alert_results import TrendAlertResults, trend_policy_signature
+    from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE
     from src.inline_domain.infrastructure.monitor.trend_alert_workbook import TrendAlertWorkbook
 
     path = ConfigLoader.get_domain_resource_path("inline_domain", f"{scope}_trend_alerts")
+    policy = trend_policy_signature(ConfigLoader.get_inline_data_exclusion())
+    if scope == "aoi_tt":
+        policy = f"{policy}:{PARAM_CLASSIFICATION_SIGNATURE}:{ConfigLoader.get_aoi_tt_station_suffixes()!r}"
     return TrendAlertResults(TrendAlertWorkbook(path), scope=scope,
         ttl_seconds=ConfigLoader.get_cache_ttl_seconds(),
-        policy=trend_policy_signature(ConfigLoader.get_inline_data_exclusion()))
+        policy=policy)
 
 
 def build_alert_decision_workbook(scope: str, kind: str):
@@ -305,7 +309,7 @@ def build_spc_sheet_membership_policy_signature(product: str | None = None) -> s
     """Invalidate published member projections when membership policies change."""
     import hashlib
     import json
-    from src.inline_domain.core.monitor.monitor_param_classifier import PARAM_CLASSIFICATION_SIGNATURE
+    from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE
     from src.inline_domain.core.spc.spc_calculator import SPC_WEEKLY_POINT_POLICY
     from src.inline_domain.application.spc.sheet_membership import MEMBERSHIP_POLICY
     from src.inline_domain.infrastructure.shared.outlier_filter_rules import OUTLIER_FILTER_POLICY
@@ -316,6 +320,7 @@ def build_spc_sheet_membership_policy_signature(product: str | None = None) -> s
     # enterprise-protected workbook. Its modification time survives both views.
     components = (
         MEMBERSHIP_POLICY, SPC_WEEKLY_POINT_POLICY, PARAM_CLASSIFICATION_SIGNATURE, OUTLIER_FILTER_POLICY,
+        ConfigLoader.get_aoi_tt_station_suffixes(),
         repr(ConfigLoader.get_data_forward_policy()),
         repr(ConfigLoader.get_inline_data_exclusion()),
         str(rules.resolve()), stat.st_mtime_ns,

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import pandas as pd
 import streamlit as st
 
-from src.inline_domain.core.monitor.monitor_param_classifier import (
+from src.inline_domain.core.aoi_tt.stations import (
     PARAM_CLASSIFICATION_SIGNATURE,
 )
 from src.inline_domain.core.spc.spc_calculator import (
@@ -445,7 +445,11 @@ class SpcReportService:
             ConfigLoader.get_default_decoration_flag("spc_cpm"),
             "capability_weekly_reconciliation_v2_week_isolated_points",
         )
-        prepared_signature = f"{SPC_WEEKLY_POINT_POLICY}:{PARAM_CLASSIFICATION_SIGNATURE}:{SPC_POINT_DECORATION_SIGNATURE}:{snapshot_signature}"
+        station_suffixes = ConfigLoader.get_aoi_tt_station_suffixes()
+        prepared_signature = (
+            f"{SPC_WEEKLY_POINT_POLICY}:{PARAM_CLASSIFICATION_SIGNATURE}:{station_suffixes!r}:"
+            f"{SPC_POINT_DECORATION_SIGNATURE}:{snapshot_signature}"
+        )
         if _sheet_membership_store is not None or sheet_membership_policy_signature:
             # Never relabel an old prepared-data cache with a newly changed
             # physical/time/member policy. This also reaches the shared cache.

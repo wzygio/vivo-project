@@ -15,7 +15,6 @@ from src.inline_domain.application.ports.measurement_snapshot import (
     MeasurementPreparationPort,
 )
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
-from src.inline_domain.core.aoi_tt.parameters import is_aoi_tt_parameter
 from src.inline_domain.infrastructure.shared.measurement_snapshot_repository import (
     InlineMeasurementSnapshotRepository,
 )
@@ -41,7 +40,7 @@ if TYPE_CHECKING:
 Z622_PRODUCT = "Z622"
 Z622_PDS_SOURCE_START = pd.Timestamp("2026-10-01")
 Z622_SOURCE_POLICY = "z622-v2-array-pds-oled-tp"
-Z622_ANALYSIS_POLICY = "z622-spc-native-specifications-tt-classification-v3"
+Z622_ANALYSIS_POLICY = "z622-spc-native-specifications-station-classification-v4"
 
 
 def _monitoring_path() -> Path:
@@ -240,13 +239,11 @@ class _Z622MetadataRepository:
     def get_parameter_catalog(self, prod_code: str) -> pd.DataFrame:
         if prod_code != Z622_PRODUCT:
             raise ValueError("PDS metadata is restricted to Z622")
-        names = _z622_monitoring()["param_name"].str.upper().drop_duplicates(ignore_index=True)
-        # The monitoring workbook selects raw inputs. AOI TT still checks the
-        # matching product specification before using any of these parameters.
-        return pd.DataFrame({
-            "ref_param_name": names,
-            "data_type": names.map(lambda name: "AOI" if is_aoi_tt_parameter(name) else "SPC"),
-        })
+        catalog = _z622_monitoring()[["param_name", "data_type"]].rename(
+            columns={"param_name": "ref_param_name"},
+        )
+        catalog["ref_param_name"] = catalog["ref_param_name"].str.upper()
+        return catalog.drop_duplicates(ignore_index=True)
 
     def get_parameter_specs(self, prod_code: str) -> pd.DataFrame:
         if prod_code != Z622_PRODUCT:

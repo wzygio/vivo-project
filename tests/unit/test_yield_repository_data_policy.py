@@ -47,18 +47,13 @@ def test_work_order_policy_participates_in_snapshot_identity(tmp_path) -> None:
     assert second_policy.signature in second_path.name
 
 
-def test_z622_report_includes_additional_work_orders_only_for_configured_lots(
+def test_panel_report_uses_global_work_orders_without_z622_lot_restrictions(
     tmp_path, monkeypatch,
 ) -> None:
     config = ConfigLoader.load_config("Z622")
     policy = YieldDataPolicy.from_app_config(config)
-    standard_only = YieldDataPolicy(
-        work_order_types=policy.work_order_types,
-        target_defect_groups=policy.target_defect_groups,
-    )
-    assert build_yield_snapshot_path(tmp_path, "Z622", policy) != (
-        build_yield_snapshot_path(tmp_path, "Z622", standard_only)
-    )
+    assert policy.work_order_types == tuple(ConfigLoader.get_work_order_types())
+    assert policy.additional_work_orders_by_lot is None
 
     monkeypatch.setattr(
         ConfigLoader, "get_data_forward_policy",
@@ -113,8 +108,10 @@ def test_z622_report_includes_additional_work_orders_only_for_configured_lots(
     finally:
         engine.dispose()
 
-    assert sorted(z622["panel_id"]) == ["L3ZB6BE030101", "L3ZB6BE040101", "L3ZB6BE060101"]
-    assert m626["panel_id"].tolist() == ["L3ZB6BE060102"]
+    assert sorted(z622["panel_id"]) == [
+        "L3ZB6BE030101", "L3ZB6BE040101", "L3ZB6BE050101", "L3ZB6BE060101",
+    ]
+    assert sorted(m626["panel_id"]) == ["L3ZB6BE040104", "L3ZB6BE060102"]
 
 
 def test_repository_applies_injected_defect_group_policy_to_snapshot_data(

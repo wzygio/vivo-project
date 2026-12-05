@@ -15,6 +15,7 @@ import plotly.graph_objects as go
 import pymupdf
 import pytest
 
+from app.components import report_export
 from app.sections.inline_domain.spc import spc_export
 from src.inline_domain.application.spc.spc_service import SpcReportViewModel
 
@@ -284,6 +285,7 @@ def admin_ui(monkeypatch):
         download_button=lambda label, **kwargs: downloads.append({"label": label, **kwargs}),
     )
     monkeypatch.setattr(spc_export, "st", ui)
+    monkeypatch.setattr(report_export, "st", ui)
     monkeypatch.setattr(spc_export.ConfigLoader, "get_enabled_products", lambda: ["M999", "M678"])
     monkeypatch.setattr(spc_export.ConfigLoader, "get_spc_period_sigma_source", lambda: "point_value")
     monkeypatch.setattr(spc_export.ConfigLoader, "get_spc_period_box_source", lambda: "point_value")
@@ -364,15 +366,15 @@ def test_generation_failure_shows_safe_status_without_raising(monkeypatch, admin
     logged = []
 
     def fail(*args, **kwargs):
-        assert admin_ui.status["kind"] == "busy"
+        assert admin_ui.status.get()[0] == "busy"
         raise OSError(r"SYNTHETIC_SECRET in C:\private\synthetic-config.yaml")
 
     monkeypatch.setattr(spc_export, "build_spc_pdf", fail)
-    monkeypatch.setattr(spc_export, "logger", SimpleNamespace(exception=lambda *args: logged.append(args)))
+    monkeypatch.setattr(report_export, "logger", SimpleNamespace(exception=lambda *args: logged.append(args)))
     _render_admin(admin_ui)
     assert admin_ui.buttons[0]["on_click"]() is None
     assert len(logged) == 1
-    kind, message = admin_ui.status["kind"], admin_ui.status["message"]
+    kind, message = admin_ui.status.get()
     assert kind == "error"
     assert "失败" in message
     assert "SYNTHETIC_SECRET" not in message
@@ -389,25 +391,25 @@ def test_generation_empty_data_preserves_specific_safe_message(monkeypatch, admi
         raise spc_export.SpcExportError(message)
 
     monkeypatch.setattr(spc_export, "build_spc_pdf", fail)
-    monkeypatch.setattr(spc_export, "logger", SimpleNamespace(exception=lambda *args: None))
+    monkeypatch.setattr(report_export, "logger", SimpleNamespace(exception=lambda *args: None))
     _render_admin(admin_ui)
     assert admin_ui.buttons[0]["on_click"]() is None
-    assert (admin_ui.status["kind"], admin_ui.status["message"]) == ("error", message)
+    assert admin_ui.status.get() == ("error", message)
 
 
 def test_generation_transitions_from_idle_through_busy_to_success(monkeypatch, admin_ui):
     def build(*args, **kwargs):
-        kind, message = admin_ui.status["kind"], admin_ui.status["message"]
+        kind, message = admin_ui.status.get()
         assert kind == "busy"
         assert "正在生成" in message
         return b"complete pdf"
 
     monkeypatch.setattr(spc_export, "build_spc_pdf", build)
     _render_admin(admin_ui)
-    assert (admin_ui.status["kind"], admin_ui.status["message"]) == ("idle", "")
+    assert admin_ui.status.get() == ("idle", "")
     assert admin_ui.buttons[0]["on_click"]() is None
-    assert admin_ui.status["kind"] == "success"
-    assert admin_ui.status["data"] == b"complete pdf"
+    assert admin_ui.status.get()[0] == "success"
+    assert admin_ui.status.get_export().data == b"complete pdf"
 
 
 def test_generation_reentry_does_not_start_second_renderer(monkeypatch, admin_ui):
@@ -428,27 +430,27 @@ def test_generation_reentry_does_not_start_second_renderer(monkeypatch, admin_ui
             assert entered.wait(timeout=5)
             assert admin_ui.buttons[0]["on_click"]() is None
             assert builds == [("M999", "M678")]
-            assert admin_ui.status["kind"] == "busy"
+            assert admin_ui.status.get()[0] == "busy"
         finally:
             release.set()
         assert first.result(timeout=5) is None
-    assert admin_ui.status["kind"] == "success"
+    assert admin_ui.status.get()[0] == "success"
 
 
 def test_failed_rebuild_keeps_last_completed_report_downloadable(monkeypatch, admin_ui):
     monkeypatch.setattr(spc_export, "build_spc_pdf", lambda *args, **kwargs: b"last completed PDF")
     _render_admin(admin_ui)
     assert admin_ui.buttons[0]["on_click"]() is None
-    previous = admin_ui.status["data"]
+    previous = admin_ui.status.get_export().data
 
     def fail(*args, **kwargs):
-        assert admin_ui.status["data"] is previous
+        assert admin_ui.status.get_export().data is previous
         raise OSError("failed rebuild")
 
     monkeypatch.setattr(spc_export, "build_spc_pdf", fail)
-    monkeypatch.setattr(spc_export, "logger", SimpleNamespace(exception=lambda *args: None))
+    monkeypatch.setattr(report_export, "logger", SimpleNamespace(exception=lambda *args: None))
     assert admin_ui.buttons[0]["on_click"]() is None
-    assert admin_ui.status["data"] is previous
+    assert admin_ui.status.get_export().data is previous
     _render_admin(admin_ui)
     assert admin_ui.downloads[-1]["data"] == b"last completed PDF"
 
@@ -465,9 +467,9 @@ def test_disabling_a_product_withdraws_the_completed_report(monkeypatch, admin_u
     _render_admin(admin_ui)
 
     assert admin_ui.state[spc_export.PRODUCT_SELECTION_KEY] == ["M678"]
-    assert admin_ui.status["data"] is None
+    assert admin_ui.status.get_export() is None
     assert not admin_ui.downloads
-    assert admin_ui.status["message"] == "产品范围已变化，请重新生成报告。"
+    assert admin_ui.status.get()[1] == "产品范围已变化，请重新生成报告。"
     assert admin_ui.errors[-1] == "产品范围已变化，请重新生成报告。"
 
 
@@ -478,21 +480,21 @@ def test_stopped_generation_preserves_previous_report_and_allows_retry(monkeypat
     _render_admin(admin_ui)
     generate = admin_ui.buttons[0]["on_click"]
     assert generate() is None
-    previous = admin_ui.status["data"]
+    previous = admin_ui.status.get_export().data
 
     def stopped_build(*args, **kwargs):
-        assert admin_ui.status["kind"] == "busy"
+        assert admin_ui.status.get()[0] == "busy"
         raise StopException()
 
     monkeypatch.setattr(spc_export, "build_spc_pdf", stopped_build)
     with pytest.raises(StopException):
         generate()
-    assert (admin_ui.status["kind"], admin_ui.status["message"]) == ("error", "报告生成已中断，请重新生成。")
-    assert admin_ui.status["data"] is previous
+    assert admin_ui.status.get() == ("error", "报告生成已中断，请重新生成。")
+    assert admin_ui.status.get_export().data is previous
     monkeypatch.setattr(spc_export, "build_spc_pdf", lambda *args, **kwargs: b"replacement PDF")
     assert generate() is None
-    assert admin_ui.status["kind"] == "success"
-    assert admin_ui.status["data"] == b"replacement PDF"
+    assert admin_ui.status.get()[0] == "success"
+    assert admin_ui.status.get_export().data == b"replacement PDF"
 
 
 def _export_app_test():
@@ -541,7 +543,7 @@ def test_streamlit_two_step_generation_and_multiselect_survive_rerun(monkeypatch
     assert len(downloads) == 1
     assert downloads[0].proto.label == "下载报告（PDF）"
     assert downloads[0].proto.url
-    assert app.session_state[spc_export.EXPORT_STATUS_KEY]["data"] == pdf
+    assert app.session_state[spc_export.EXPORT_STATUS_KEY].get_export().data == pdf
     app.run()
     assert not app.exception
     assert len(app.get("download_button")) == 1
@@ -549,7 +551,7 @@ def test_streamlit_two_step_generation_and_multiselect_survive_rerun(monkeypatch
     app.multiselect(key=spc_export.FACTORY_SELECTION_KEY).set_value(["TP"]).run()
     assert not app.exception
     assert len(calls) == 1
-    completed_scope = app.session_state[spc_export.EXPORT_STATUS_KEY]["scope"]
+    completed_scope = app.session_state[spc_export.EXPORT_STATUS_KEY].get_export().scope_label
     assert "ARRAY、OLED" in completed_scope
     assert "TP" not in completed_scope
     assert any(caption.value == completed_scope for caption in app.caption)
@@ -557,7 +559,7 @@ def test_streamlit_two_step_generation_and_multiselect_survive_rerun(monkeypatch
     assert not app.exception
     assert len(calls) == 1
     assert len(app.get("download_button")) == 1
-    assert app.session_state[spc_export.EXPORT_STATUS_KEY]["scope"] == completed_scope
+    assert app.session_state[spc_export.EXPORT_STATUS_KEY].get_export().scope_label == completed_scope
 
 
 def test_streamlit_public_mode_has_no_export_controls(monkeypatch):
@@ -578,14 +580,14 @@ def test_streamlit_generation_error_renders_safe_message_without_download(monkey
 
     monkeypatch.setattr(spc_export.ConfigLoader, "get_enabled_products", lambda: ["M678"])
     monkeypatch.setattr(spc_export, "build_spc_pdf", fail)
-    monkeypatch.setattr(spc_export, "logger", SimpleNamespace(exception=lambda *args: None))
+    monkeypatch.setattr(report_export, "logger", SimpleNamespace(exception=lambda *args: None))
     app = _export_app_test()
     app.query_params["admin"] = "true"
     app.run()
     app.button[0].click().run()
     assert not app.exception
     assert len(app.error) == 1
-    assert app.error[0].value == "SPC 报告生成失败，请稍后重试。"
+    assert app.error[0].value == "报告生成失败，请稍后重试。"
     assert not app.get("download_button")
 
 
@@ -640,7 +642,7 @@ def test_generation_loads_each_product_with_its_own_query_and_cache_signatures(m
     admin_ui.status = admin_ui.state[spc_export.EXPORT_STATUS_KEY]
     assert repository_calls == service_calls == signature_calls == []
     assert admin_ui.buttons[0]["on_click"]() is None
-    assert admin_ui.status["data"] == b"complete pdf"
+    assert admin_ui.status.get_export().data == b"complete pdf"
     assert repository_calls == [(manager, "M999"), (manager, "M678")]
     assert signature_calls == [
         ("spc_database_target_v4", product, ("spc_sheet_oos", "spc_cpk_trend")) for product in ports

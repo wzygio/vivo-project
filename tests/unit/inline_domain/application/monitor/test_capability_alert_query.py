@@ -39,6 +39,24 @@ def query(rows, metric="cpk", *, span=0, exclusion=None):
     return CapabilityAlertQuery(reader, metric=metric, date_exclusion=exclusion, min_span_hours=span), reader
 
 
+@pytest.mark.parametrize("store_type", [CpkLatestExcelStore, CpmLatestExcelStore])
+def test_saved_capability_reader_excludes_current_tt_stations(tmp_path, monkeypatch, store_type):
+    path = tmp_path / "capability.xlsx"
+    path.touch()
+    source = pd.DataFrame([
+        row(store_type.metric, step_id="21320", param_name="DSUM_L"),
+        row(store_type.metric, step_id="21329", param_name="DSUM_L"),
+    ])
+    store = store_type(path, workbook_reader=lambda *_: {f"P1{store_type.sheet_suffix}": source})
+    before = store.source_signature()
+    assert store.read_product("P1").step_id.tolist() == ["21329"]
+
+    monkeypatch.setattr(ConfigLoader, "get_aoi_tt_station_suffixes", lambda: ("29",))
+    assert store.source_signature() != before
+    assert store.read_product("P1").step_id.tolist() == ["21320"]
+    assert source.step_id.tolist() == ["21320", "21329"]
+
+
 @pytest.mark.parametrize("metric", ["cpk", "cpm"])
 def test_previous_week_retains_identity_and_true_data_span(metric):
     service, reader = query([row(metric)], metric)

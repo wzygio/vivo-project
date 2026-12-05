@@ -177,9 +177,9 @@ CPK、CPM 使用独立的 `cpk_summary_workbook`、`cpm_summary_workbook`。
 - 生成 SPC 看板数据
 - `sanitize_to_compliant` 为已停用的兼容钩子，仅返回输入副本。
 
-### 5.2 [`monitor_param_classifier.py`](../../../../src/inline_domain/core/monitor/monitor_param_classifier.py) — 参数类型分类器
+### 5.2 [`stations.py`](../../../../src/inline_domain/core/aoi_tt/stations.py) — AOI_TT 站点归属
 
-纯函数，无 I/O 依赖。`classify_param_type(raw_data_type, param_name=None)` 根据参数名及 `IMP_SPC_TZBJX.data_type` 归类。分类优先级与 PPA 归属由 [SPC 参数分类规则](../spc/data-flow-spc.md#23-匹配参数白名单与-spc-分类) 维护；AOI_TT 投影也复用同一 PPA 识别函数。
+共享量测制备与 AOI_TT 投影复用站点后缀判定。目录类型的处理见 [SPC 参数分类规则](../spc/data-flow-spc.md#23-匹配参数白名单与-spc-分类)。
 
 ### 5.3 `core/shared/` — 共享修饰引擎
 

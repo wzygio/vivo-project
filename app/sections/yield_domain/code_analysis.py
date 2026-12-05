@@ -1,10 +1,17 @@
 """Interactive Code analysis isolated from the dashboard's data and alerts."""
 
+from datetime import date
+from functools import cache
+
 import pandas as pd
 import streamlit as st
 
 from app.components.code_selector import DEFAULT_MONTHLY_RATE_THRESHOLD, create_group_batch_selection_ui
+from app.components.report_export import clear_report_export
+from app.sections.yield_domain.report_export import YIELD_PAYLOAD_EXPORT_KEY, render_yield_data_export
 from app.sections.yield_domain.yield_dashboard import render_code_compact_expanders
+from app.utils.admin_mode import is_admin_mode
+from src.shared_kernel.config import ConfigLoader
 
 
 @st.fragment
@@ -22,6 +29,7 @@ def render_code_analysis_section(
     rate_threshold: float = DEFAULT_MONTHLY_RATE_THRESHOLD,
     detail_loader=None,
     data_signature: str = '',
+    report_period: tuple[date, date] | None = None,
 ) -> None:
     """Filter and render the payload supplied by the latest full dashboard run.
 
@@ -36,6 +44,13 @@ def render_code_analysis_section(
     )
     selected_groups = selection.get("groups", [])
     codes_by_group = selection.get("codes_by_group", {})
+    can_export = (
+        report_period is not None and detail_loader is not None and selection.get("should_render", False)
+        and bool(selected_groups and codes_by_group) and is_admin_mode(st.query_params)
+        and product_code in ConfigLoader.get_enabled_products()
+    )
+    if not can_export:
+        clear_report_export(YIELD_PAYLOAD_EXPORT_KEY)
     if not selected_groups or not codes_by_group:
         st.info("请至少选择一个 Defect Group 和 Defect Code。")
         return
@@ -46,12 +61,22 @@ def render_code_analysis_section(
     if detail_loader is not None:
         from app.sections.yield_domain.lazy_details import render_lazy_code_groups
         pairs = [(str(group), str(code)) for group in selected_groups for code in codes_by_group.get(group, [])]
+        export_slot = st.container() if can_export else None
+        load_details = cache(detail_loader) if can_export else detail_loader
         render_lazy_code_groups(
             pairs=pairs, warning_lines=warning_lines or {}, mwd_code_data=mwd_code_data,
-            lot_data=lot_data, detail_loader=detail_loader, hotspot_scripts=hotspot_scripts,
+            lot_data=lot_data, detail_loader=load_details, hotspot_scripts=hotspot_scripts,
             product_code=product_code, mapping_layout=mapping_layout,
             data_signature=data_signature, key_prefix='yield_manual', first_expanded=True,
         )
+        if export_slot is not None:
+            with export_slot:
+                render_yield_data_export(
+                    period=report_period, pairs=pairs, warning_lines=warning_lines or {},
+                    mwd_code_data=mwd_code_data, lot_data=lot_data, detail_loader=load_details,
+                    hotspot_scripts=hotspot_scripts, product_code=product_code,
+                    mapping_layout=mapping_layout, data_signature=data_signature,
+                )
         return
 
     render_code_compact_expanders(

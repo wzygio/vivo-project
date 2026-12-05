@@ -17,9 +17,11 @@ logger = logging.getLogger(__name__)
 
 
 @st.cache_data(ttl=3600, max_entries=8, show_spinner=False)
-def fetch_report_payload(path: str, version: tuple[int, int]) -> dict[str, dict[str, pd.DataFrame]]:
-    """Cache corrected-only payloads by full path and (mtime_ns, size)."""
-    return build_point_test_service(Path(path)).read_report()
+def fetch_report_payload(
+    path: str, version: tuple[int, int], work_order_types: tuple[str, ...],
+) -> dict[str, dict[str, pd.DataFrame]]:
+    """Cache corrected-only payloads by workbook generation and work-order scope."""
+    return build_point_test_service(Path(path), work_order_types=work_order_types).read_report()
 
 
 @st.fragment
@@ -94,7 +96,10 @@ def render_point_test_dashboard(service: PointTestReportService | None = None) -
             else:
                 path = ConfigLoader.get_domain_resource_path("indicator_domain", "point_test_workbook")
                 stat = path.stat()
-                report = fetch_report_payload(str(path.resolve()), (stat.st_mtime_ns, stat.st_size))
+                report = fetch_report_payload(
+                    str(path.resolve()), (stat.st_mtime_ns, stat.st_size),
+                    tuple(ConfigLoader.get_work_order_types()),
+                )
         _render_tables(report)
     except Exception:
         logger.exception("Point-test report could not be loaded")

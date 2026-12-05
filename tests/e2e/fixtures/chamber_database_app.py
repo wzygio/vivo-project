@@ -28,7 +28,11 @@ def fixture_engine():
         c.execute(text("ATTACH DATABASE ':memory:' AS mdw"))
         c.execute(text('''CREATE TABLE mdw.dwt_inout_sub_unit_gls (glass_id TEXT, eqp_id TEXT,
             unit_id TEXT, sub_unit_id TEXT, factory TEXT, prod_type TEXT, inout_type TEXT,
-            date_timekey TEXT, event_timekey TEXT, oper_in_time TEXT, oper_out_time TEXT, prod_id TEXT)'''))
+            date_timekey TEXT, event_timekey TEXT, oper_in_time TEXT, oper_out_time TEXT,
+            prod_id TEXT, sub_prod_id TEXT)'''))
+        c.execute(text('''CREATE TABLE mdw.dwr_mes_productrequest_v (
+            sub_prod_id TEXT, sub_prod_type TEXT, factory TEXT, create_time TEXT)'''))
+        c.execute(text("INSERT INTO mdw.dwr_mes_productrequest_v VALUES ('DEFAULT','P','OLED',NULL)"))
         c.execute(text('CREATE TABLE mdw.dwr_mes_productspec (productspecname TEXT, productcode TEXT)'))
         c.execute(text("INSERT INTO mdw.dwr_mes_productspec VALUES ('S1','M626'),('S2','M678'),('OFF','DISABLED_PRODUCT')"))
         for glass, spec, eqp, seconds, day in (
@@ -41,7 +45,7 @@ def fixture_engine():
                                        ('BL0-PT1','OUT',10), ('BL1-C11','IN',10+seconds)]:
                 when = start + pd.Timedelta(seconds=offset)
                 c.execute(text('''INSERT INTO mdw.dwt_inout_sub_unit_gls VALUES
-                    (:glass,:eqp,'UNIT',:unit,'OLED','P',:kind,:day,:key,:when,:when,:spec)'''),
+                    (:glass,:eqp,'UNIT',:unit,'OLED','P',:kind,:day,:key,:when,:when,:spec,'DEFAULT')'''),
                     {'glass': glass, 'eqp': eqp, 'unit': eqp+'-'+unit, 'kind': kind,
                      'day': when.strftime('%Y%m%d'), 'key': when.strftime('%Y%m%d%H%M%S%f'), 'when': str(when), 'spec': spec})
     return engine

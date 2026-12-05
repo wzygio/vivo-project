@@ -5,7 +5,7 @@
 生产组合根使用 `DatabaseChamberQTimeRepository`。腔室事件与LL1来自
 `mdw.dwt_inout_sub_unit_gls`，LL1 IN的`prod_id`精确关联
 `mdw.dwr_mes_productspec.productspecname`得到`productcode`，不依赖SPC抽样覆盖。
-仅OLED、P/E和3CEE01/3CEE02；显示名称仍为3CEE001/3CEE002。
+只读取 OLED 线体 3CEE01/3CEE02，显示名称为 3CEE001/3CEE002。每次 LL1 IN 的 `sub_prod_id` 匹配 `mdw.dwr_mes_productrequest_v` 中的 OLED 工单，按主数据 `sub_prod_type` 使用全局 `data_source.work_order_types` 筛选。缺少有效工单映射的过货不进入结果。 [全局工单筛选](../../shared_kernel/rules-work-order-type-scope.md)
 严格限制已启用型号，规格名多版本同型号去重，未知/多型号glass隔离；不猜测产品。
 所有月份均使用数据库来源，不按月份切换数据源。2026-10-21已删除旧Excel适配器、
 对应资源路径配置及两份九月工作簿；测试统一使用数据库区间格式。
@@ -26,8 +26,7 @@
 只读查询、60秒语句超时、500,000条结果上限；超上限拒绝整个结果，不静默截断。
 参数化查询；技术原因只写服务端日志，页面使用安全业务错误，读取失败不切换数据源。
 
-日期变化清理已提交结果、重新查询。缓存以日期、来源、启用范围、前推/截止/排除策略和
-规格区分；产品/线体/腔室多选在已查询的日期窗口内即时过滤，空选取全部启用范围。
+日期变化清理已提交结果、重新查询。缓存以日期、来源、启用范围、工单白名单、前推/截止/排除策略和规格区分。产品/线体/腔室多选在已查询的日期窗口内即时过滤，空选取全部启用范围。
 配置规格控制超限线及纵轴，严格大于才超限；展示继续排除大于1000秒的点。
 保留SVG点位和独立fragment，页头刷新同时清理两个模块。
 
