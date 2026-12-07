@@ -8,61 +8,66 @@ from streamlit.testing.v1 import AppTest
 from app.components import report_export
 
 
-def test_aoi_tt_export_uses_current_filters_without_submitting_query(monkeypatch):
-    from app.sections.inline_domain.aoi_tt import aoi_tt_dashboard as tt
+def test_aoi_tt_export_loads_only_its_own_scope_without_submitting_query(monkeypatch):
+    from app.sections.inline_domain.aoi_tt import aoi_tt_export as tt
 
     captured = []
-    enabled = ["M626"]
+    enabled = ["M626", "M678"]
     monkeypatch.setattr(tt.ConfigLoader, "get_enabled_products", lambda: enabled)
-    monkeypatch.setattr(tt, "render_saved_aoi_tt_alerts", lambda *args, **kwargs: None)
-    monkeypatch.setattr(report_export, "build_chart_report_pdf",
-                        lambda rows, **kwargs: captured.extend(rows) or b"%PDF-test")
+    monkeypatch.setattr(tt, "get_indicator_product_revision", lambda *_: st.session_state["revised"])
+    monkeypatch.setattr(tt, "build_chart_report_pdf", lambda rows, **kwargs: captured.extend(rows) or b"%PDF-test")
     app = AppTest.from_string("""
         from datetime import date
         from types import SimpleNamespace
         import pandas as pd
         import streamlit as st
-        from app.sections.inline_domain.aoi_tt.aoi_tt_dashboard import render_aoi_tt_report_interaction
+        from app.sections.inline_domain.aoi_tt.aoi_tt_export import render_aoi_tt_pdf_export
 
-        revised = st.checkbox("更新测量值", key="revised")
-        details = pd.DataFrame([
-            {"prod_code": "M626", "factory": "ARRAY", "step_id": "11620", "tt_name": "TDSUM",
-             "start_time": pd.Timestamp("2026-11-25"), "sheet_id": "S1", "lot_id": "L1",
-             "tt_qty": count + int(revised), "particle_size": particle}
-            for particle, count in [("S", 2), ("Total", 6)]
-        ])
-        report = SimpleNamespace(
-            tt_details_df=details, spec_df=pd.DataFrame(),
-            indicators_df=details[["prod_code", "factory", "step_id", "tt_name"]].drop_duplicates(),
+        st.checkbox("更新测量值", key="revised")
+        def load_report(product):
+            st.session_state["loaded"] = [*st.session_state.get("loaded", []), product]
+            details = pd.DataFrame([
+                {"prod_code": product, "factory": factory, "step_id": step, "tt_name": "TDSUM",
+                 "start_time": pd.Timestamp("2026-11-25"), "sheet_id": "S1", "lot_id": "L1",
+                 "tt_qty": count, "particle_size": particle}
+                for factory, step in [("ARRAY", "11620"), ("OLED", "21320")]
+                for particle, count in [("S", 2), ("Total", 6)]
+            ])
+            return SimpleNamespace(
+                tt_details_df=details, spec_df=pd.DataFrame(),
+                indicators_df=details[["prod_code", "factory", "step_id", "tt_name"]].drop_duplicates(),
+            )
+        render_aoi_tt_pdf_export(
+            start_date=date(2026, 11, 1), end_date=date(2026, 12, 4), load_report=load_report,
+            load_step_desc_map=lambda: {"11620": "PSI_FI_AOI"},
         )
-        render_aoi_tt_report_interaction(report, product="M626", reference_date=date(2026, 12, 4))
     """).run()
     assert not app.exception and all(button.key != "aoi_tt_report_pdf_generate" for button in app.button)
     app.query_params["admin"] = "true"
     app.run()
-    app.multiselect(key="aoi_tt_step_filter").set_value(["11620"]).run()
-    app.multiselect(key="aoi_tt_particle_size_filter").set_value(["S"]).run()
-    assert not app.exception and not captured and not app.get("plotly_chart")
+    assert app.multiselect(key=tt.PRODUCT_SELECTION_KEY).value == ["M626", "M678"]
+    assert app.multiselect(key=tt.FACTORY_SELECTION_KEY).value == ["ARRAY"]
+    assert "loaded" not in app.session_state
+    app.multiselect(key=tt.PRODUCT_SELECTION_KEY).set_value(["M678"]).run()
+    app.multiselect(key=tt.FACTORY_SELECTION_KEY).set_value(["ARRAY", "OLED"]).run()
+    app.multiselect(key=tt.PARTICLE_SELECTION_KEY).set_value(["S"]).run()
+    assert not app.exception and not captured and "loaded" not in app.session_state
     app.button(key="aoi_tt_report_pdf_generate").click().run()
-    assert not app.exception and len(captured) == 1
-    assert "Particle Size: S" in captured[0].title
-    assert len(captured[0].figures) == 3 and not app.get("plotly_chart")
+    assert not app.exception and app.session_state["loaded"] == ["M678"]
+    assert [(row.product, row.factory, row.title) for row in captured] == [
+        ("M678", "ARRAY", "TDSUM | 站点 11620 PSI_FI_AOI | Particle Size: S"),
+        ("M678", "OLED", "TDSUM | 站点 21320 | Particle Size: Total"),
+    ]
+    assert all(len(row.figures) == 3 for row in captured)
     assert len(app.get("download_button")) == 1
-    next(button for button in app.button if button.label == "查询").click().run()
-    assert len(app.get("plotly_chart")) == 3
     app.checkbox(key="revised").check().run()
     assert not app.get("download_button")
     app.button(key="aoi_tt_report_pdf_generate").click().run()
     assert len(app.get("download_button")) == 1
-    app.multiselect(key="aoi_tt_particle_size_filter").set_value(["Total"]).run()
+    app.multiselect(key=tt.PRODUCT_SELECTION_KEY).set_value(["M626"]).run()
     assert not app.get("download_button")
     app.button(key="aoi_tt_report_pdf_generate").click().run()
-    assert len(app.get("download_button")) == 1 and "Particle Size: Total" in captured[-1].title
-    assert not app.get("plotly_chart")
-    app.multiselect(key="aoi_tt_particle_size_filter").set_value([]).run()
-    assert all(button.key != "aoi_tt_report_pdf_generate" for button in app.button)
-    assert not app.get("download_button")
-    app.multiselect(key="aoi_tt_particle_size_filter").set_value(["S"]).run()
+    assert len(app.get("download_button")) == 1 and captured[-1].product == "M626"
     enabled.clear()
     app.run()
     assert not app.exception and all(button.key != "aoi_tt_report_pdf_generate" for button in app.button)

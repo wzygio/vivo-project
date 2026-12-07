@@ -24,13 +24,14 @@ def test_shared_pdf_preserves_chart_rows_and_releases_temporary_images(tmp_path,
     ]
     result = report_pdf.build_chart_report_pdf(
         rows, title="筛选报告", start_date=date(2026, 11, 1), end_date=date(2026, 12, 4),
-        temp_root=tmp_path,
+        temp_root=tmp_path, products=("M626", "M678"), factories=("OLED",),
     )
     with pymupdf.open(stream=result, filetype="pdf") as document:
-        assert len(document) == 1
+        assert len(document) == 2
         assert "筛选报告" in document[0].get_text()
         assert "21320" in document[0].get_text()
         assert len(document[0].get_image_info()) == 4
+        assert "M678" in document[1].get_text()
     assert source.layout.title.text == "原图"
     assert list(tmp_path.iterdir()) == []
 

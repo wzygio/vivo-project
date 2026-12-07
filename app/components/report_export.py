@@ -1,6 +1,7 @@
 """Shared generation and download controls for a report fragment."""
 
 from collections.abc import Callable, Iterable
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import date
 import logging
@@ -111,6 +112,7 @@ def render_report_export_actions(
 def render_report_pdf_export(
     *, key: str, title: str, filename: str, selection: object, start_date: date,
     end_date: date, build_rows: Callable[[], Iterable[ReportChartRow]],
+    show_expander: bool = True, scope_label: str = "",
 ) -> None:
     """Generate a PDF from the calling page's chart rows."""
 
@@ -120,7 +122,8 @@ def render_report_pdf_export(
             temp_root=ConfigLoader.get_project_root() / "output" / "tmp",
         )
 
-    with st.expander("报告导出（PDF）", expanded=False):
+    with st.expander("报告导出（PDF）", expanded=False) if show_expander else nullcontext():
         render_report_export_actions(
             key=key, selection=(selection, start_date, end_date, filename), filename=filename, build=build,
+            scope_label=scope_label,
         )

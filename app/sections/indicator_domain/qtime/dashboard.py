@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date
 from collections.abc import Callable
 
 import pandas as pd
@@ -33,6 +33,7 @@ from src.indicator_domain.application.qtime.errors import (
 from src.indicator_domain.application.qtime.service import (
     QTimeMonitoringResult,
     QTimeReportService,
+    get_station_report_start,
 )
 from src.shared_kernel.data_health import attach_data_health
 from src.shared_kernel.config import ConfigLoader
@@ -196,7 +197,7 @@ def render_saved_qtime_alerts(
     frames: list[pd.DataFrame] = []
     failures = False
     total_lots = 0
-    start = (reference.replace(day=1) - timedelta(days=1)).replace(day=1)
+    start = get_station_report_start(reference)
     for product in selected:
         result = (alert_reader or read_alert_result)(
             "qtime_sheet_oos", product, reference, shops=(shop,),

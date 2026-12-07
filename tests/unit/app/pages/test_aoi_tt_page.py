@@ -12,6 +12,8 @@ from streamlit.runtime.scriptrunner import StopException
 
 from app.components import page_header
 from app.sections.inline_domain.aoi_tt import aoi_tt_dashboard
+from app.sections.inline_domain.aoi_tt import aoi_tt_export
+from app.sections.inline_domain.aoi_tt import aoi_tt_weekly_export
 from app.sections.inline_domain.aoi_tt import trend_alerts as trend_alert_section
 from app.utils.app_setup import AppSetup
 from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportService
@@ -21,8 +23,8 @@ from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
 from src.shared_kernel.infrastructure import db_handler
 
 
-@pytest.mark.parametrize("queried", [True, False])
-def test_aoi_tt_page_loads_with_fixed_window_and_renders_filters_then_charts(monkeypatch, queried) -> None:
+@pytest.mark.parametrize("product,queried", [("M678", True), ("M678", False), (None, False)])
+def test_aoi_tt_page_gates_main_report_and_renders_pdf_export_first(monkeypatch, product, queried) -> None:
     monkeypatch.setattr(aoi_tt_dashboard, "render_aoi_tt_report_interaction",
                         aoi_tt_dashboard.render_aoi_tt_report_interaction.__wrapped__)
     from app.sections.shared import alert_results
@@ -99,8 +101,11 @@ def test_aoi_tt_page_loads_with_fixed_window_and_renders_filters_then_charts(mon
     monkeypatch.setattr(
         page_header,
         "render_page_header",
-        lambda *_args, **kwargs: header_kwargs.update(kwargs) or "M678",
+        lambda *_args, **kwargs: header_kwargs.update(kwargs) or product,
     )
+    monkeypatch.setattr(aoi_tt_export, "render_aoi_tt_pdf_export", lambda **_kwargs: events.append("pdf"))
+    monkeypatch.setattr(aoi_tt_weekly_export, "render_aoi_tt_weekly_export_interaction",
+                        lambda **_kwargs: events.append("weekly"))
 
     def fake_load_report(**kwargs):
         loaded_queries.append(AoiTtQueryConfig.model_validate_json(kwargs["query_config_json"]))
@@ -130,6 +135,12 @@ def test_aoi_tt_page_loads_with_fixed_window_and_renders_filters_then_charts(mon
     def stop():
         raise StopException()
     monkeypatch.setattr(aoi_tt_dashboard.st, "stop", stop)
+    if product is None:
+        with pytest.raises(StopException):
+            runpy.run_path(str(page_path), run_name="__main__")
+        assert header_kwargs["stop_if_no_product"] is False
+        assert events == ["pdf"] and not loaded_queries
+        return
     runpy.run_path(str(page_path), run_name="__main__")
 
     assert [q.prod_code for q in loaded_queries] == ["M678"]
@@ -138,7 +149,7 @@ def test_aoi_tt_page_loads_with_fixed_window_and_renders_filters_then_charts(mon
     assert loaded_queries[0].end_date == "2026-08-10"
     assert loaded_signatures == ["aoi_tt_report_v4_integer_particle_quantities|scoped=M678"]
     assert callable(header_kwargs["product_refresh_handler"])
-    assert events == (["filters", "trend", "charts"] if queried else ["filters", "trend"])
+    assert events == ["pdf", "weekly", "filters", "trend"] + (["charts"] if queried else [])
     assert rendered_particle_sizes == (["S"] if queried else [])
 
 

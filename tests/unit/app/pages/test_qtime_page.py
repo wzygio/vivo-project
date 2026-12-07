@@ -6,6 +6,7 @@ from app.components import page_header
 from app.manager.session_manager import SessionManager
 from app.sections.indicator_domain.qtime import dashboard as qtime_dashboard
 from app.sections.indicator_domain.qtime import chamber_dashboard
+from app.sections.indicator_domain.qtime import report_export
 from src.indicator_domain.application.qtime import chamber_cache
 from app.utils.app_setup import AppSetup
 from src.indicator_domain import composition
@@ -42,6 +43,8 @@ def test_qtime_page_is_a_thin_composition_layer(monkeypatch) -> None:
     monkeypatch.setattr(composition, 'build_chamber_qtime_service', lambda received: chamber_service)
     monkeypatch.setattr(chamber_dashboard, 'render_chamber_dashboard',
                         lambda received: events.append(('chambers', received)))
+    monkeypatch.setattr(report_export, "render_qtime_report_export",
+                        lambda station, chamber: events.append(("export", station, chamber)))
     monkeypatch.setattr(
         composition,
         "build_qtime_service",
@@ -75,6 +78,7 @@ def test_qtime_page_is_a_thin_composition_layer(monkeypatch) -> None:
                 "show_product_filter": False,
             },
         ),
+        ("export", service, chamber_service),
         ("dashboard", service),
         ('chambers', chamber_service),
     ]

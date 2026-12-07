@@ -189,8 +189,9 @@ def render_page_header(
     show_data_refresh: bool = True,
     product_refresh_handler: Callable[[str, int], bool] | None = None,
     data_refresh_handler: Callable[[int], bool] | None = None,
+    stop_if_no_product: bool = True,
 ) -> str | None:
-    """Render report controls. Product-filtered pages resume only after submission."""
+    """Render report controls and normally stop product-filtered pages until submission."""
     # 每个报表页面都会经过统一页头；在渲染或查询数据前完成项目变更的被动检测。
     # 检测只置位提示标记，绝不打断当前 run；两个刷新按钮均可手动应用代码/配置/缓存更新。
     detect_project_changes()
@@ -338,7 +339,7 @@ def render_page_header(
                 if st.session_state.get("code_update_pending"):
                     st.caption("⚠️ 检测到项目文件变更，点击「刷新缓存」应用")
 
-    if refresh_disabled:
+    if refresh_disabled and stop_if_no_product:
         if available_prods:
             st.info("请选择产品并点击「查询」。")
         st.stop()

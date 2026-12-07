@@ -34,6 +34,10 @@ from src.shared_kernel.data_health import (
 from src.shared_kernel.config import ConfigLoader
 
 
+def get_station_report_start(as_of: date) -> date:
+    return (as_of.replace(day=1) - timedelta(days=1)).replace(day=1)
+
+
 class QTimeFilterOptions(TypedDict):
     step_options: tuple[QTimeStepOption, ...]
 
@@ -122,10 +126,8 @@ class QTimeReportService:
     ) -> pd.DataFrame:
         """Return data from the previous month's first day through `as_of`."""
         report_date = as_of or date.today()
-        current_month_start = report_date.replace(day=1)
-        previous_month_start = (current_month_start - timedelta(days=1)).replace(day=1)
         query = QTimeQuery(
-            start_time=datetime.combine(previous_month_start, time.min),
+            start_time=datetime.combine(get_station_report_start(report_date), time.min),
             end_time=datetime.combine(report_date + timedelta(days=1), time.min),
             shop=shop,
             step_descriptions=step_descriptions,
@@ -140,7 +142,9 @@ class QTimeReportService:
         step_descriptions: tuple[str, ...],
         products: tuple[str, ...] = (),
         as_of: date | None = None,
+        initialize_decisions: bool = True,
     ) -> QTimeMonitoringResult:
+        """Build the displayed report, optionally reading decisions without adding candidates."""
         raw_details = self.get_current_report(
             shop=shop,
             step_descriptions=step_descriptions,
@@ -150,7 +154,7 @@ class QTimeReportService:
         prepared = apply_qtime_spec_overrides(raw_details, self._spec_overrides)
         health = get_data_health(raw_details)
         initialize = getattr(self._decoration_port, 'initialize_decisions', None)
-        if initialize is not None and health["status"] == "fresh":
+        if initialize_decisions and initialize is not None and health["status"] == "fresh":
             decisions = initialize(build_qtime_oos_detail(prepared))
         else:
             decisions = self.load_decisions()

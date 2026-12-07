@@ -170,6 +170,7 @@ def _export_figure(source: go.Figure, title: str) -> go.Figure:
 
 def build_chart_report_pdf(
     rows: Iterable[ReportChartRow], *, title: str, start_date: date, end_date: date, temp_root: Path,
+    products: Sequence[str] = (), factories: Sequence[str] = (),
 ) -> bytes:
     """Batch-render the selected figures and embed the images before cleanup."""
     temp_root.mkdir(parents=True, exist_ok=True)
@@ -177,6 +178,7 @@ def build_chart_report_pdf(
     with TemporaryDirectory(prefix="report_export_", dir=temp_root) as path, pymupdf.open() as document:
         writer = IndicatorPdfReport(document, start_date, end_date, report_name=title, title=title)
         image_bytes = 0
+        exported_products: set[str] = set()
         while batch := list(islice(pending, ROWS_PER_BATCH)):
             figures = []
             widths = []
@@ -195,11 +197,13 @@ def build_chart_report_pdf(
                 end = offset + len(row.figures)
                 writer.append_chart_row(product=row.product, factory=row.factory, title=row.title,
                                         images=images[offset:end])
+                exported_products.add(row.product)
                 offset = end
             for image in images:
                 image.unlink()
         if not len(document):
             raise ReportExportError("当前筛选条件下暂无可导出的图像。")
+        writer.append_empty_products([product for product in products if product not in exported_products], factories)
         result = writer.to_bytes()
         if len(result) > MAX_REPORT_BYTES:
             raise ReportExportError("报告过大，请缩小筛选范围后重试。")

@@ -30,6 +30,8 @@
 配置规格控制超限线及纵轴，严格大于才超限；展示继续排除大于1000秒的点。
 保留SVG点位和独立fragment，页头刷新同时清理两个模块。
 
+管理员可在页头下方的「Q-Time 报告导出（PDF）」中选择「蒸镀腔室」，按独立的日期范围、产品、线体和腔室直接生成停留时长图。导出沿用同样的日期上限、缓存和展示点位过滤。
+
 ## 按天点位修饰
 
 配置位于 `config/domain/indicator_domain/qtime.yaml` 的 `qtime.chamber_point_decoration`。

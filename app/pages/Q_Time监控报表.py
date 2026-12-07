@@ -21,6 +21,7 @@ from app.components.page_header import render_page_header
 from app.manager.session_manager import SessionManager
 from app.sections.indicator_domain.qtime.dashboard import render_qtime_dashboard, refresh_qtime_data
 from app.sections.indicator_domain.qtime.chamber_dashboard import render_chamber_dashboard, refresh_chamber_data
+from app.sections.indicator_domain.qtime.report_export import render_qtime_report_export
 from src.indicator_domain.application.qtime.chamber_cache import get_chamber_cached_funcs
 from src.indicator_domain.application.qtime.cached_monitoring import (
     get_qtime_cached_funcs,
@@ -49,5 +50,7 @@ render_page_header(
 )
 # Each section owns its fragment and widget/result state. The shared header
 # remains outside so explicit page-wide refreshes can invalidate both modules.
+chamber_service = build_chamber_qtime_service(DatabaseManager())
+render_qtime_report_export(service, chamber_service)
 render_qtime_dashboard(service)
-render_chamber_dashboard(build_chamber_qtime_service(DatabaseManager()))
+render_chamber_dashboard(chamber_service)

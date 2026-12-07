@@ -8,6 +8,7 @@ import pytest
 from src.indicator_domain.application.qtime.dtos import QTimeQuery, QTimeStepOption
 from src.indicator_domain.application.qtime.ports import QTimeSnapshotRefresh
 from src.indicator_domain.application.qtime.service import QTimeReportService
+from src.shared_kernel.data_health import attach_data_health, make_data_health
 
 
 class FakeQTimeDataPort:
@@ -131,11 +132,12 @@ def test_service_refreshes_all_shop_snapshots_through_one_application_interface(
 
 
 @pytest.mark.parametrize("constrain_display", [False, True])
+@pytest.mark.parametrize("initialize_decisions", [False, True])
 def test_service_returns_decorated_details_and_confirmed_qtime_alerts(
-    constrain_display: bool,
+    constrain_display: bool, initialize_decisions: bool,
 ) -> None:
     port = FakeQTimeDataPort()
-    port.fetch_details = lambda query: pd.DataFrame(
+    details = pd.DataFrame(
         [
             {
                 "shop": "OLED",
@@ -150,17 +152,26 @@ def test_service_returns_decorated_details_and_confirmed_qtime_alerts(
             }
         ]
     )
-    service = QTimeReportService(
-        port, FakeQTimeDecorationPort(), constrain_display=constrain_display,
-    )
+    port.fetch_details = lambda query: attach_data_health(details, make_data_health("fresh"))
+    decoration = FakeQTimeDecorationPort()
+    initialized = []
+
+    def initialize(candidates):
+        initialized.append(candidates)
+        return decoration.load_decisions()
+
+    decoration.initialize_decisions = initialize
+    service = QTimeReportService(port, decoration, constrain_display=constrain_display)
 
     result = service.get_current_monitoring(
         shop="OLED",
         step_descriptions=("Half Cutting->EVA&TFE",),
         products=("M626",),
         as_of=date(2026, 9, 2),
+        initialize_decisions=initialize_decisions,
     )
 
+    assert bool(initialized) is initialize_decisions
     assert result.details.loc[0, "wait_time"] == 25.0
     assert result.details.loc[0, "wait_time_raw"] == 25.0
     assert result.alerts.loc[0, "wait_time"] == 25.0

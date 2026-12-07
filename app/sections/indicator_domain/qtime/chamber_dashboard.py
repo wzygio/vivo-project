@@ -17,6 +17,7 @@ from src.shared_kernel.config import ConfigLoader
 
 RESULT_KEY = 'chamber_qtime_view_model'
 SIGNATURE_KEY = 'chamber_qtime_signature'
+CHAMBER_LINES = ('3CEE001', '3CEE002')
 logger = logging.getLogger(__name__)
 
 
@@ -67,7 +68,7 @@ def render_chamber_dashboard(service: ChamberQTimeService) -> None:
                 format_func=get_product_label_formatter(),
             )
         with columns[1]:
-            lines = _multiselect('线体', ['3CEE001', '3CEE002'], key='chamber_lines', default=[])
+            lines = _multiselect('线体', list(CHAMBER_LINES), key='chamber_lines', default=[])
         with columns[2]:
             chambers = _multiselect('腔室', list(CHAMBERS), key='chamber_names', default=[CHAMBERS[0]])
         with columns[3]:
@@ -95,18 +96,27 @@ def render_chamber_dashboard(service: ChamberQTimeService) -> None:
     report = st.session_state.get(RESULT_KEY)
     if report is None:
         return
-    # Reapply enabled scope on every rerun before constructing frontend payloads.
-    details = report['details']
-    selected = details.loc[
-        details['prod_code'].isin(products or service.enabled_products)
-        & details['prod_code'].isin(service.enabled_products)
-        & details['line'].isin(lines or ['3CEE001', '3CEE002'])
-        & details['chamber'].isin(chambers or CHAMBERS)
-    ].copy()
-    selected = exclude_chamber_outliers(selected)
+    selected = filter_chamber_details(
+        report['details'], enabled_products=service.enabled_products,
+        products=products, lines=lines, chambers=chambers,
+    )
     if selected.empty:
         return
     _render_results(selected, chambers or list(CHAMBERS), service.enabled_products)
+
+
+def filter_chamber_details(
+    details: pd.DataFrame, *, enabled_products: tuple[str, ...],
+    products: list[str], lines: list[str], chambers: list[str],
+) -> pd.DataFrame:
+    """Select the same visible residence-time points for charts and PDF."""
+    selected = details.loc[
+        details['prod_code'].isin(products or enabled_products)
+        & details['prod_code'].isin(enabled_products)
+        & details['line'].isin(lines or CHAMBER_LINES)
+        & details['chamber'].isin(chambers or CHAMBERS)
+    ].copy()
+    return exclude_chamber_outliers(selected)
 
 
 def _render_results(details: pd.DataFrame, chambers: list[str], products: tuple[str, ...]) -> None:

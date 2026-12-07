@@ -28,8 +28,6 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from app.charts.report_pdf import ReportChartRow
-from app.components.report_export import clear_report_export, render_report_pdf_export
-from app.utils.admin_mode import is_admin_mode
 from src.shared_kernel.config import ConfigLoader
 from app.charts.inline_domain.aoi_tt.chart import (
     create_aoi_tt_point_chart,
@@ -146,7 +144,6 @@ def publish_aoi_tt_report_alerts(product: str, reference_date: date, report: obj
 def render_aoi_tt_report_interaction(
     report: object, *, product: str, reference_date: date,
     step_desc_map: dict[str, str] | None = None, publication_failed: bool = False,
-    data_signature: tuple = (),
 ) -> None:
     factory, codes, steps, particles, queried = render_aoi_tt_filters(
         indicator_df=report.indicators_df, step_desc_map=step_desc_map,
@@ -155,14 +152,7 @@ def render_aoi_tt_report_interaction(
         st.warning("趋势预警更新失败，请稍后重试。")
     render_saved_aoi_tt_alerts(product, reference_date=reference_date, report=report,
                              step_desc_map=step_desc_map, publish_report=False)
-    export_key = "aoi_tt_report_pdf"
-    can_export = (
-        all((factory, steps, codes, particles))
-        and is_admin_mode(st.query_params)
-        and product in ConfigLoader.get_enabled_products()
-    )
-    if not (can_export or queried):
-        clear_report_export(export_key)
+    if not queried:
         st.info("当前筛选条件尚未查询。")
         return
 
@@ -171,33 +161,12 @@ def render_aoi_tt_report_interaction(
         available_details = available_details.assign(particle_size="Total")
     details = filter_aoi_tt_report(available_details, factory, codes, steps, particles)
     indicators = filter_aoi_tt_report(report.indicators_df, factory, codes, steps)
-    chart_data = dict(
+    render_aoi_tt_indicator_sections(
         tt_details_df=details, indicators_df=indicators,
         spec_df=report.spec_df,
         end_date=reference_date,
+        step_desc_map=step_desc_map,
     )
-    if can_export and not details.empty and not indicators.empty:
-        chart_inputs = tuple(
-            hashlib.sha256(pd.util.hash_pandas_object(frame).to_numpy().tobytes()).hexdigest()
-            for frame in (details, indicators, report.spec_df)
-        )
-        station_labels = tuple(format_step_label(step, step_desc_map) for step in steps)
-        start_date = get_default_aoi_tt_start_date(reference_date)
-        render_report_pdf_export(
-            key=export_key, title="AOI_TT监控报表",
-            filename=f"AOI_TT_{product}_{start_date}_{reference_date}.pdf",
-            selection=(product, data_signature, factory, tuple(steps), tuple(codes), tuple(particles),
-                       station_labels, chart_inputs),
-            start_date=start_date, end_date=reference_date,
-            build_rows=lambda: _iter_aoi_tt_pdf_rows(product, step_desc_map, **chart_data),
-        )
-    else:
-        clear_report_export(export_key)
-
-    if queried:
-        render_aoi_tt_indicator_sections(step_desc_map=step_desc_map, **chart_data)
-    else:
-        st.info("当前筛选条件尚未查询。")
 
 
 def get_default_aoi_tt_start_date(end_date: date) -> date:
@@ -467,7 +436,7 @@ def render_aoi_tt_indicator_sections(
                 )
 
 
-def _iter_aoi_tt_pdf_rows(
+def iter_aoi_tt_pdf_rows(
     product: str, step_desc_map: dict[str, str] | None, **chart_data,
 ) -> Iterator[ReportChartRow]:
     for indicator in _iter_indicator_chart_inputs(**chart_data):
