@@ -15,6 +15,7 @@ class YieldDataPolicy(BaseModel):
     work_order_types: tuple[str, ...] = Field(default_factory=tuple)
     target_defect_groups: tuple[str, ...] = Field(default_factory=tuple)
     additional_work_orders_by_lot: LotWorkOrderScope | None = None
+    lot_ids: tuple[str, ...] | None = None
 
     model_config = ConfigDict(frozen=True)
 
@@ -25,6 +26,7 @@ class YieldDataPolicy(BaseModel):
             work_order_types=tuple(config.data_source.work_order_types),
             target_defect_groups=tuple(config.data_source.target_defect_groups),
             additional_work_orders_by_lot=config.data_source.additional_work_orders_by_lot,
+            lot_ids=tuple(sorted(set(config.data_source.lot_ids))) if config.data_source.lot_ids else None,
         )
 
     @property

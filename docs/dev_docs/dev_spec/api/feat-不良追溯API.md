@@ -6,3 +6,23 @@
 - 不良率报表：`app\pages\入库不良率分析看板.py`
 - Q-Time报表：`app\pages\Q_Time监控报表.py`
 - SPC报表：`app\pages\SPC监控报表.py`
+- 寿命测试报表：`app\pages\寿命测试报表.py`
+- 蒸镀材料报表：`app\pages\IQC蒸镀材料报表.py`
+
+## Task1：不良率反查API查询
+当我发现某个Lot超规，我想查前段哪些因子可能也发生了超规，需求如下
+
+
+- 超规预警
+
+| 监控因子 | 关联因子 | 超规判定 | 趋势判定 | 数学分析 |
+| --- | --- | --- | --- | --- |
+| SPC | Sheet_id |OOC/OOS | CPK/CPM | |
+| Q-Time | lot_id/Sheet_id | 规格线判定 | / | |
+
+- 趋势预警
+
+| 监控因子 | 关联因子 | 超规判定 | 趋势判定 | 数学分析 |
+| --- | --- | --- | --- | --- |
+| SPC | Sheet_id |OOC/OOS | CPK/CPM | |
+| Q-Time | lot_id/Sheet_id | 规格线判定 | / | |

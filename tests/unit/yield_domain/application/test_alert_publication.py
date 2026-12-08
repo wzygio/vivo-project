@@ -6,6 +6,7 @@ import pytest
 
 from src.yield_domain.application.alert_publication import generate_yield_alert_publications
 from src.yield_domain.application.alert_results import YieldAlertResults
+from src.yield_domain.application.errors import YieldWarningSheetMissing
 from src.yield_domain.infrastructure.alert_result_workbooks import YieldAlertWorkbookStore
 
 DAY = date(2026, 10, 20)
@@ -75,10 +76,11 @@ def test_lot_publication_reads_configured_mapping_again_and_preserves_release_de
             frame = Analysis.get_lot_defect_rates()['code_level_details']['D1']
             return {'code_level_details': {'Array_Line': frame.assign(defect_group='Array_Line')}}
 
-    config_dir = tmp_path / 'config'
-    config_dir.mkdir()
-    policy_path = config_dir / 'global.yaml'
-    policy_path.write_text(yaml.safe_dump({'data_source': {'defect_group_factory_mapping': {'Array_Line': 'ARRAY'}}}))
+    domain = tmp_path / 'config/domain/yield_domain'
+    domain.mkdir(parents=True)
+    domain.with_suffix('.yaml').write_text('submodules: [shared]\n', encoding='utf-8')
+    policy_path = domain / 'shared.yaml'
+    policy_path.write_text(yaml.safe_dump({'defect_group_factory_mapping': {'Array_Line': 'ARRAY'}}), encoding='utf-8')
     monkeypatch.setattr(ConfigLoader, 'get_project_root', staticmethod(lambda: tmp_path))
     publisher = results(tmp_path)
     publisher.lot_factory_mapping = ConfigLoader.get_yield_lot_factory_mapping
@@ -97,7 +99,7 @@ def test_lot_publication_reads_configured_mapping_again_and_preserves_release_de
     assert pd.read_excel(path, sheet_name='P1')['factory'].tolist() == ['ARRAY']
     flags = pd.read_excel(path, sheet_name='P1').assign(flag=False)
     assert replace_workbook_sheets(path, {'P1': flags}).written
-    policy_path.write_text(yaml.safe_dump({'data_source': {'defect_group_factory_mapping': {'Array_Line': 'OLED'}}}))
+    policy_path.write_text(yaml.safe_dump({'defect_group_factory_mapping': {'Array_Line': 'OLED'}}), encoding='utf-8')
     assert not produce()['errors']
     published = publisher.read('P1', 'lot', DAY)
     assert published.records['defect_group'].tolist() == ['Array_Line']
@@ -155,6 +157,20 @@ def test_lot_publishes_even_when_trend_fails(tmp_path):
     assert set(outcome["errors"]) == {"trend"}
     assert results(tmp_path).read("P1", "lot", DAY).status == "ready"
     assert results(tmp_path).read("P1", "trend", DAY).status == "failed"
+
+
+def test_missing_product_warning_sheet_preserves_the_reason_for_the_weekly_report(tmp_path):
+    class NoWarningSheet(Analysis):
+        @staticmethod
+        def get_lot_defect_rates(*args, **kwargs):
+            raise YieldWarningSheetMissing
+
+    outcome = generate(tmp_path, NoWarningSheet)
+
+    assert outcome["errors"] == {"lot": YieldWarningSheetMissing.code}
+    assert results(tmp_path).read("P1", "trend", DAY).status == "ready"
+    lot = results(tmp_path).read("P1", "lot", DAY)
+    assert (lot.status, lot.metadata["error_code"]) == ("failed", YieldWarningSheetMissing.code)
 
 
 def test_publication_keeps_full_lot_window_and_history_without_changing_page_results(tmp_path):

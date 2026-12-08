@@ -228,6 +228,8 @@ Total 完成三态修饰后，应用层才生成或组合 S/M/L/H。被 `Delete`
 
 ### 6.2 By Lot
 
+By Lot 和 By Sheet 以报表截止日所在的 ISO 周为基准，从上周一 00:00 起按检测时间筛选明细，再按各自口径聚合。当日数据沿用报表的最新日截止配置。跨窗口的 Lot 仅使用窗口内的检测记录计算均值。
+
 By Lot 以 `厂别 + 站点 + TT 名称 + Particle Size + Lot` 分组：
 
 ```text

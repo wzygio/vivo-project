@@ -45,14 +45,20 @@ def test_source_signature_cannot_publish_stale_frames(tmp_path, monkeypatch):
     assert obj.frames is new
 
 
-def test_bound_month_query_has_no_defect_join_and_keeps_microseconds(tmp_path, monkeypatch):
+@pytest.mark.parametrize('lot_ids', [None, ('L3ZB6BE03', 'L3ZB6BE04')])
+def test_bound_month_queries_share_lot_scope_and_keep_microseconds(tmp_path, monkeypatch, lot_ids):
     obj = source(tmp_path)
     monkeypatch.setattr('src.yield_domain.infrastructure.period_trend_source.ConfigLoader.get_enabled_products', lambda: ['P'])
     from types import SimpleNamespace
-    monkeypatch.setattr('src.yield_domain.infrastructure.period_trend_source.ConfigLoader.load_config', lambda p: SimpleNamespace(data_source=SimpleNamespace(work_order_types=["P' OR 1=1 --"])))
+    config = SimpleNamespace(data_source=SimpleNamespace(
+        work_order_types=["P' OR 1=1 --"], lot_ids=lot_ids, target_defect_groups=['G'],
+    ), processing={})
+    monkeypatch.setattr('src.yield_domain.infrastructure.period_trend_source.ConfigLoader.load_config', lambda p: config)
     seen = []
     def read(sql, params, **kwargs):
         seen.append((sql, params))
+        if kwargs.get('groups'):
+            return pd.DataFrame({'defect_group': ['G'], 'defect_desc': ['A'], 'defect_panel_count': [2]})
         return pd.DataFrame({'total_panels': [10]})
     obj._read = read
     assert obj.throughput('P', '2026-10', datetime(2026, 10, 22)) == 10
@@ -62,6 +68,10 @@ def test_bound_month_query_has_no_defect_join_and_keeps_microseconds(tmp_path, m
     assert params['end'] == '20261018'
     assert params['cutoff'] == '20261018120000000000'
     assert "rpad(dwp.first_ship_time,20,'0')" in sql
+    obj.raw_rates('P', '2026-10', 10, datetime(2026, 10, 22))
+    for sql, params in seen:
+        assert ('substr(dwp.panel_id, 1, 9) IN :lot_ids' in sql) == (lot_ids is not None)
+        assert params.get('lot_ids') == lot_ids
 
 
 def test_atomic_history_cas_and_failed_replace_preserve_file(tmp_path, monkeypatch):

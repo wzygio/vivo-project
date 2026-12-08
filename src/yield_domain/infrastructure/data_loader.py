@@ -17,6 +17,7 @@ def load_panel_details(
     prod_code: str, 
     work_order_types: Sequence[str],
     additional_work_orders_by_lot: LotWorkOrderScope | None = None,
+    *, lot_ids: Sequence[str] | None = None,
 ) -> pd.DataFrame:
     """
     (V3.1 - 纯净版)
@@ -91,6 +92,10 @@ def load_panel_details(
         params["additional_lot_ids"] = list(additional_work_orders_by_lot.lot_ids)
         expanding_keys.extend(("additional_work_order_types", "additional_lot_ids"))
     sql_query += f"\n        and ({work_order_filter})"
+    if lot_ids is not None:
+        sql_query += "\n        and substr(dwp.panel_id, 1, 9) in :lot_ids"
+        params["lot_ids"] = list(lot_ids)
+        expanding_keys.append("lot_ids")
     # 批次子查询仅为去重排序；最终报表顺序由 Pandas 处理，避免跨表全量排序。
 
     try:

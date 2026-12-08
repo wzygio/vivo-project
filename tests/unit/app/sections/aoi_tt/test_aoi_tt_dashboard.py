@@ -14,6 +14,7 @@ from app.sections.inline_domain.aoi_tt.aoi_tt_dashboard import (
     get_codes_for_factory_steps,
     get_default_aoi_tt_start_date,
     get_steps_for_factory,
+    iter_aoi_tt_pdf_rows,
     render_aoi_tt_filters,
     render_aoi_tt_indicator_sections,
 )
@@ -352,6 +353,38 @@ def test_point_chart_supports_value_column_for_lot_average() -> None:
     scatter = [t for t in figure.data if t.mode == "lines+markers"][0]
     assert list(scatter.x) == ["LOT-A", "LOT-B"]
     assert list(scatter.y) == [1.0, 5 / 3]  # 画的是 Lot 内平均每片，而非 Σtt_qty
+
+
+def test_report_figures_filter_recent_details_before_lot_and_sheet_aggregation() -> None:
+    details = pd.DataFrame(
+        [
+            ("2026-11-29 23:59:59", "S-old", "L1", 90),
+            ("2026-11-30 00:00:00", "S1", "L1", 2),
+            ("2026-12-08 10:00:00", "S2", "L1", 4),
+            ("2026-12-09 00:00:00", "S-next", "L2", 100),
+        ],
+        columns=["start_time", "sheet_id", "lot_id", "tt_qty"],
+    ).assign(factory="ARRAY", step_id="11620", tt_name="TDSUM")
+
+    (row,) = iter_aoi_tt_pdf_rows(
+        "M678",
+        None,
+        tt_details_df=details,
+        spec_df=pd.DataFrame(),
+        indicators_df=details[["factory", "step_id", "tt_name"]].drop_duplicates(),
+        end_date=date(2026, 12, 8),
+    )
+    trend, lot, sheet = (figure for _, figure in row.figures)
+    monthly_counts = next(trace for trace in trend.data if trace.name == "检测片数（月）")
+    assert list(monthly_counts.y) == [2, 1]
+
+    (lot_points,) = lot.data
+    assert list(lot_points.x) == ["L1"]
+    assert list(lot_points.y) == [3]
+
+    (sheet_points,) = sheet.data
+    assert list(sheet_points.x) == ["S1<br>11-30 00时", "S2<br>12-08 10时"]
+    assert list(sheet_points.y) == [2, 4]
 
 
 def test_render_sections_expander_per_code_with_three_side_by_side_charts(monkeypatch) -> None:

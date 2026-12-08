@@ -28,6 +28,9 @@ class ApplicationConfig(BaseModel):
         default=14, gt=0, strict=True, description="页头数据回刷天数必须为正整数"
     )
 
+YieldLotId = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Z0-9]{9}$")]
+
+
 class LotWorkOrderScope(BaseModel):
     """Additional Yield work-order types restricted to specific Lot IDs."""
 
@@ -46,6 +49,7 @@ class DataSourceConfig(BaseModel):
     # 虽然 target_defect_groups 是列表，但我们允许它为空（某些产品可能不按 Group 过滤）
     target_defect_groups: List[str] = Field(default_factory=list)
     work_order_types: List[str] = Field(default_factory=list)
+    lot_ids: tuple[YieldLotId, ...] | None = Field(default=None, min_length=1)
     additional_work_orders_by_lot: LotWorkOrderScope | None = None
     
     model_config = ConfigDict(extra="allow")

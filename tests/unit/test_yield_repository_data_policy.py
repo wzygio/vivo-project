@@ -47,13 +47,17 @@ def test_work_order_policy_participates_in_snapshot_identity(tmp_path) -> None:
     assert second_policy.signature in second_path.name
 
 
-def test_panel_report_uses_global_work_orders_without_z622_lot_restrictions(
+def test_panel_report_intersects_z622_lot_allowlist_with_work_orders(
     tmp_path, monkeypatch,
 ) -> None:
     config = ConfigLoader.load_config("Z622")
     policy = YieldDataPolicy.from_app_config(config)
     assert policy.work_order_types == tuple(ConfigLoader.get_work_order_types())
     assert policy.additional_work_orders_by_lot is None
+    assert policy.lot_ids == ("L3ZB6BE03", "L3ZB6BE04")
+    assert build_yield_snapshot_path(tmp_path, "Z622", policy) != build_yield_snapshot_path(
+        tmp_path, "Z622", policy.model_copy(update={"lot_ids": None}),
+    )
 
     monkeypatch.setattr(
         ConfigLoader, "get_data_forward_policy",
@@ -85,6 +89,11 @@ def test_panel_report_uses_global_work_orders_without_z622_lot_restrictions(
 
     def read_fixture(query, engine, *, params):
         assert (params["start_date"], params["end_date"]) == ("20261001", "20261002")
+        if params["prod_code"] == "Z622":
+            assert params["lot_ids"] == list(policy.lot_ids)
+            assert "substr(dwp.panel_id, 1, 9) in :lot_ids" in query.text
+        else:
+            assert "lot_ids" not in params
         fixture_query = query.text.replace("mdw.spot_glass_batch_info", "spot_glass_batch_info")
         sql = text(fixture_sql + fixture_query)
         expanding = [
@@ -108,9 +117,7 @@ def test_panel_report_uses_global_work_orders_without_z622_lot_restrictions(
     finally:
         engine.dispose()
 
-    assert sorted(z622["panel_id"]) == [
-        "L3ZB6BE030101", "L3ZB6BE040101", "L3ZB6BE050101", "L3ZB6BE060101",
-    ]
+    assert sorted(z622["panel_id"]) == ["L3ZB6BE030101", "L3ZB6BE040101"]
     assert sorted(m626["panel_id"]) == ["L3ZB6BE040104", "L3ZB6BE060102"]
 
 

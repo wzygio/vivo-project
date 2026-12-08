@@ -59,8 +59,12 @@ def update_lot_sheet(
     observations = _release_keys(records, "lot").assign(**{INCOMPLETE_COLUMN: False})
     observations = observations.drop_duplicates(LOT_RELEASE_KEYS, keep="last")
     preserved = _release_keys(history, "lot")
+    scope_changed = old.get("lot_scope") != metadata.get("lot_scope")
+    if scope_changed:
+        preserved[INCOMPLETE_COLUMN] = True
     combined = refresh_alert_history(preserved, observations, LOT_RELEASE_KEYS, default_flag=default_flag)
-    windows = [*old.get("coverage_windows", []), [metadata["coverage_start"], metadata["coverage_end"]]]
+    windows = [] if scope_changed else list(old.get("coverage_windows", []))
+    windows.append([metadata["coverage_start"], metadata["coverage_end"]])
     return pack_lot_sheet(combined, {
         **metadata, "release_schema_version": 2, "row_count": len(combined),
         "coverage_windows": merge_alert_coverage(windows),

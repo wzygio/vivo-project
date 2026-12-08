@@ -129,10 +129,9 @@ class ConfigLoader:
 
     @classmethod
     def get_yield_lot_factory_mapping(cls) -> Dict[str, str]:
-        """Load the explicit global Defect Group -> factory publication policy."""
-        global_conf = cls._load_yaml(cls.get_project_root() / "config/global.yaml")
-        source = global_conf.get("data_source") if isinstance(global_conf, dict) else None
-        configured = source.get("defect_group_factory_mapping") if isinstance(source, dict) else None
+        """Read the Yield-owned Defect Group to factory mapping."""
+        shared = cls.load_domain_config("yield_domain", "shared")
+        configured = shared.get("defect_group_factory_mapping")
         if not isinstance(configured, dict) or not configured or any(
             not isinstance(group, str) or not group.strip()
             or not isinstance(factory, str) or not factory.strip()
@@ -216,7 +215,11 @@ class ConfigLoader:
         global_conf = cls._load_resource_global_config()
         yield_domain = cls.load_domain_config("yield_domain")
         product_conf = yield_domain.get("product_overrides", {}).get(product_code, {})
-        merged_conf = cls._deep_merge(global_conf, product_conf)
+        data_source = {
+            **global_conf.get("data_source", {}),
+            "target_defect_groups": yield_domain.get("target_defect_groups", []),
+        }
+        merged_conf = cls._deep_merge({**global_conf, "data_source": data_source}, product_conf)
         # Yield's optional Array-time query has one domain-owned opt-in switch.
         yield_policy = yield_domain.get("array_input_time", {})
         query_enabled = yield_policy.get("query_enabled", False)

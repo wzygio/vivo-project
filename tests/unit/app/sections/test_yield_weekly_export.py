@@ -104,6 +104,19 @@ def _export_app():
     render_yield_weekly_export()
 
 
+def test_optional_data_workbooks_can_be_missing_and_invalidate_on_first_write(tmp_path, monkeypatch):
+    loader = weekly_export.ConfigLoader
+    monkeypatch.setattr(loader, "get_domain_resource_path", lambda domain, key: tmp_path / f"{key}.xlsx")
+    monkeypatch.setattr(loader, "get_domain_config_paths", lambda *_: ())
+    monkeypatch.setattr(weekly_export, "build_yield_source_signature", lambda product: product)
+    (tmp_path / "weekly_ppt_template.xlsx").touch()
+
+    before = weekly_export._input_revision(("Z622",))
+    (tmp_path / "lot_oos_results.xlsx").touch()
+
+    assert weekly_export._input_revision(("Z622",)) != before
+
+
 def test_product_picker_controls_generation_and_invalidates_previous_download(monkeypatch):
     enabled = ("M626", "M678", "Z517")
     monkeypatch.setattr(weekly_export.ConfigLoader, "get_enabled_products", lambda **_: enabled)

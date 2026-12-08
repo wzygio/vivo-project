@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from src.yield_domain.application.alert_results import RESULT_COLUMNS, YieldAlertResults
+from src.yield_domain.application.errors import YieldWarningSheetMissing
 from src.yield_domain.application.weekly_report import (
     ReportWeek,
     WeeklyPublicationUnavailable,
@@ -90,6 +91,25 @@ def test_valid_empty_publications_produce_the_no_anomaly_conclusion():
     assert load_weekly_conclusions(_reader(AlertStore()), ("M678",), week) == {
         "M678": "无异常波动，无新增异常，无新增超规lot",
     }
+
+
+@pytest.mark.parametrize("error_code", [YieldWarningSheetMissing.code, "YIELD_ALERT_ANALYSIS_FAILED"])
+def test_only_missing_warning_sheets_allow_exporting_an_unassessed_lot(error_code):
+    class FailedLotStore(AlertStore):
+        def read_product(self, product, kind):
+            payload = super().read_product(product, kind)
+            if kind == "lot":
+                payload["metadata"].update(status="failed", error_code=error_code)
+            return payload
+
+    week = ReportWeek(date(2025, 12, 29))
+    trend = [("code", "GR", "异常项", week.label, 1, 0, "规则", "weekly", False)]
+    reader = _reader(FailedLotStore(trend=trend))
+    if error_code == YieldWarningSheetMissing.code:
+        assert load_weekly_conclusions(reader, ("M678",), week) == {"M678": "异常项-规则；Lot 超规未判定"}
+    else:
+        with pytest.raises(WeeklyPublicationUnavailable, match="failed"):
+            load_weekly_conclusions(reader, ("M678",), week)
 
 
 def test_weekly_conclusions_use_authoritative_decisions_without_defaulting_missing_keys():

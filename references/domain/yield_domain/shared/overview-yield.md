@@ -63,8 +63,8 @@
 `YieldQueryConfig` DTO — 只封装动态查询参数（产品代码、时间范围）。
 
 `YieldDataPolicy` — 从已校验 `AppConfig` 一次构造的不可变数据策略，封装
-全局 `work_order_types` 与 `target_defect_groups`，并提供稳定签名参与缓存和
-快照隔离。页面和告警层不再拆读这两个配置字段。
+全局 `work_order_types` 和 [Yield 共享配置](../../../../config/domain/yield_domain/shared.yaml)
+中的 `target_defect_groups`。产品可覆盖分组范围。策略签名用于缓存和快照隔离。
 
 ### 3.3 辅助服务
 

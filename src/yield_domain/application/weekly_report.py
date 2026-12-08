@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from src.yield_domain.application.alert_results import (
+    LOT_HISTORY_INCOMPLETE,
     RESULT_COLUMNS,
     TREND_HISTORY_ELIGIBLE,
     YieldAlertResults,
@@ -14,8 +15,10 @@ from src.yield_domain.application.alert_results import (
     merge_release_controls,
 )
 from src.shared_kernel.core.alert_history import alert_window_is_covered
+from src.yield_domain.application.errors import YieldWarningSheetMissing
 
 NO_ANOMALIES = "无异常波动，无新增异常，无新增超规lot"
+LOT_NOT_ASSESSED = "Lot 超规未判定"
 _ALERT_KINDS = ("trend", "lot")
 
 
@@ -71,6 +74,8 @@ def _read_week(
     frame, meta = payload["records"], payload["metadata"]
     status = results.publication_status(product, kind, frame, meta)
     if status != "ready":
+        if kind == "lot" and status == "failed" and meta.get("error_code") == YieldWarningSheetMissing.code:
+            raise WeeklyPublicationUnavailable(product, kind, YieldWarningSheetMissing.code)
         raise WeeklyPublicationUnavailable(product, kind, status)
     windows = [[pd.Timestamp(meta[key]).date().isoformat() for key in ("coverage_start", "coverage_end")]]
     trend_history = kind == "trend" and meta.get("release_schema_version") == 2
@@ -81,6 +86,8 @@ def _read_week(
     rows = _previous_week_rows(frame, kind, week)
     if trend_history:
         rows = rows.loc[rows[TREND_HISTORY_ELIGIBLE].eq(True)]
+    elif kind == "lot" and meta.get("release_schema_version") == 2:
+        rows = rows.loc[rows[LOT_HISTORY_INCOMPLETE].eq(False)]
     if rows.empty:
         return empty
     if payload["decisions"] is not None and not trend_history:
@@ -106,7 +113,9 @@ def _rules_text(value: object) -> str:
     return "、".join(_text(rule) for rule in rules)
 
 
-def _format_conclusion(trend: pd.DataFrame | None, lot: pd.DataFrame | None) -> str:
+def _format_conclusion(
+    trend: pd.DataFrame | None, lot: pd.DataFrame | None, *, lot_missing_text: str = "Lot 超规记录暂无",
+) -> str:
     if trend is None:
         trends = ["趋势预警记录暂无"]
     else:
@@ -116,7 +125,7 @@ def _format_conclusion(trend: pd.DataFrame | None, lot: pd.DataFrame | None) -> 
             trend[["level", "defect_group", "defect_desc", "rules"]].itertuples(index=False, name=None)
         ]
     if lot is None:
-        lots = ["Lot 超规记录暂无"]
+        lots = [lot_missing_text]
     else:
         lots = [
             f"{_text(lot_id)}-{_text(code)}超规"
@@ -130,12 +139,17 @@ def load_weekly_conclusions(
 ) -> dict[str, str]:
     """Read a stable version of both workbooks and expose only customer-facing text."""
     versions = tuple(results.store.source_signature(kind) for kind in _ALERT_KINDS)
-    result = {
-        product: _format_conclusion(
-            _read_week(results, product, "trend", week), _read_week(results, product, "lot", week),
-        )
-        for product in products
-    }
+    result = {}
+    for product in products:
+        trend = _read_week(results, product, "trend", week)
+        try:
+            lot = _read_week(results, product, "lot", week)
+        except WeeklyPublicationUnavailable as exc:
+            if exc.reason != YieldWarningSheetMissing.code:
+                raise
+            result[product] = _format_conclusion(trend, None, lot_missing_text=LOT_NOT_ASSESSED)
+        else:
+            result[product] = _format_conclusion(trend, lot)
     if versions != tuple(results.store.source_signature(kind) for kind in _ALERT_KINDS):
         raise ValueError("Yield publications changed during weekly report generation")
     return result

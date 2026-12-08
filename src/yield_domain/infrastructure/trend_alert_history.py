@@ -45,13 +45,17 @@ def update_trend_history(records: pd.DataFrame | None, metadata: dict,
         return history, {**old, **metadata, "release_schema_version": 2}
     history = _release_keys(history, "trend")
     observed = _release_keys(records, "trend").assign(**{TREND_HISTORY_ELIGIBLE: True})
-    if not history.empty:
+    scope_changed = old.get("lot_scope") != metadata.get("lot_scope")
+    if scope_changed:
+        history[TREND_HISTORY_ELIGIBLE] = False
+    elif not history.empty:
         start, end = (date.fromisoformat(value) for value in _period(metadata)[0])
         weekly = history["period_scope"].eq("weekly")
         covered = history.loc[weekly, "time_period"].map(lambda token: _covered_week(token, start, end))
         history.loc[covered.index[covered], TREND_HISTORY_ELIGIBLE] = False
     combined = refresh_alert_history(history, observed, TREND_RELEASE_KEYS, default_flag=default_flag)
-    windows = [*json.loads(old.get("coverage_windows", "[]")), *_period(metadata)]
+    windows = [] if scope_changed else json.loads(old.get("coverage_windows", "[]"))
+    windows.extend(_period(metadata))
     return combined.reindex(columns=TREND_COLUMNS), {
         **metadata, "release_schema_version": 2, "row_count": len(combined),
         "coverage_windows": json.dumps(merge_alert_coverage(windows)),

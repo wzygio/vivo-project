@@ -20,7 +20,8 @@ def build_period_trend_service(db_manager=None):
     policy = ConfigLoader.load_domain_config('yield_domain', 'mwd_trend').get('period_trend', {})
     return PeriodTrendService(PeriodTrendDatabaseSource(modifier, db_manager=db_manager),
         PeriodTrendWorkbook(history), maintained_start=policy['maintained_rate_start'],
-        ttl_seconds=ConfigLoader.get_cache_ttl_seconds())
+        ttl_seconds=ConfigLoader.get_cache_ttl_seconds(),
+        lot_ids_for_product=lambda product: ConfigLoader.load_config(product).data_source.lot_ids)
 
 
 def yield_alert_policy_signature(product: str) -> str:
@@ -48,9 +49,14 @@ def yield_alert_policy_signature(product: str) -> str:
         key: value for key, value in resources.get("files", {}).items()
         if key != "weekly_ppt_template"
     }}
+    global_policy = {key: global_config.get(key) for key in ("data_source", "data_forward", "report_cutoff")}
+    # Preserve publication signatures when the Yield policy moves between YAML files.
+    for key in ("defect_group_factory_mapping", "target_defect_groups"):
+        if key in domain:
+            global_policy["data_source"] = {**(global_policy["data_source"] or {}), key: domain.pop(key)}
     policy = {
         "schema": RESULT_SCHEMA_VERSION,
-        "global": {key: global_config.get(key) for key in ("data_source", "data_forward", "report_cutoff")},
+        "global": global_policy,
         "resources": alert_resources if resources else resources,
         "product": {"data_source": {**product_config.get("data_source", {}), "product_code": product},
                     "paths": product_config.get("paths"), "processing": product_config.get("processing")},
@@ -74,4 +80,5 @@ def build_yield_alert_results(*, workbook_reader=None):
     kwargs = {"workbook_reader": workbook_reader} if workbook_reader is not None else {}
     return YieldAlertResults(YieldAlertWorkbookStore(paths, **kwargs), policy_signature=yield_alert_policy_signature,
                              ttl_seconds=ConfigLoader.get_cache_ttl_seconds,
-                             lot_factory_mapping=ConfigLoader.get_yield_lot_factory_mapping)
+                             lot_factory_mapping=ConfigLoader.get_yield_lot_factory_mapping,
+                             lot_ids_for_product=lambda product: ConfigLoader.load_config(product).data_source.lot_ids)

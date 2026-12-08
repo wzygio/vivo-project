@@ -9,6 +9,7 @@ import pandas as pd
 
 from src.yield_domain.application.alert_results import YieldAlertResults
 from src.yield_domain.application.alert_service import AlertService
+from src.yield_domain.application.errors import YieldWarningSheetMissing
 from src.yield_domain.core.sheet_lot.lot_alerts import compute_lot_oos_records
 from src.yield_domain.application.report_cache import (
     report_operation, bind_source_generation, YieldSourceGenerationChanged,
@@ -120,6 +121,10 @@ def generate_yield_alert_publications(
                 analysis.invalidate_data_health(config, snapshot_signature=signature,
                                                _db_manager=db_manager, **common)
             raise
+        except YieldWarningSheetMissing:
+            logger.warning("%s product=%s", YieldWarningSheetMissing.code, product)
+            outcome["errors"][kind] = YieldWarningSheetMissing.code
+            _mark_failed(publisher, product, kind, reference, YieldWarningSheetMissing.code, outcome)
         except Exception as exc:
             logger.error("YIELD_ALERT_ANALYSIS_FAILED kind=%s type=%s", kind, type(exc).__name__)
             outcome["errors"][kind] = "YIELD_ALERT_ANALYSIS_FAILED"

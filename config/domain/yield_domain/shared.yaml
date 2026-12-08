@@ -3,7 +3,31 @@ dashboard:
   # 使用小数比例：0.0001 = 0.01%；自动图像还必须命中预警。
   code_monthly_rate_threshold: 0.0001
 
+# Yield 各子域共用的目标不良分组。
+target_defect_groups:
+  - "Array_Line"
+  - "Array_Pixel"
+  - "Array_Mura"
+  - "OLED_Mura"
+  - "TP_Short NG"
+  - "TP 容值NG"
+
+# Lot 超规发布时按 Defect Group 确定厂别。
+defect_group_factory_mapping:
+  Array_Line: "ARRAY"
+  Array_Pixel: "ARRAY"
+  Array_Mura: "ARRAY"
+  OLED_Mura: "OLED"
+  "TP_Short NG": "TP"
+  "TP 容值NG": "TP"
+
 product_overrides:
+  Z622:
+    data_source:
+      # 所有 Yield 子模块共用。未配置 lot_ids 的产品使用原批次范围。
+      lot_ids:
+        - "L3ZB6BE03"
+        - "L3ZB6BE04"
   M626:
     paths:
       static_warning_lines:

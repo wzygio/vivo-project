@@ -204,6 +204,7 @@ class PanelRepository:
                 df = load_panel_details(
                     self.db, s_s, e_s, prod, wo_types,
                     self.data_policy.additional_work_orders_by_lot,
+                    lot_ids=self.data_policy.lot_ids,
                 )
                 if not df.empty: all_chunks.append(df)
                 
@@ -218,7 +219,9 @@ class PanelRepository:
             raise YieldSourceReadError() from None
 
     def _apply_data_policy(self, panel_df: pd.DataFrame) -> pd.DataFrame:
-        """在向上层返回前统一应用注入的 Defect Group 策略。"""
+        """在向上层返回前统一应用 Lot 和 Defect Group 策略。"""
+        if not panel_df.empty and self.data_policy.lot_ids is not None:
+            panel_df = panel_df.loc[panel_df['lot_id'].isin(self.data_policy.lot_ids)].copy()
         target_groups = self.data_policy.target_defect_groups
         if panel_df.empty or not target_groups or 'defect_group' not in panel_df.columns:
             return panel_df

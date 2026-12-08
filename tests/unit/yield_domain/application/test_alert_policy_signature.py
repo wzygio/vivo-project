@@ -41,7 +41,9 @@ def test_unrelated_resource_registration_and_touch_do_not_expire_yield_results(p
     assert yield_alert_policy_signature('P1') == before
 
 
-@pytest.mark.parametrize('part', ['product', 'domain', 'time_policy', 'yield_resource', 'lot_factory_mapping'])
+@pytest.mark.parametrize('part', [
+    'product', 'domain', 'time_policy', 'yield_resource', 'lot_factory_mapping', 'lot_scope', 'target_defect_groups',
+])
 def test_real_yield_policy_changes_still_invalidate_results(policy_files, part):
     paths, values = policy_files
     before = yield_alert_policy_signature('P1')
@@ -55,13 +57,35 @@ def test_real_yield_policy_changes_still_invalidate_results(policy_files, part):
         values['global']['data_forward']['enabled'] = True
         key = 'global'
     elif part == 'lot_factory_mapping':
-        values['global']['data_source']['defect_group_factory_mapping'] = {'Array_Line': 'OLED'}
-        key = 'global'
+        values['product']['defect_group_factory_mapping'] = {'Array_Line': 'OLED'}
+        key = 'product'
+    elif part == 'lot_scope':
+        values['product']['product_overrides']['P1']['data_source'] = {'lot_ids': ['L3ZB6BE03']}
+        key = 'product'
+    elif part == 'target_defect_groups':
+        values['product']['target_defect_groups'] = ['OLED_Mura']
+        key = 'product'
     else:
         values['global']['resources']['yield_domain']['files']['static_warning_lines'] = 'other.xlsx'
         key = 'global'
     paths[key].write_text(yaml.safe_dump(values[key]), encoding='utf-8')
     assert yield_alert_policy_signature('P1') != before
+
+
+@pytest.mark.parametrize(('key', 'value'), [
+    ('defect_group_factory_mapping', {'Array_Line': 'ARRAY'}),
+    ('target_defect_groups', ['Array_Line']),
+])
+def test_relocating_config_keeps_existing_publications_valid(policy_files, key, value):
+    paths, values = policy_files
+    values['global']['data_source'][key] = value
+    paths['global'].write_text(yaml.safe_dump(values['global']), encoding='utf-8')
+    before = yield_alert_policy_signature('P1')
+    del values['global']['data_source'][key]
+    values['product'][key] = value
+    for owner in ('global', 'product'):
+        paths[owner].write_text(yaml.safe_dump(values[owner]), encoding='utf-8')
+    assert yield_alert_policy_signature('P1') == before
 
 
 def test_editing_another_product_keeps_published_signature(policy_files):

@@ -59,7 +59,10 @@ from src.inline_domain.core.aoi_tt.aoi_tt_decoration import (
     AOI_TT_OOS_DECORATION_FILE_NAME,
     AOI_TT_OOS_KEY_COLUMNS,
 )
-from src.inline_domain.core.shared.sheet_oos_alerts import build_sheet_oos_alerts
+from src.inline_domain.core.shared.sheet_oos_alerts import (
+    build_sheet_oos_alerts,
+    previous_iso_week_range,
+)
 from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask
 from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
     SheetOosDecorationReadError,
@@ -94,7 +97,6 @@ def render_saved_aoi_tt_alerts(
     render_inline_alert_decisions("aoi_tt", product)
     from app.sections.shared.alert_results import read_alert_result
     from app.sections.inline_domain.aoi_tt.trend_alerts import render_aoi_tt_trend_alerts
-    from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
 
     if publish_report and not publish_aoi_tt_report_alerts(product, reference_date, report):
         st.warning("趋势预警更新失败，请稍后重试。")
@@ -352,8 +354,15 @@ def _iter_indicator_chart_inputs(
     source = tt_details_df if aggregation_details_df is None else aggregation_details_df
     trend_df = build_period_trend_df(source, end_date)
     throughput_df = build_period_throughput_df(source, end_date)
-    lot_df = build_lot_point_df(source)
-    sheet_df = build_sheet_point_df(source)
+
+    recent_details = source
+    if not source.empty:
+        detail_start, _ = previous_iso_week_range(end_date)
+        detail_end = pd.Timestamp(end_date) + pd.Timedelta(days=1)
+        times = pd.to_datetime(source["start_time"], errors="coerce")
+        recent_details = source.loc[times.ge(detail_start) & times.lt(detail_end)]
+    lot_df = build_lot_point_df(recent_details)
+    sheet_df = build_sheet_point_df(recent_details)
 
     groups = (
         indicators_df[["factory", "step_id"]]

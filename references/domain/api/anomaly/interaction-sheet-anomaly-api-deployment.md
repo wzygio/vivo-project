@@ -341,17 +341,16 @@ Q-Time 的“发生站点”和层别均采用**起点 `f_step`**，所以必须
 
 ### 5.3 Yield 自动厂别与空层别
 
-Yield Lot超规在原有计算与发布流程中保存`defect_group`和`factory`，API直接读取发布的`factory`，不再维护或查询`Yield归属`。映射在 [global.yaml](../../../../config/global.yaml) 中配置：
+Yield Lot 超规在发布时保存 `defect_group` 和 `factory`。API 读取已发布的厂别。映射配置见 [Yield 共享配置](../../../../config/domain/yield_domain/shared.yaml)。
 
 ```yaml
-data_source:
-  defect_group_factory_mapping:
-    Array_Line: ARRAY
-    Array_Pixel: ARRAY
-    Array_Mura: ARRAY
-    OLED_Mura: OLED
-    "TP_Short NG": TP
-    "TP 容值NG": TP
+defect_group_factory_mapping:
+  Array_Line: ARRAY
+  Array_Pixel: ARRAY
+  Array_Mura: ARRAY
+  OLED_Mura: OLED
+  "TP_Short NG": TP
+  "TP 容值NG": TP
 ```
 
 分组和厂别均为非空文本，厂别规范为大写。Yield 发布时读取映射并保存厂别，8890 读取已发布厂别。修改映射后，由下一次成功的发布更新对外结果。

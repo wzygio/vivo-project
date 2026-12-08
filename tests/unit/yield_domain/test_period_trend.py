@@ -88,3 +88,32 @@ def test_failed_refresh_preserves_committed_history():
     with pytest.raises(OSError):
         service.load('A', datetime(2026, 6, 3))
     assert store.read('A') is before
+
+
+def test_scoped_period_history_uses_only_raw_rates_and_has_its_own_identity():
+    class ScopedSource(Source):
+        def raw_rates(self, product, month, total, now):
+            self.calls.append(('raw', month))
+            return monthly().query("month == '2026-01'").assign(month=month)
+
+    source, store = ScopedSource(), Store()
+    now = datetime(2026, 6, 2)
+    lot_ids = None
+    service = PeriodTrendService(
+        source, store, maintained_start='2026-06', ttl_seconds=3600,
+        lot_ids_for_product=lambda _: lot_ids,
+    )
+    service.load('Z622', now)
+    original = store.read('Z622')
+    source.calls.clear()
+    lot_ids = ('L3ZB6BE03', 'L3ZB6BE04')
+    service.load('Z622', now)
+    assert ('raw', '2026-06') in source.calls
+    assert not any(kind == 'maintained' for kind, _ in source.calls)
+    assert store.read('Z622') is original
+    assert len(store.data) == 2
+    source.calls.clear()
+    lot_ids = tuple(reversed(lot_ids))
+    source.maintenance_signature = 'changed'
+    service.load('Z622', now)
+    assert source.calls == []

@@ -42,12 +42,19 @@ def _load_template(path: str, modified_ns: int, size: int, temp_root: Path) -> b
 
 
 def _input_revision(products: tuple[str, ...]) -> tuple:
-    paths = [ConfigLoader.get_domain_resource_path("yield_domain", key)
-             for key in (_TEMPLATE_KEY, "trend_alert_results", "lot_oos_results", "yield_modifier_table")]
-    paths.extend(ConfigLoader.get_domain_config_paths("yield_domain", "mwd_trend"))
+    template = ConfigLoader.get_domain_resource_path("yield_domain", _TEMPLATE_KEY)
+    data_paths = tuple(ConfigLoader.get_domain_resource_path("yield_domain", key)
+                       for key in ("trend_alert_results", "lot_oos_results", "yield_modifier_table"))
+    paths = (template, *data_paths, *ConfigLoader.get_domain_config_paths("yield_domain", "shared", "mwd_trend"))
     file_versions = []
     for path in paths:
-        stat = path.stat()
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            if path not in data_paths:
+                raise
+            file_versions.append((str(path), None, None))
+            continue
         file_versions.append((str(path), stat.st_mtime_ns, stat.st_size))
     return tuple(file_versions) + tuple(build_yield_source_signature(product) for product in products)
 

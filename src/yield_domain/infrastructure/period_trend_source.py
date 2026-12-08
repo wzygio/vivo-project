@@ -31,6 +31,7 @@ AND (dwp.first_ship_date < :today OR
       rpad(dwp.first_ship_time,20,'0') <= :cutoff))
 {extra}
 """
+LOT_FILTER = 'AND substr(dwp.panel_id, 1, 9) IN :lot_ids'
 
 
 class PeriodTrendDatabaseSource:
@@ -68,10 +69,9 @@ class PeriodTrendDatabaseSource:
             self._db = DatabaseManager()
         if self._db.engine is None:
             raise RuntimeError('Yield source unavailable')
-        query = text(sql)
-        for key, enabled in [('orders', orders), ('groups', groups)]:
-            if enabled:
-                query = query.bindparams(bindparam(key, expanding=True))
+        expanding = [bindparam(key, expanding=True) for key, enabled in
+                     [('orders', orders), ('groups', groups), ('lot_ids', 'lot_ids' in params)] if enabled]
+        query = text(sql).bindparams(*expanding)
         with self._db.engine.connect() as conn:
             conn.execute(text("SET statement_timeout='60s'"))
             if not self._probed:
@@ -84,8 +84,7 @@ class PeriodTrendDatabaseSource:
                 if len(metadata) < 4:
                     raise RuntimeError('Yield source metadata incomplete')
                 # EXPLAIN does not execute the bounded query.
-                conn.execute(text('EXPLAIN ' + sql).bindparams(
-                    *[bindparam(k, expanding=True) for k, v in [('orders', orders), ('groups', groups)] if v]), params).fetchmany(100)
+                conn.execute(text('EXPLAIN ' + sql).bindparams(*expanding), params).fetchmany(100)
                 self._probed = True
             result = pd.read_sql(query, conn, params=params)
         if len(result) >= 5001:
@@ -107,24 +106,33 @@ class PeriodTrendDatabaseSource:
         period = pd.Period(month, freq='M')
         if str(period) != month:
             raise ValueError('Invalid month')
-        orders = ConfigLoader.load_config(product).data_source.work_order_types
+        data_source = ConfigLoader.load_config(product).data_source
+        orders = data_source.work_order_types
         if not orders:
             raise ValueError('Empty work order scope')
         policy = ConfigLoader.get_data_forward_policy()
         start, end = policy.to_source_window(period.start_time, min(period.end_time, pd.Timestamp(now).normalize()))
         boundary = ConfigLoader.get_report_cutoff_policy().boundary(now) - pd.Timedelta(days=policy.effective_days)
-        return dict(product=product, orders=orders, start=start.strftime('%Y%m%d'), end=end.strftime('%Y%m%d'),
-                    today=boundary.strftime('%Y%m%d'), cutoff=boundary.strftime('%Y%m%d%H%M%S') + '000000')
+        params = dict(product=product, orders=orders, start=start.strftime('%Y%m%d'), end=end.strftime('%Y%m%d'),
+                      today=boundary.strftime('%Y%m%d'), cutoff=boundary.strftime('%Y%m%d%H%M%S') + '000000')
+        if data_source.lot_ids is not None:
+            params['lot_ids'] = data_source.lot_ids
+        return params
 
     def throughput(self, product: str, month: str, now: datetime) -> int:
-        sql = 'SELECT COUNT(DISTINCT dwp.panel_id) AS total_panels ' + BASE.format(joins='', extra='')
-        return int(self._read(sql, self._params(product, month, now), orders=True).total_panels.iloc[0])
+        params = self._params(product, month, now)
+        lot_filter = LOT_FILTER if 'lot_ids' in params else ''
+        sql = 'SELECT COUNT(DISTINCT dwp.panel_id) AS total_panels ' + BASE.format(joins='', extra=lot_filter)
+        return int(self._read(sql, params, orders=True).total_panels.iloc[0])
 
     def raw_rates(self, product: str, month: str, total: int, now: datetime) -> pd.DataFrame:
         params = self._params(product, month, now)
         params['groups'] = ConfigLoader.load_config(product).data_source.target_defect_groups
         joins = 'JOIN dws_dft_warehousing_d dd ON dwp.panel_id=dd.panel_id JOIN imp_ct_dft_group g ON dd.defect_code=g.defect_code'
-        sql = 'SELECT g.defect_group,g.defect_desc,COUNT(DISTINCT dwp.panel_id) AS defect_panel_count ' + BASE.format(joins=joins, extra='AND g.defect_group IN :groups') + ' GROUP BY g.defect_group,g.defect_desc LIMIT 5001'
+        filters = 'AND g.defect_group IN :groups'
+        if 'lot_ids' in params:
+            filters += '\n' + LOT_FILTER
+        sql = 'SELECT g.defect_group,g.defect_desc,COUNT(DISTINCT dwp.panel_id) AS defect_panel_count ' + BASE.format(joins=joins, extra=filters) + ' GROUP BY g.defect_group,g.defect_desc LIMIT 5001'
         counts = self._read(sql, params, orders=True, groups=True) if total else pd.DataFrame(columns=['defect_group', 'defect_desc', 'defect_panel_count'])
         catalog = self.catalog.loc[self.catalog.defect_group.isin(params['groups'])]
         counts = catalog.merge(counts, on=['defect_group', 'defect_desc'], how='left')

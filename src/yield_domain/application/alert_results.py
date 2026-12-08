@@ -124,12 +124,18 @@ def _utc_timestamp(value: object) -> pd.Timestamp:
 class YieldAlertResults:
     def __init__(self, store: YieldAlertStore, *, policy_signature: Callable[[str], str],
                  ttl_seconds: int | Callable[[], int], clock: Callable[[], datetime] | None = None,
-                 lot_factory_mapping: Callable[[], Mapping[str, str]] | None = None) -> None:
+                 lot_factory_mapping: Callable[[], Mapping[str, str]] | None = None,
+                 lot_ids_for_product: Callable[[str], Sequence[str] | None] | None = None) -> None:
         self.store = store
         self.policy_signature = policy_signature
         self.ttl_seconds = ttl_seconds
         self.clock = clock or (lambda: datetime.now().astimezone())
         self.lot_factory_mapping = lot_factory_mapping or (lambda: {})
+        self.lot_ids_for_product = lot_ids_for_product or (lambda _: None)
+
+    def _lot_scope(self, product: str) -> str | None:
+        lot_ids = self.lot_ids_for_product(product)
+        return ",".join(sorted(set(lot_ids))) if lot_ids is not None else None
 
     def publish(self, product: str, kind: str, records: Sequence[Mapping], *,
                 reference_date: date, coverage_start: str, coverage_end: str,
@@ -137,12 +143,16 @@ class YieldAlertResults:
                 lot_reference_date: str | None = None) -> bool:
         required_columns = RESULT_COLUMNS[kind]
         columns = required_columns + (["is_current"] if kind == "trend" else LOT_ATTRIBUTION_COLUMNS)
+        lot_scope = self._lot_scope(product)
+        allowed_lots = set(lot_scope.split(",")) if lot_scope is not None else None
         rows = []
         for record in records:
             if missing := set(required_columns) - record.keys():
                 raise ValueError(f"Yield result columns missing: {sorted(missing)}")
             row = {key: record[key] for key in required_columns}
             if kind == "lot":
+                if allowed_lots is not None and row[LOT_RELEASE_KEYS[0]] not in allowed_lots:
+                    raise ValueError("Yield result contains a Lot outside its configured scope")
                 row.update({key: record.get(key) for key in LOT_ATTRIBUTION_COLUMNS})
             if kind == "trend":
                 if record.get("is_current", True) not in (True, False):
@@ -169,6 +179,8 @@ class YieldAlertResults:
             "policy_signature": self.policy_signature(product),
             "calculation_signature": calculation_signature, "status": "ready",
         }
+        if lot_scope is not None:
+            metadata["lot_scope"] = lot_scope
         if kind == "lot" and lot_reference_date is not None:
             metadata["lot_reference_date"] = date.fromisoformat(lot_reference_date).isoformat()
         if metadata["source_status"] != "fresh":
@@ -203,6 +215,8 @@ class YieldAlertResults:
                 or meta["kind"] != kind or set(RESULT_COLUMNS[kind]) - set(frame.columns)
                 or len(frame) != meta["row_count"] or meta["has_data"] not in (True, False)):
             raise ValueError("Invalid Yield publication payload")
+        if meta.get("lot_scope") != self._lot_scope(product):
+            return "stale"
         if not check_freshness:
             return "ready"
         stale = ((reference_date is not None and meta["reference_date"] != reference_date.isoformat())

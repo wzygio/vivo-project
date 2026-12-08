@@ -148,7 +148,7 @@ def test_warning_workbook_failure_is_not_cached(
         attempts += 1
         raise OSError("locked workbook")
 
-    monkeypatch.setattr(pd, "read_excel", fail_read)
+    monkeypatch.setattr(pd, "ExcelFile", fail_read)
     YieldAnalysisService.load_static_warning_lines.clear()
 
     for _ in range(2):

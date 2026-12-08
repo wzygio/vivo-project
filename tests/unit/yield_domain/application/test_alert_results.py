@@ -73,6 +73,27 @@ def test_valid_empty_facts_are_not_a_missing_publication(tmp_path):
     assert service.read("P1", "lot", DAY).status == "no_data"
 
 
+def test_lot_scope_invalidates_old_publication_and_preserves_history_flags(tmp_path):
+    from src.shared_kernel.utils.excel_tools import replace_workbook_sheets
+
+    service = results(tmp_path)
+    allowed = {**LOT, "超规 Lot ID": "L3ZB6BE03"}
+    publish(service, records=[LOT, allowed])
+    path = service.store.paths["lot"]
+    edited = pd.read_excel(path, sheet_name="P1").assign(flag=False)
+    assert replace_workbook_sheets(path, {"P1": edited}).written
+    service.lot_ids_for_product = lambda _: ("L3ZB6BE03", "L3ZB6BE04")
+    assert service.read("P1", "lot", DAY, check_freshness=False).status == "stale"
+    with pytest.raises(ValueError, match="outside"):
+        publish(service, records=[LOT])
+    assert publish(service, records=[allowed])
+    public = service.read("P1", "lot", DAY, check_freshness=False)
+    assert public.records["超规 Lot ID"].tolist() == ["L3ZB6BE03"]
+    stored = pd.read_excel(path, sheet_name="P1").set_index("超规 Lot ID")
+    assert not stored["flag"].any()
+    assert stored.loc["L1", "history_incomplete"]
+
+
 def test_source_age_is_not_reset_by_republishing(tmp_path):
     service = results(tmp_path)
     old = {**HEALTH, "refreshed_at": (NOW-timedelta(hours=13)).isoformat()}

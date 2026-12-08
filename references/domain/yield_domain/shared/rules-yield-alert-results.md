@@ -21,9 +21,10 @@
 - 月度趋势预警暂停，历史发布仅启用 `TREND_ALERT_SCOPES=("weekly",)`。趋势用 `AlertService.get_dashboard_alert_history` 逐 ISO 周复用原判据，保存各 Group／Code 的周期、当前值、前期值和命中规则。没有两个有效观察点时不虚构基线。计算历史与公开时间窗口独立，迁移后默认只公开上一完整 ISO 周。外部基准报表的文本报警不进入结果。
 - `monthly_full`、`weekly_full` 继续保留完整计算序列；历史趋势发布只消费 `weekly_full`。`monthly`、`weekly` 保持原最近 3 个图表周期，月度图表、修饰和图像月均门槛保持原业务口径。月标签保留原 `%Y-%m月`，兼容窗口解析不改写展示格式。仅重发某类结果时，生产用例的 `kinds` 参数限制对应分支，其他结果文件不变。
 - 入库分析页先生成并发布两类预警，之后才加载 Sheet/Mapping 与图像筛选设置。Lot 和趋势分别捕获失败，一种失败不阻止另一种发布；两者所需的原有计算缓存与资源手动刷新参数保持不变。
-- 来源状态正常且 Panel 输入确认为空时，Lot 发布无需读取规格表，发布为 `no_data`。有 Panel 输入时，巡检仍要求可用的 Lot 规格线。规格缺失影响 Lot 发布，趋势按自身计算结果独立发布。周报继续核验成功发布和整周覆盖。
+- 来源状态正常且 Panel 输入确认为空时，Lot 发布无需读取规格表，发布为 `no_data`。有 Panel 输入时，巡检仍要求可用的 Lot 规格线。优先读显式配置的规格工作表，其次用产品型号定位。确认规格工作表缺失或为空时，Lot 发布保留失败状态并记录 `YIELD_LOT_WARNING_SHEET_MISSING`，趋势独立发布。周报用该原因标明 Lot 超规未判定。
 - 发布在计算缓存外调用。计算命中内存但结果文件缺失时仍能落盘；指纹和记录内容相同则不重写，不延长旧来源的刷新时间。计算过程中配置版本变化时不发布为成功。
-- Lot发布新增`defect_group`和`factory`。原计算已有分组事实，按`global.yaml → data_source.defect_group_factory_mapping`确定厂别；配置由既有ConfigLoader验证并在composition中注入，纯计算不读取YAML。初始规则为三类Array→ARRAY、OLED_Mura→OLED、两类TP→TP；可在全局配置中调整，无需改代码。未知分组保留超规记录但不猜厂别。该映射位于既有Yield策略签名覆盖的data_source中，修改后需正常重新发布，不延长旧结果的有效期。
+- Lot 发布按 `yield_domain/shared.yaml` 的 `defect_group_factory_mapping` 写入 `defect_group` 和 `factory`。三类 Array 分组归 ARRAY，OLED_Mura 归 OLED，两类 TP 分组归 TP。未知分组的厂别留空。映射纳入 Yield 策略签名，调整后由下一次成功发布更新结果。
+- Yield 各子域共用 `shared.yaml` 中的 `product_overrides.<产品>.data_source.lot_ids`。预警发布记录批次范围，周报和 API 只使用当前范围对应的发布结果。范围变化后保留人工旗标，发布覆盖日期从新范围重新累计。
 - 迁移后的 Lot 按「Lot + 异常 Code + 入库日期」合并。重算更新对应的明细，保留该键原有的 `flag`。只有首次出现的键由程序写入 `TRUE`。超出本轮计算窗口或本轮未复现的记录继续保留。
 - 管理员仍可主动提交 Flag 修改。Lot 和趋势均将决定保存到主表同一行。趋势新键默认 False，自动重算保留原 Flag。False 放行，True 屏蔽，Delete 排除出公开结果。
 - 迁移后的趋势发布按 `time_period` 取上一完整 ISO 周，限 `weekly`。本轮计算判定已撤回时，记录仍保存在产品页供追溯。仅剩业务键的旧记录保留原 Flag，缺少的明细留空，补齐后才纳入公开候选。

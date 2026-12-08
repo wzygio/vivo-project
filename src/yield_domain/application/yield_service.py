@@ -15,6 +15,7 @@ from src.shared_kernel.cache_ports import cache_default_port
 from src.shared_kernel.data_health import attach_data_health, get_data_health, make_data_health
 from src.yield_domain.application.ports import YieldDataPort
 from src.yield_domain.application.dtos import YieldDataPolicy, YieldQueryConfig
+from src.yield_domain.application.errors import YieldWarningSheetMissing
 from src.yield_domain.application.report_cache import reuse_report_value, reuse_source_value
 
 from typing import TYPE_CHECKING
@@ -506,8 +507,7 @@ class YieldAnalysisService:
             analysis_start_date,
             analysis_end_date,
         )
-        if panel_df.empty: 
-            logging.error("获取基础Panel级数据失败，无法生成Code级趋势图。")
+        if panel_df.empty:
             return None
         
         # [核心修复] 获取目标截止日期，用于数据补齐
@@ -803,7 +803,7 @@ class YieldAnalysisService:
 
             # 构建完整路径
             file_path = product_dir.parent / warning_res.file_name
-            sheet_name = warning_res.sheet_name or "Sheet1"
+            sheet_name = warning_res.sheet_name or config.data_source.product_code
 
             if not file_path.exists():
                 logging.warning(f"警戒线文件不存在: {file_path}")
@@ -879,9 +879,13 @@ class YieldAnalysisService:
                 }
                 valid_count += 1
 
+            if df_clean.iloc[1:].eq("").to_numpy().all():
+                raise YieldWarningSheetMissing
             logging.info(f"✅ 警戒线加载成功，共提取 {valid_count} 条配置 (含上下限)。")
             return warning_lines
 
+        except YieldWarningSheetMissing:
+            raise
         except Exception as e:
             logging.error("YIELD_WARNING_LINES_READ_FAILED type=%s", type(e).__name__)
             raise YieldWarningLinesReadError("Yield 警戒线配置读取失败。") from e
