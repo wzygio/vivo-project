@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.inline_domain.core.shared.auto_decoration import release_exempt_parameter_flags
 from src.inline_domain.core.spc.cpk_decoration import (
     CAPABILITY_METRIC_CPK,
     CPK_DECORATION_FILE_NAME,
@@ -44,7 +45,12 @@ def prepare_capability_decoration(
     decoration_port: CapabilityDecorationPort | None = None,
     workbook_path: Path | None = None,
     strict_persistence: bool = False,
+    spc_decoration_exemptions: tuple[str, ...] | None = None,
 ) -> CpkDecorationResult:
+    exemptions = (
+        ConfigLoader.get_spc_decoration_param_exemptions()
+        if spc_decoration_exemptions is None else spc_decoration_exemptions
+    )
     reference_date = reference_date or date.today()
     weekly = previous_week_detail(build_capability_detail(period_capability_df, metric), reference_date)
     detail = capability_anomaly_candidates(
@@ -77,8 +83,9 @@ def prepare_capability_decoration(
             default_flag=ConfigLoader.get_default_decoration_flag(f"spc_{metric}"),
         )
     )
+    effective_decoration = release_exempt_parameter_flags(decoration, "param_name", exemptions)
     return CpkDecorationResult(
-        apply_capability_decoration(period_capability_df, decoration, metric),
+        apply_capability_decoration(period_capability_df, effective_decoration, metric),
         decoration,
         Path(workbook_path) if workbook_path is not None else product_dir / CPK_DECORATION_FILE_NAME,
         sheet_name or "Sheet1",

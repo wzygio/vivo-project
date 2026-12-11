@@ -20,6 +20,7 @@ from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.inline_domain.application.spc.spc_service import exclude_cpm_cpk_parameters
 from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE
 from src.inline_domain.core.spc.spc_calculator import build_period_capability_report
+from src.inline_domain.core.spc.spc_point_decoration import SPC_POINT_DECORATION_SIGNATURE
 from src.inline_domain.infrastructure.shared.date_exclusion import apply_inline_date_exclusion
 from src.inline_domain.infrastructure.shared.main_process_history_repository import HISTORY_OUTPUT_COLUMNS
 from src.inline_domain.infrastructure.shared.measurement_preparation import InlineMeasurementPreparationRepository
@@ -155,6 +156,7 @@ class SnapshotCapabilitySource:
         return (
             MEASUREMENT_VALIDITY_SIGNATURE, OUTLIER_FILTER_POLICY,
             PARAM_CLASSIFICATION_SIGNATURE, ConfigLoader.get_aoi_tt_station_suffixes(),
+            SPC_POINT_DECORATION_SIGNATURE, ConfigLoader.get_spc_decoration_param_exemptions(),
             provider_signature([product]), *signatures,
         )
 

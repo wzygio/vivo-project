@@ -2,12 +2,6 @@
 measurement_snapshots:
   retain_from:
     Z553: "2026-05-01"
-# AOI_TT/AOI_RS 参数豁免：命中后 OOS/OOC 产品明细 flag=False，保留真实值。
-# 按普通文本、不区分大小写匹配；显式 Delete 优先，人工 __flags 决策保持原样。
-auto_decoration:
-  exempt_param_name_contains:
-    - "PPA"
-
 # Inline 全域日期过滤：按各模块事件时间（报表时间）排除，首尾日期均包含。
 # factories: [] 关闭；end_date 支持 "today"（服务器当天）或 "YYYY-MM-DD"。
 data_exclusion:

@@ -251,6 +251,7 @@ class SpcReportService:
         capability_decoration_signature: tuple[object, ...] = (0, 0),
         date_exclusion: InlineDateExclusion | None = None,
         spc_point_policy: SpcPointDecorationPolicy | None = None,
+        spc_decoration_exemptions: tuple[str, ...] | None = None,
         _sheet_membership_coverage: Callable[[], tuple[date, date]] | None = None,
         _require_native_sheet_membership_coverage: bool = False,
         *,
@@ -288,6 +289,7 @@ class SpcReportService:
                 sheet_features_start_date=chart_week_start.strftime("%Y-%m-%d"),
                 date_exclusion=date_exclusion,
                 spc_point_policy=spc_point_policy,
+                spc_decoration_exemptions=spc_decoration_exemptions,
                 point_decoration_signature=SPC_POINT_DECORATION_SIGNATURE,
             )
             covered_start = pd.Timestamp(query_config.start_date).date()
@@ -345,6 +347,8 @@ class SpcReportService:
                 metric="cpk",
                 strict_persistence=True,
                 reference_date=current_iso_monday,
+                **({"spc_decoration_exemptions": spc_decoration_exemptions}
+                   if spc_decoration_exemptions is not None else {}),
             )
             period_capability_df = cpk_decoration_result.period_capability_df
             cpm_decoration_result = prepare_capability_decoration(
@@ -356,6 +360,8 @@ class SpcReportService:
                 metric="cpm",
                 strict_persistence=True,
                 reference_date=current_iso_monday,
+                **({"spc_decoration_exemptions": spc_decoration_exemptions}
+                   if spc_decoration_exemptions is not None else {}),
             )
             period_capability_df = cpm_decoration_result.period_capability_df
             indicators_df = (
@@ -427,6 +433,7 @@ class SpcReportService:
         try:
             date_exclusion = ConfigLoader.get_inline_data_exclusion()
             spc_point_policy = ConfigLoader.get_spc_point_decoration_policy()
+            spc_decoration_exemptions = ConfigLoader.get_spc_decoration_param_exemptions()
             alert_min_span_hours = ConfigLoader.get_spc_capability_alert_min_span_hours()
             today = ConfigLoader.get_report_cutoff_policy().boundary()
             _, this_monday = previous_iso_week_range(today)
@@ -466,6 +473,7 @@ class SpcReportService:
             capability_decoration_signature=capability_signature,
             date_exclusion=date_exclusion,
             spc_point_policy=spc_point_policy,
+            spc_decoration_exemptions=spc_decoration_exemptions,
             _sheet_membership_coverage=_sheet_membership_coverage,
             _require_native_sheet_membership_coverage=bool(_sheet_membership_store is not None
                 and getattr(_data_port, "supports_shared_history_persistence", False)),

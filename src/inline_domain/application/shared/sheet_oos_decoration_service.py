@@ -26,6 +26,7 @@ from src.inline_domain.application.shared.decoration_defaults import (
 )
 from src.inline_domain.application.shared.decoration_ports import SheetDecorationPort
 from src.shared_kernel.config import ConfigLoader
+from src.inline_domain.core.shared.auto_decoration import release_exempt_parameter_flags
 
 
 @dataclass(frozen=True)
@@ -56,9 +57,14 @@ def prepare_sheet_oos_decoration(
     decoration_port: SheetDecorationPort | None = None,
     point_spec_df: pd.DataFrame | None = None,
     spc_point_policy: SpcPointDecorationPolicy | None = None,
+    spc_decoration_exemptions: tuple[str, ...] | None = None,
 ) -> SheetOosDecorationResult:
     """Load decisions, invoke pure rules, and persist generated audit detail."""
     detail = build_sheet_oos_detail(sheet_features_df)
+    exemptions = (
+        ConfigLoader.get_spc_decoration_param_exemptions()
+        if spc_decoration_exemptions is None else spc_decoration_exemptions
+    ) if scope == "spc" else ()
     sheet = decoration_sheet_name or "Sheet1"
     if persist_files:
         persist_outcome = (
@@ -78,6 +84,8 @@ def prepare_sheet_oos_decoration(
             now=now,
             force=force,
             alarm_type="oos",
+            **({"parameter_column": "param_name", "exempt_param_name_contains": exemptions}
+               if scope == "spc" else {}),
         )
         decoration = outcome.decoration_df
         decisions = outcome.decisions_df
@@ -99,7 +107,9 @@ def prepare_sheet_oos_decoration(
         refresh_reason = ""
     if scope == "spc":
         decisions = normalize_spc_decisions(decisions)
-        decoration = normalize_spc_decisions(decoration)
+        decoration = release_exempt_parameter_flags(
+            normalize_spc_decisions(decoration), "param_name", exemptions,
+        )
         resolved_specs = point_spec_df
         if resolved_specs is None:
             spec_columns = [
@@ -111,6 +121,7 @@ def prepare_sheet_oos_decoration(
         decorated_points = apply_spc_point_decoration(
             raw_measurements_df, resolved_specs, point_decisions,
             point_policy=spc_point_policy,
+            exempt_param_name_contains=exemptions,
         )
     else:
         decorated_points = apply_sheet_oos_decoration(raw_measurements_df, sheet_features_df, decoration)

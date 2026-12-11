@@ -43,7 +43,9 @@ def test_point_fraction_and_window_change_both_report_caches(tmp_path, monkeypat
     monkeypatch.setattr(ConfigLoader, "get_project_root", lambda: tmp_path)
     monkeypatch.setattr(ConfigLoader, "get_inline_data_exclusion", lambda: None)
     current = [(.5, "2026-10-05", "2026-10-11")]
+    exemptions = [()]
     monkeypatch.setattr(ConfigLoader, "get_spc_point_decoration_policy", lambda: current[0])
+    monkeypatch.setattr(ConfigLoader, "get_spc_decoration_param_exemptions", lambda: exemptions[0])
     calls = []
 
     class Source:
@@ -74,6 +76,10 @@ def test_point_fraction_and_window_change_both_report_caches(tmp_path, monkeypat
     current[0] = (.5, "2026-10-01", "2026-10-04")
     SpcReportService.get_spc_report_data(**kwargs)
     assert len(calls) == 4
+    exemptions[0] = ("cd",)
+    exempt = SpcReportService.get_spc_report_data(**kwargs)
+    assert exempt.raw_measurements_df.param_value.tolist() == [3., 11.]
+    assert len(calls) == 5
 
 
 def test_monitor_signature_includes_point_policy(monkeypatch):

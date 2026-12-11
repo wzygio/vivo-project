@@ -126,6 +126,7 @@ def prepare_decorated_data(
     resource_port: DecorationResourcePort | None = None,
     sheet_features_start_date: str = "",
     spc_point_policy: SpcPointDecorationPolicy | None = None,
+    spc_decoration_exemptions: tuple[str, ...] | None = None,
 ) -> DecoratedData:
     """Apply scope-specific actions and compute features in the requested window.
 
@@ -135,9 +136,8 @@ def prepare_decorated_data(
     ``False`` preserves their real values. ``scope`` only selects the workbook
     (``SCOPE_DECORATION_FILE_NAME``); the engine and flag semantics are shared.
 
-    SPC uses boolean decisions directly on points (legacy Delete becomes False).
-    Its configured central specification band applies within its display-date
-    window; False remains authoritative and original specifications are retained.
+    SPC applies Sheet decisions and automatic exemptions to points before features.
+    Its central specification band applies within its configured display-date window.
     Its optional ``sheet_features_start_date`` bounds both feature passes; the
     full decorated point window remains available for the historical overview.
     Other scopes retain their tri-state Sheet action semantics.
@@ -178,6 +178,7 @@ def prepare_decorated_data(
         decoration_port=decoration_port,
         point_spec_df=spec_df,
         spc_point_policy=spc_point_policy,
+        spc_decoration_exemptions=spc_decoration_exemptions,
     )
     # Infrastructure has already excluded dates before either feature pass.
     decorated_features_df = _preprocess_sheet_features_by_type(

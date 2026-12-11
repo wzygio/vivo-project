@@ -17,6 +17,24 @@ def test_spc_sheet_alert_exclusions_are_independent_of_decoration_exemptions(mon
     assert ConfigLoader.get_spc_sheet_oos_alert_param_exclusions() == []
 
 
+def test_spc_decoration_exemptions_are_scoped_and_independent_of_the_band(monkeypatch):
+    configs = {
+        "spc": {"spc": {
+            "point_decoration": {"enabled": False, "exempt_param_name_contains": [" PPA ", "ppa", "A.B"]},
+            "spc_cpk": {"exempt_param_name_contains": ["CD"]},
+            "sheet_oos_alerts": {"excluded_param_name_contains": ["THK"]},
+        }},
+        "shared": {"auto_decoration": {"exempt_param_name_contains": ["AOI_ONLY"]}},
+    }
+    monkeypatch.setattr(ConfigLoader, "load_domain_config", lambda _domain, scope: configs[scope])
+
+    assert ConfigLoader.get_spc_point_decoration_policy() is None
+    assert ConfigLoader.get_spc_decoration_param_exemptions() == ("a.b", "ppa")
+    assert ConfigLoader.get_spc_capability_param_exemptions() == ["CD"]
+    assert ConfigLoader.get_spc_sheet_oos_alert_param_exclusions() == ["THK"]
+    assert ConfigLoader.get_auto_decoration_param_exemptions() == ["AOI_ONLY"]
+
+
 @pytest.mark.parametrize("value, expected", [(0, 0.0), (24, 24.0), (48, 48.0), (24.5, 24.5)])
 def test_capability_alert_span_reads_domain_yaml(tmp_path, monkeypatch, value, expected):
     domain_dir = tmp_path / "config" / "domain"

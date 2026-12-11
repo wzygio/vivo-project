@@ -11,7 +11,7 @@ from src.inline_domain.application.ports.measurement_snapshot import (
     MeasurementMetadataPort,
     MeasurementSnapshotPort,
 )
-from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask
+from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask, spc_ppa_mask
 from src.inline_domain.infrastructure.shared.date_exclusion import apply_inline_date_exclusion
 from src.inline_domain.infrastructure.shared.measurement_preprocessor import (
     keep_latest_measurements,
@@ -31,9 +31,14 @@ ParticleSizeRatioLoader = Callable[[], pd.DataFrame]
 def _tt_station_rows(frame: pd.DataFrame) -> pd.DataFrame:
     if frame.empty:
         return frame.copy()
-    return frame.loc[aoi_tt_station_mask(
+    station = aoi_tt_station_mask(
         frame["step_id"], ConfigLoader.get_aoi_tt_station_suffixes(),
-    )].copy()
+    )
+    for parameter_column in ("param_name", "tt_name"):
+        if parameter_column in frame:
+            station &= ~spc_ppa_mask(frame[parameter_column])
+            break
+    return frame.loc[station].copy()
 
 
 class AoiTtRepository:

@@ -88,8 +88,8 @@ def test_build_alerts_excludes_true_delete_and_out_of_window() -> None:
     assert list(alerts["Sheet ID"]) == ["S6"]
 
 
-@pytest.mark.parametrize("parameter", ["offset_ppa_y", "CD1", "TDSUM"])
-def test_old_tt_alert_details_exclude_other_stations(parameter) -> None:
+@pytest.mark.parametrize("parameter,expected", [("offset_ppa_y", []), ("CD1", ["CD1"]), ("TDSUM", ["TDSUM"])])
+def test_old_tt_alert_details_exclude_ppa_and_other_stations(parameter, expected) -> None:
     frame = pd.DataFrame([
         _decoration_row(step_id="11629", tt_name=parameter, sheet_id="NON-TT-SHEET"),
         _decoration_row(tt_name=parameter),
@@ -98,8 +98,8 @@ def test_old_tt_alert_details_exclude_other_stations(parameter) -> None:
 
     alerts = build_aoi_tt_sheet_oos_alerts(frame, reference_date=REF)
 
-    assert alerts["TT名称"].tolist() == [parameter]
-    assert alerts["站点"].tolist() == ["11620"]
+    assert alerts["TT名称"].tolist() == expected
+    assert alerts["站点"].tolist() == ["11620"] * len(expected)
     pd.testing.assert_frame_equal(frame, original)
 
 

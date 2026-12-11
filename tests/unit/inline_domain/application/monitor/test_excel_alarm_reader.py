@@ -128,7 +128,7 @@ def test_existing_tt_workbook_classifies_by_station_without_rewriting_decisions(
 
     result = reader(path, alarm, scope="aoi_tt").read_product("aoi_tt", "M626")
 
-    expected = tt_names if step_id == "11620" else []
+    expected = tt_names[1:] if step_id == "11620" else []
     assert result.decorated_df.metric_name.tolist() == expected
     assert result.alerts_df.metric_name.tolist() == expected
     assert path.read_bytes() == original

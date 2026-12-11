@@ -34,7 +34,7 @@ _MARGIN_SPAN = 0.1
 _SEED_CANDIDATE_COLUMNS = ["prod_code", "factory", "step_id", "rs_code", "tt_name", "sheet_id", "lot_id"]
 
 
-def _parameter_exemption_mask(
+def parameter_exemption_mask(
     df: pd.DataFrame,
     parameter_col: str | None,
     exempt_param_name_contains: Iterable[str] | None,
@@ -67,7 +67,7 @@ def release_exempt_parameter_flags(
     result = decoration_df.copy()
     if "flag" not in result:
         return result
-    released = _parameter_exemption_mask(
+    released = parameter_exemption_mask(
         result, parameter_column, exempt_param_name_contains,
     ) & ~result["flag"].map(_is_delete_action)
     result.loc[released, "flag"] = False
@@ -116,7 +116,7 @@ def _clip_in_place(
             & result[value_col].notna()
             & (result[value_col] < result[lower_col])
         )
-    exemption_mask = _parameter_exemption_mask(
+    exemption_mask = parameter_exemption_mask(
         result,
         parameter_col,
         exempt_param_name_contains,

@@ -14,7 +14,7 @@ from src.inline_domain.application.shared.weekly_summary import (
 from src.inline_domain.core.aoi_tt.aoi_tt_calculator import (
     PARTICLE_SIZE_OPTIONS, build_period_trend_df, attach_spec_values,
 )
-from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask
+from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask, spc_ppa_mask
 from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
 from src.shared_kernel.config import ConfigLoader
 
@@ -41,7 +41,8 @@ def _prepare(
         if result[key].isna().any() or result[key].astype(str).str.strip().eq("").any():
             raise ValueError(f"TT report input contains an empty {key}")
         result[key] = result[key].astype(str).str.strip()
-    result = result.loc[aoi_tt_station_mask(result["step_id"], station_suffixes)].copy()
+    stations = aoi_tt_station_mask(result["step_id"], station_suffixes)
+    result = result.loc[stations & ~spc_ppa_mask(result["tt_name"])].copy()
     if details:
         result["factory"] = result["factory"].str.upper()
         result["start_time"] = pd.to_datetime(result["start_time"], errors="coerce")

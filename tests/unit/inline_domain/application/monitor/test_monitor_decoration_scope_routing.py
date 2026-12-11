@@ -94,10 +94,14 @@ def _spy_fetch(recorded: list[tuple[str, str]]):
         date_exclusion=None,
         spc_point_policy=None,
         point_decoration_signature="",
+        spc_decoration_exemptions=None,
     ) -> dict:
         assert point_decoration_signature == (
             monitor_service.SPC_POINT_DECORATION_SIGNATURE if scope == "spc"
             else monitor_service.SHEET_POINT_DECORATION_SIGNATURE if scope == "ctq" else ""
+        )
+        assert spc_decoration_exemptions == (
+            monitor_service.ConfigLoader.get_spc_decoration_param_exemptions() if scope == "spc" else None
         )
         recorded.append((prod_code, scope))
         measurements_df = _features_source.get_spc_measurements(None)
@@ -185,10 +189,14 @@ def test_dashboard_threads_product_revision_and_per_scope_decision_signature(
         date_exclusion=None,
         spc_point_policy=None,
         point_decoration_signature="",
+        spc_decoration_exemptions=None,
     ) -> dict:
         assert point_decoration_signature == (
             monitor_service.SPC_POINT_DECORATION_SIGNATURE if scope == "spc"
             else monitor_service.SHEET_POINT_DECORATION_SIGNATURE if scope == "ctq" else ""
+        )
+        assert spc_decoration_exemptions == (
+            monitor_service.ConfigLoader.get_spc_decoration_param_exemptions() if scope == "spc" else None
         )
         recorded.append((prod_code, scope, product_revision, decision_signature))
         measurements_df = _features_source.get_spc_measurements(None)

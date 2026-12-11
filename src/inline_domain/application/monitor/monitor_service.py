@@ -82,6 +82,7 @@ class MonitorAnalysisService:
         decision_signatures: Optional[dict] = None,
         date_exclusion: InlineDateExclusion | None = None,
         spc_point_policy: SpcPointDecorationPolicy | None = None,
+        spc_decoration_exemptions: tuple[str, ...] | None = None,
     ) -> pd.DataFrame:
         """
         [D2/D3] 按 data_type 分组路由到共享修饰+特征管线，各组特征 concat 后返回。
@@ -122,6 +123,10 @@ class MonitorAnalysisService:
                     SPC_POINT_DECORATION_SIGNATURE if scope == "spc"
                     else SHEET_POINT_DECORATION_SIGNATURE if scope == "ctq" else ""
                 ),
+                **({"spc_decoration_exemptions": (
+                    ConfigLoader.get_spc_decoration_param_exemptions()
+                    if spc_decoration_exemptions is None else spc_decoration_exemptions
+                )} if scope == "spc" else {}),
             )
             features = features_payload["sheet_features_df"]
             if not features.empty:
@@ -301,6 +306,7 @@ class MonitorAnalysisService:
         decision_signatures: Optional[dict] = None,
         date_exclusion: InlineDateExclusion | None = None,
         spc_point_policy: SpcPointDecorationPolicy | None = None,
+        spc_decoration_exemptions: tuple[str, ...] | None = None,
     ) -> dict:
         """
         [内部缓存层] 负责所有重负载的查询与计算，返回原生字典以完美规避 Pickle 序列化陷阱。
@@ -383,6 +389,7 @@ class MonitorAnalysisService:
                     decision_signatures=(decision_signatures or {}).get(prod),
                     date_exclusion=date_exclusion,
                     spc_point_policy=spc_point_policy,
+                    spc_decoration_exemptions=spc_decoration_exemptions,
                 )
                 if features_df.empty:
                     continue
@@ -526,6 +533,7 @@ class MonitorAnalysisService:
             decision_signatures,
             date_exclusion=ConfigLoader.get_inline_data_exclusion(),
             spc_point_policy=ConfigLoader.get_spc_point_decoration_policy(),
+            spc_decoration_exemptions=ConfigLoader.get_spc_decoration_param_exemptions(),
         )
         
         # 2. 实时实例化数据类，彻底消灭热重载时的序列化报错！

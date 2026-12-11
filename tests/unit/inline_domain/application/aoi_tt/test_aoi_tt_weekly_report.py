@@ -80,7 +80,7 @@ def test_non_tt_stations_do_not_add_rows_or_inflate_tt_denominator():
     pd.testing.assert_frame_equal(source.tt_details_df, before)
 
 
-def test_spec_only_projects_keep_all_parameters_at_tt_stations():
+def test_spec_only_projects_keep_non_ppa_parameters_at_tt_stations():
     specs = [dict(step_id="11620", tt_name=name) for name in (
         "TDSUM", "DSUM_L", "DSUM_O", "TOTAL_O_L", "CD1", "OVL1_X", "SE_L1T", "4PP_Rs", "PPA_X",
     )]
@@ -89,7 +89,9 @@ def test_spec_only_projects_keep_all_parameters_at_tt_stations():
 
     result = tables({"M626": source})[0]
 
-    assert {row.label for row in result.rows} == {f"{row['tt_name']}（Total）" for row in specs}
+    assert {row.label for row in result.rows} == {
+        f"{row['tt_name']}（Total）" for row in specs if row["tt_name"] != "PPA_X"
+    }
     assert all(row.values == ("无过货",) for row in result.rows)
     pd.testing.assert_frame_equal(source.spec_df, before)
 

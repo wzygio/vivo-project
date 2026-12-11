@@ -39,7 +39,15 @@ def persist_ooc_facts(
         else persist_sheet_oos_decoration_outcome
     )
     exemption_kwargs = {}
-    if scope in {"aoi_tt", "aoi_rs"}:
+    if scope == "spc":
+        exemption_kwargs = {
+            "parameter_column": "param_name",
+            "exempt_param_name_contains": (
+                ConfigLoader.get_spc_decoration_param_exemptions()
+                if exempt_param_name_contains is None else exempt_param_name_contains
+            ),
+        }
+    elif scope in {"aoi_tt", "aoi_rs"}:
         exemption_kwargs = {
             "parameter_column": "tt_name" if scope == "aoi_tt" else "rs_code",
             "exempt_param_name_contains": (

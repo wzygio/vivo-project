@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 
 import pandas as pd
 
 from src.inline_domain.core.shared.decoration_window import decoration_window_mask
+from src.inline_domain.core.shared.auto_decoration import parameter_exemption_mask
 from src.inline_domain.core.shared.sheet_oos_decoration import (
     SHEET_POINT_DECORATION_SIGNATURE,
     clip_point_values_to_limits,
@@ -17,7 +19,7 @@ from src.inline_domain.core.shared.sheet_oos_decoration import (
 )
 
 SpcPointDecorationPolicy = tuple[float, str, str]
-SPC_POINT_DECORATION_SIGNATURE = f"{SHEET_POINT_DECORATION_SIGNATURE}:spc-point-v3-delete"
+SPC_POINT_DECORATION_SIGNATURE = f"{SHEET_POINT_DECORATION_SIGNATURE}:spc-point-v4-exemptions"
 
 
 def normalize_spc_decisions(frame: pd.DataFrame) -> pd.DataFrame:
@@ -50,6 +52,7 @@ def _apply_spc_special_decoration(
 def apply_spc_point_decoration(
     measurements: pd.DataFrame, specs: pd.DataFrame, decisions: pd.DataFrame,
     *, point_policy: SpcPointDecorationPolicy | None = None,
+    exempt_param_name_contains: Iterable[str] = (),
 ) -> pd.DataFrame:
     """Apply traditional OOS clipping before the optional SPC central-band pass.
 
@@ -59,6 +62,7 @@ def apply_spc_point_decoration(
     if measurements.empty or specs.empty:
         return measurements.copy()
     prepared = prepare_point_decoration(measurements, specs, decisions)
+    prepared["_decorate"] &= ~parameter_exemption_mask(prepared, "param_name", exempt_param_name_contains)
     limits = prepared.reindex(columns=["usl", "lsl"]).apply(pd.to_numeric, errors="coerce")
     traditional = clip_point_values_to_limits(
         prepared, limits["lsl"], limits["usl"],

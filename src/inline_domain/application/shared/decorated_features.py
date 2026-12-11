@@ -106,13 +106,14 @@ def fetch_decorated_features(
     date_exclusion: InlineDateExclusion | None = None,
     spc_point_policy: SpcPointDecorationPolicy | None = None,
     point_decoration_signature: str = "",
+    spc_decoration_exemptions: tuple[str, ...] | None = None,
 ) -> dict[str, object]:
     """Fetch prepared measurements, apply the scope's decoration calibre, compute features.
 
     SPC points pass through traditional OOS clipping before the time-scoped central band.
     Cache key = (prod_code, scope, start_date, end_date, snapshot_signature,
     product_revision, decision_signature, sheet_features_start_date, date_exclusion,
-    spc_point_policy, point_decoration_signature);
+    spc_point_policy, point_decoration_signature, spc_decoration_exemptions);
     resolved date exclusion invalidates the projection cache; adapters enforce it
     before this function receives measurements. ``_features_source`` is
     underscore-prefixed and therefore excluded from hashing (same pattern as
@@ -148,6 +149,10 @@ def fetch_decorated_features(
     normalized_scope = (scope or "").strip().lower()
     if normalized_scope not in _DATA_TYPE_FILTER_BY_SCOPE:
         raise ValueError(f"unknown decoration scope: {scope!r}")
+    spc_exemption_kwargs = (
+        {"exempt_param_name_contains": spc_decoration_exemptions}
+        if normalized_scope == SCOPE_SPC and spc_decoration_exemptions is not None else {}
+    )
     if sheet_features_start_date and normalized_scope != SCOPE_SPC:
         raise ValueError("A separate Sheet feature window is supported only for SPC")
     persist_shared_history = bool(
@@ -188,6 +193,7 @@ def fetch_decorated_features(
                 coverage_end=coverage_end,
                 product_revision=product_revision,
                 decision_signature=decision_signature,
+                **spc_exemption_kwargs,
             )
             persist_throughput_facts(
                 scope=normalized_scope,
@@ -230,6 +236,7 @@ def fetch_decorated_features(
                     coverage_end=coverage_end,
                     product_revision=product_revision,
                     decision_signature=decision_signature,
+                    **spc_exemption_kwargs,
                 )
                 persist_throughput_facts(
                     scope=normalized_scope,
@@ -264,6 +271,7 @@ def fetch_decorated_features(
         decision_signature=decision_signature,
         **({"sheet_features_start_date": sheet_features_start_date} if sheet_features_start_date else {}),
         **({"spc_point_policy": spc_point_policy} if normalized_scope == SCOPE_SPC else {}),
+        **({"spc_decoration_exemptions": spc_decoration_exemptions} if spc_exemption_kwargs else {}),
     )
     decoration_result = decorated_data.sheet_oos_decoration_result
     product_dir = resolve_product_resource_dir(prod_code, scope=normalized_scope)
@@ -283,6 +291,7 @@ def fetch_decorated_features(
             coverage_end=coverage_end,
             product_revision=product_revision,
             decision_signature=decision_signature,
+            **spc_exemption_kwargs,
         )
     elif spec_df.empty:
         logger.warning(

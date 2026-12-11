@@ -184,16 +184,17 @@ def test_station_classification_is_exclusive_even_for_the_same_parameter(
     spc_details = spc.get_spc_measurements(SpcQueryConfig(**window, data_type_filter="SPC"))
     assert set(zip(spc_details.step_id, spc_details.param_name)) == {
         (spc_station, "DSUM_L"), (spc_station, "DSUM_O"),
+        (aoi_station, "PPA_X"), (spc_station, "PPA_X"),
     }
     ctq_details = spc.get_spc_measurements(SpcQueryConfig(**window, data_type_filter="CTQ"))
-    assert list(zip(ctq_details.step_id, ctq_details.param_name)) == [(spc_station, "PPA_X")]
+    assert ctq_details.empty
     tt_details = tt.get_tt_details(AoiTtQueryConfig(**window))
     assert set(zip(tt_details.step_id, tt_details.tt_name)) == {
         (aoi_station, "DSUM_L"), (aoi_station, "DSUM_O"),
-        (aoi_station, "PPA_X"), (aoi_station, "NEW_PARAM"),
+        (aoi_station, "NEW_PARAM"),
     }
     tt_specs = tt.get_tt_spec_limits("M678")
-    assert list(zip(tt_specs.step_id, tt_specs.tt_name)) == [(aoi_station, "PPA_X")]
+    assert tt_specs.empty
 
 
 @pytest.mark.parametrize("scope", ["SPC", "CTQ"])

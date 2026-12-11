@@ -8,7 +8,7 @@ from typing import Protocol
 from src.inline_domain.application.shared.ooc_history_service import OocHistoryService
 from src.inline_domain.application.shared.oos_history_service import OosHistoryService, OosProductRead
 from src.inline_domain.core.monitor.excel_contract import ExcelAlarmReadError
-from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE, aoi_tt_station_mask
+from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE, aoi_tt_station_mask, spc_ppa_mask
 from src.shared_kernel.config import ConfigLoader
 
 
@@ -71,7 +71,11 @@ class ExcelAlarmReader:
         if not frame.empty and scope in {"aoi_tt", "spc", "ctq"}:
             # Reapply current station ownership without rewriting saved decisions.
             tt_station = aoi_tt_station_mask(frame["step_id"], ConfigLoader.get_aoi_tt_station_suffixes())
-            frame = frame.loc[tt_station if scope == "aoi_tt" else ~tt_station].copy()
+            ppa = spc_ppa_mask(frame["tt_name" if scope == "aoi_tt" else "param_name"])
+            if scope == "spc":
+                frame = frame.loc[~tt_station | ppa].copy()
+            else:
+                frame = frame.loc[(tt_station if scope == "aoi_tt" else ~tt_station) & ~ppa].copy()
         frame.attrs["refreshed_at"] = self._refresh_time(payload["refresh_meta"], scope, prod_code)
         return frame
 

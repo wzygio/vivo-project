@@ -207,7 +207,8 @@ def persist_sheet_oos_decoration_outcome(
             for value in exempt_param_name_contains or ()
             if value is not None and str(value).strip()
         }))
-        default_rows = release_exempt_parameter_flags(default_rows, parameter_column, exemptions)
+        if scope != "spc":
+            default_rows = release_exempt_parameter_flags(default_rows, parameter_column, exemptions)
         decision_columns = [*keys, DECISION_FLAG_COLUMN]
         # Import decisions from a pre-ledger detail sheet before initializing new keys.
         previous = read_workbook_sheet(path, sheet, preserve_text=True) if sheet_names and sheet in sheet_names else pd.DataFrame()
@@ -221,6 +222,8 @@ def persist_sheet_oos_decoration_outcome(
         additions = len(ledger) != len(decisions)
         decisions = ledger
         merged = merge_detail_with_decoration_flags(detail_df, decisions, keys)
+        if scope == "spc":
+            merged = release_exempt_parameter_flags(merged, parameter_column, exemptions)
         detail_signature = hashlib.sha256(
             merged.to_json(orient="split", date_format="iso", index=False).encode("utf-8")
         ).hexdigest()

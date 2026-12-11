@@ -87,6 +87,7 @@ def test_prepare_decorated_data_clips_points_and_recomputes_sheet_features(tmp_p
         prod_code="Z571",
         scope="spc",
         product_dir=product_dir,
+        spc_decoration_exemptions=(),
     )
 
     assert not (product_dir / "spc_sheet_oos_detail.xlsx").exists()
@@ -94,6 +95,18 @@ def test_prepare_decorated_data_clips_points_and_recomputes_sheet_features(tmp_p
     assert result.sheet_oos_decoration_result.decoration_sheet == "Z571"
     assert result.raw_measurements_df["param_value"].max() < 6.0
     assert result.sheet_features_df["sheet_max"].iloc[0] < 6.0
+
+
+def test_default_spc_exemption_preserves_ppa_values_and_oos_detail(tmp_path: Path) -> None:
+    _write_flag_workbook(tmp_path, OOS_DECORATION_FILE_NAME, True)
+
+    result = prepare_decorated_data(
+        _raw_measurements(), _spec_limits(), "Z571", "spc", product_dir=tmp_path,
+    )
+
+    assert result.raw_measurements_df.param_value.tolist() == [8.0, 0.0]
+    assert result.sheet_oos_decoration_result.decoration_df.flag.tolist() == [False]
+    assert result.sheet_oos_decoration_result.decision_df.flag.tolist() == [True]
 
 
 def test_prepare_decorated_data_respects_flag_false_for_real_values(tmp_path: Path) -> None:

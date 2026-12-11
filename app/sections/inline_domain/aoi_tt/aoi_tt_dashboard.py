@@ -63,7 +63,7 @@ from src.inline_domain.core.shared.sheet_oos_alerts import (
     build_sheet_oos_alerts,
     previous_iso_week_range,
 )
-from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask
+from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask, spc_ppa_mask
 from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
     SheetOosDecorationReadError,
     load_sheet_oos_decoration,
@@ -523,10 +523,9 @@ def build_aoi_tt_sheet_oos_alerts(
     """构建单片异常预警展示表：上一 ISO 周内 flag=FALSE 的明细，中文列、按时间倒序。"""
     if decoration_df is None or decoration_df.empty:
         return pd.DataFrame(columns=AOI_TT_ALERT_OUTPUT_COLUMNS)
+    stations = aoi_tt_station_mask(decoration_df["step_id"], ConfigLoader.get_aoi_tt_station_suffixes())
     alerts = build_sheet_oos_alerts(
-        decoration_df.loc[aoi_tt_station_mask(
-            decoration_df["step_id"], ConfigLoader.get_aoi_tt_station_suffixes(),
-        )],
+        decoration_df.loc[stations & ~spc_ppa_mask(decoration_df["tt_name"])],
         time_column="start_time",
         reference_date=reference_date,
     )

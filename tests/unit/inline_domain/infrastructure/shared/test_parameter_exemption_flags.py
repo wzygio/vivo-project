@@ -102,16 +102,38 @@ def test_aoi_rs_lot_and_sheet_exempt_details_are_released(
         assert pd.read_excel(result.decoration_path,sheet_name="M")["flag"].tolist()==[False,False]
 
 
-@pytest.mark.parametrize("scope,column,expected", [("aoi_tt","tt_name",False),("aoi_rs","rs_code",False),("spc","param_name",True)])
-def test_ooc_persistence_applies_exemptions_only_to_aoi(
+@pytest.mark.parametrize("scope,column,expected", [
+    ("aoi_tt", "tt_name", True), ("aoi_rs", "rs_code", True),
+    ("spc", "param_name", False), ("ctq", "param_name", True),
+])
+def test_spc_ooc_exemption_is_independent_of_other_scopes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scope: str, column: str, expected: bool,
 ) -> None:
-    monkeypatch.setattr(ConfigLoader,"get_auto_decoration_param_exemptions",lambda:["PPA"])
+    monkeypatch.setattr(ConfigLoader, "get_auto_decoration_param_exemptions", lambda: [])
+    monkeypatch.setattr(ConfigLoader, "get_spc_decoration_param_exemptions", lambda: ("ppa",))
     detail=pd.DataFrame([dict(prod_code="M",step_id="100",sheet_id="S1",**{column:"PPA_X"})])
     result=persist_ooc_facts(scope=scope,prod_code="M",detail_df=detail,key_columns=list(detail.columns),
                              product_dir=tmp_path,coverage_start=pd.Timestamp("2026-09-01"),coverage_end=pd.Timestamp("2026-09-02"))
     assert bool(result.iloc[0]["flag"]) is expected
     assert bool(pd.read_excel(tmp_path/f"{scope}_sheet_ooc_decoration.xlsx",sheet_name="M").iloc[0]["flag"]) is expected
+
+
+@pytest.mark.parametrize("kind", ["oos", "ooc"])
+def test_spc_effective_exemption_preserves_manual_true_and_delete(tmp_path, kind):
+    keys = ["prod_code", "step_id", "param_name", "sheet_id"]
+    detail = pd.DataFrame([("M", "100", "PPA_X", "S1"), ("M", "100", "ppa_Y", "S2")], columns=keys)
+    filename = f"spc_sheet_{kind}_decoration.xlsx"
+    path = tmp_path / filename
+    detail.assign(flag=[True, "Delete"]).to_excel(path, sheet_name="M__flags", index=False)
+    kwargs = dict(product_dir=tmp_path, detail_df=detail, file_name=filename, sheet_name="M",
+                  key_columns=keys, scope="spc", alarm_type=kind, parameter_column="param_name")
+
+    exempt = persist_sheet_oos_decoration_outcome(**kwargs, exempt_param_name_contains=("ppa",))
+    assert exempt.decoration_df.flag.tolist() == [False, "Delete"]
+    assert pd.read_excel(path, sheet_name="M").flag.tolist() == [False, "Delete"]
+    assert pd.read_excel(path, sheet_name="M__flags").flag.tolist() == [True, "Delete"]
+    restored = persist_sheet_oos_decoration_outcome(**kwargs, exempt_param_name_contains=())
+    assert restored.decoration_df.flag.tolist() == [True, "Delete"]
 
 
 @pytest.mark.parametrize("scope", ["aoi_tt", "aoi_rs"])

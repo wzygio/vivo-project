@@ -246,7 +246,7 @@ OOC 工作簿存在或其中 `flag=True`，不代表测量值已经被拉回 UCL
 
 ### 7.2 SPC 与 CTQ：Sheet OOS 点位修饰
 
-SPC 采用布尔决策，旧 Delete 兼容为 False；`core/spc` 先编排传统 OOS 修饰，再执行默认于 2026-10-05 至当天生效的中央规格区间专用修饰，详见 [SPC 专用点位修饰](../spc/rules-spc-point-decoration.md)。以下三态动作描述 CTQ 等传统 Sheet 口径及传统截断算法；不能据此认定 SPC 窗口内仅修饰真正 OOS 点。
+SPC 先执行传统 OOS 修饰，再在配置窗口内执行中央规格区间修饰。两阶段共同遵守 SPC 参数豁免，显式 Delete 优先排除点位。详见 [SPC 专用点位修饰](../spc/rules-spc-point-decoration.md)。
 
 1. 先从未做报表修饰的测量数据计算 Sheet 特征，筛选 `sheet_max > USL` 或
    `sheet_min < LSL` 的候选 Sheet；等于规格线不算越规。
@@ -278,8 +278,7 @@ OOS 点位修饰可能间接改变均值，但这不等于另有 OOC 自动修�
   `cpm_replacement` 覆盖对应能力值。此处不支持 Sheet OOS 的 `Delete` 动作。
 - 已保存且满足 `1.33 < replacement < 1.4` 的替换值继续复用；缺失或越界时随机生成
   1.331～1.399 的三位小数并由持久化流程保存。此机制不是点位截断使用的稳定哈希。
-- 当前配置中参数名包含 `PPA` 的项不计算 CPK/CPM；这是能力计算准入规则，
-  不表示 SPC/CTQ 的 Sheet OOS 引擎也具有同名豁免。
+- 当前配置中参数名包含 `PPA` 的项不计算 CPK/CPM。SPC 点位修饰豁免由独立配置控制。
 
 实现：[cpk_decoration.py](../../../../src/inline_domain/core/spc/cpk_decoration.py)、
 [capability_decoration_service.py](../../../../src/inline_domain/application/spc/capability_decoration_service.py)。
@@ -294,11 +293,6 @@ OOS 点位修饰可能间接改变均值，但这不等于另有 OOC 自动修�
 - 三态动作来自 **OOS** 修饰流程：匹配的 `False` 保留原值、`Delete` 剔除行，
   `True` 执行截断。当前函数在有可匹配规格处理的路径上应用这些动作；完全无 UCL
   规格时直接返回原明细，不执行该路径的三态处理。
-- `auto_decoration.exempt_param_name_contains` 当前为 `PPA`，对 `tt_name` 做
-  大小写不敏感的普通文本包含匹配。命中且非 `Delete` 的 OOS/OOC 产品明细
-  直接生成并保存 `flag=False`，使数值保留与报警读取一致；`Delete` 优先。
-  人工 `__flags` 台账保持原样，取消配置后重新依据人工决策生成明细。
-  豁免配置进入报表缓存键和明细刷新签名，配置变化不等待刷新 TTL。
 - OOC 台账记录 `tt_qty > UCL` 且未超过 USL 的原始明细，单独用于报警过滤。
   编辑 OOC flag 不会直接改变 TT 图表数值。
 
@@ -323,8 +317,6 @@ Particle Size 的 S/M/L/H 按比例生成属于另一个数据生成步骤，见
 - 决策键为产品、厂别、站点、RS Code、`chart_kind`、`point_id`；
   Lot 图的 point_id 为 lot_id，Sheet 图为 sheet_id，两个口径独立应用。
 - `True` 或无匹配决策默认截断，`False` 保留真实值，`Delete` 删除图点。
-  `rs_code` 包含 `PPA` 时按当前共享配置豁免截断；对应 OOS/OOC 产品明细
-  的有效 `flag` 生成为 `False`，`Delete` 优先，人工 `__flags` 台账保持原样。
   配置进入报表缓存键和明细刷新签名，启停时重建有效明细。
 - 数值修饰作用于服务构造的 Lot/Sheet 图点，不回写 RS 原始明细或快照。
   `MWD_RATIO` 是月周日趋势的规格类型，不属于这里的两个图点修饰入口。
@@ -389,7 +381,7 @@ Particle Size 的 S/M/L/H 按比例生成属于另一个数据生成步骤，见
 
 另有明确的**源校正例外**：[measurement_correction.py](../../../../src/inline_domain/core/shared/measurement_correction.py)
 在共享测量快照写入前修正 PPA：M673 且 site 96～114 的 PPA 值减 5，其他 PPA 值减 1，
-两条规则互斥。这是源量测偏差校正，不由 OOS/OOC flag 控制，也不等于 AOI 的 PPA 截断豁免。
+两条规则互斥。这是源量测偏差校正，先于报表侧的 SPC 自动修饰豁免执行。
 
 ---
 

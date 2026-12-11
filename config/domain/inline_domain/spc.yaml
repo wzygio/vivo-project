@@ -12,6 +12,9 @@ spc:
     central_fraction: 0.5
     start_date: "2026-10-05"
     end_date: "today"
+    # SPC 自动修饰豁免，按不区分大小写的文本匹配。关闭中央区间后仍生效。
+    exempt_param_name_contains:
+      - "PPA"
   spc_cpk:
     # 周度预警的最小有效 Sheet 时间跨度（小时）；不影响 CPK/CPM 计算。
     # 恰好达到门槛可预警；0 取消最小时长限制，但起止时间仍须有效且顺序正确。

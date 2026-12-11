@@ -1,6 +1,6 @@
 # SPC 超规片与点位修饰规则
 
-核验日期：2026-11-03。本文负责 SPC 超规片判定、人工修饰决策、传统与专用点位修饰，以及它们与预警过滤的关系；能力公式由 [Cpk/Cpm 计算规则](rules-spc-cpk&cpm.md) 维护，页面预警筛选由 [SPC 数据流](data-flow-spc.md#54-组装全产品能力与单片预警) 维护。
+核验日期为 2026-12-11。本文负责 SPC 超规片判定、人工修饰决策、传统与专用点位修饰，以及它们与预警过滤的关系。能力公式见 [Cpk/Cpm 计算规则](rules-spc-cpk&cpm.md)，页面预警筛选见 [SPC 数据流](data-flow-spc.md#54-组装全产品能力与单片预警)。
 
 ## 1. 配置与执行顺序
 
@@ -13,6 +13,8 @@ spc:
     central_fraction: 0.5
     start_date: "2026-10-05"
     end_date: "today"
+    exempt_param_name_contains:
+      - "PPA"
 ```
 
 `enabled: false` 或旧配置没有该节时沿用传统 OOS 点位修饰。`central_fraction` 必须在 `(0, 1]` 内；日期必须为有效 `YYYY-MM-DD`，结束日期也支持 `today`。首尾日期均包含，结束日覆盖全天；`today` 按服务器当日解析。非法配置报错，不静默切回旧模式。
@@ -23,7 +25,7 @@ spc:
 原始点位 → 传统 OOS 修饰 → SPC 专用中央区间修饰 → 重算 Sheet 特征 → CPK/CPM
 ```
 
-第一阶段在全部允许参与报表的日期内，仅将越过原 USL/LSL 的点移入已有规格限内。第二阶段以第一阶段的输出为输入，只对配置日期内、仍越过目标限的点进一步修饰；双边规格使用中央区间，单边规格按第 2 节向规格内收缩已有的一侧。窗口外或专用规则关闭时只执行第一阶段。两个阶段均尊重 False/旧 Delete，不删点，不回写源快照。
+第一阶段在全部允许参与报表的日期内，将符合修饰条件且越过原 USL/LSL 的点移入已有规格限内。第二阶段以第一阶段的输出为输入，只处理配置日期内仍越过目标限的点。双边规格使用中央区间，单边规格按第 2 节向规格内收缩已有的一侧。窗口外或专用规则关闭时只执行第一阶段。两个阶段共用自动修饰豁免和人工决策。
 
 ### 1.1 超规片判定与明细
 
@@ -49,7 +51,7 @@ spc:
 
 人工决策按 `prod_code + step_id + param_name + sheet_id` 四列匹配，该组合下全部点位共用一个决策；`factory`、时间和点位名称不参与决策键。决策直接关联点位，不要求该组合当前仍在超规明细中。规格则按 `prod_code + step_id + param_name` 关联。
 
-SPC 使用布尔决策：`True` 允许自动修饰，`False` 保留原值；无匹配决策或旧记录 flag 为空时默认允许修饰。同键旧决策重复时执行端取最后一条；新上传拒绝重复键、空 flag 和 `Delete`，只接受 True/False 及受支持的兼容表示。旧工作簿中的 `Delete` 在 SPC 执行时按 False 兼容，不删除点位。该规则不同于其他 Inline 模块可能保留的三态删除语义。
+SPC 的 `True` 允许自动修饰，`False` 保留进入修饰前的值，`Delete` 从报表点位中排除匹配的 Sheet。无匹配决策或空 flag 时默认允许修饰。同键旧决策重复时执行端取最后一条。
 
 下载包含当前明细与独立决策台账，上传只更新决策台账，再经原修饰链路重算。人工决定是否允许修饰，不直接填写替换测量值；替换值由下面的稳定哈希规则确定。
 
@@ -70,8 +72,9 @@ upper = midpoint + span × r / 2
 | 窗口内，传统修饰后的点小于 lower | 第二阶段移入目标区间下侧：`lower + margin`。 |
 | 窗口内，传统修饰后的点位于 `[lower, upper]`，含边界 | 第二阶段保留第一阶段输出。 |
 | 窗口外或新规则关闭 | 只保留第一阶段传统修饰的输出。 |
-| `flag=False` 或 SPC 旧 `Delete` | 保留原值，优先于新旧自动修饰。 |
-| `flag=True`、空值或无匹配决策 | 允许修饰。 |
+| 显式 `Delete` | 排除匹配的报表点位，优先于自动修饰豁免。 |
+| `flag=False` 或命中 SPC 自动修饰豁免 | 两阶段均保留点位值。 |
+| `flag=True`、空值或无匹配决策，且未命中豁免 | 允许修饰。 |
 | 没有有限正跨度（含双方缺失、单边零限、反向或相等双边限） | 保留原点位。 |
 
 ### 单边规格的跨度与方向
@@ -135,10 +138,10 @@ Application 入口仍为 `application/shared/sheet_oos_decoration_service.py`、
 | 机制 | 配置或决策 | 作用 |
 |---|---|---|
 | SPC 点位修饰 | `spc.point_decoration` 与人工 Sheet `flag` | 决定点位是否改值，以及专用修饰的区间和日期。 |
-| 自动修饰参数豁免 | `auto_decoration.exempt_param_name_contains` | 当前用于 AOI_TT/AOI_RS，不自动扩展 SPC Sheet 修饰范围；具体规则由 [Sheet OOS 机制](../shared/rules-sheet-oos-decoration.md) 的“AOI 参数豁免与有效明细状态”维护。 |
+| SPC 自动修饰参数豁免 | `spc.point_decoration.exempt_param_name_contains` | 当前为 `PPA`，按 `param_name` 不区分大小写、按普通文本包含匹配。跳过两阶段点位修饰和能力值替换。SPC OOS／OOC 继续生成异常事实，产品明细的有效 `flag` 为 `False`，显式 `Delete` 优先，人工 `__flags` 决策保持原值。 |
 | SPC 能力计算豁免 | `spc.spc_cpk.exempt_param_name_contains` | 命中参数不计算 CPK/CPM，仍保留点位、Sheet 特征和指标供查询。 |
 | SPC 页面单片预警过滤 | `spc.sheet_oos_alerts.excluded_param_name_contains` | 从单片预警表及对应自动预警图排除命中参数，不修改 flag 或测量值。 |
 
 SPC 页面先取上一 ISO 周且 `flag=False` 的异常明细，再执行独立参数预警过滤。核验时过滤项为 `PPA`，按参数名普通文本、不区分大小写匹配。因此，即使 PPA 明细的 flag=False，也不显示该单片预警；常规查询仍可查看其数据。具体页面规则见 [预警组装](data-flow-spc.md#54-组装全产品能力与单片预警)。
 
-预警过滤不会反向改变 SPC 两阶段修饰；PPA 是否保留未修饰值仍由 SPC 自己的人工决策和修饰规则决定。CPK/CPM 能力台账修饰则发生在点位修饰和能力计算之后，不反向改写点位，详见 [能力明细与修饰规则](rules-spc-cpk&cpm-decoration.md)。
+PPA 继续归入 SPC。自 2026-12-11 起，PPA 豁免从 Inline 共享配置迁入 SPC，关闭中央区间或窗口未生效时仍豁免传统修饰。豁免进入 SPC 派生缓存和台账刷新签名，匹配的点保留进入报表修饰之前的值。入快照前的 [测量偏差校正](data-flow-spc.md#31-校正源测量偏差) 有独立规则。CPK/CPM 计算豁免和单片预警过滤继续按各自配置执行。

@@ -323,6 +323,7 @@ def build_spc_sheet_membership_policy_signature(product: str | None = None) -> s
         ConfigLoader.get_aoi_tt_station_suffixes(),
         repr(ConfigLoader.get_data_forward_policy()),
         repr(ConfigLoader.get_inline_data_exclusion()),
+        ConfigLoader.get_spc_decoration_param_exemptions(),
         str(rules.resolve()), stat.st_mtime_ns,
     )
     if product == "Z622":

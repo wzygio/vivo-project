@@ -10,23 +10,17 @@
 
 2026-10-10 补充：SPC 已启用可配置的中央规格区间修饰，显示日期 2026-10-05 至当天、比例服从 `central_fraction`。窗口内目标区间外的点即使未超出原 USL/LSL 也会修饰，False 保留；窗口外沿用传统 OOS。此专用规则及当前比例由 [SPC 点位修饰规则](../spc/rules-spc-point-decoration.md) 维护。AOI_RS 的厂别日期与 Sheet→Lot→周期规则见 [AOI_RS 专用修饰](../aoi_rs/rules-aoi-rs-special-decoration.md)。
 
-SPC 已改为布尔决策：点位直接关联规格与 flag，True 先按原规格执行传统修饰，再在日期窗口内按中央区间执行专用修饰；两个阶段均尊重 False 保留原值。SPC 执行顺序和专用规则归属 `core/spc/spc_point_decoration.py`，共享模块提供通用规格、决策和截回能力。旧 Delete 兼容为 False，新上传拒绝 Delete。完整历史点位仍供月周日分布图使用，SPC 报表仅计算上周一之后的完整 Sheet 特征及上一完整周能力。CTQ 等其他口径仍保留下述三态处理；SPC 具体链路见 [SPC 数据链路](../spc/data-flow-spc.md)。
+SPC 点位直接关联规格与 flag。符合条件的 True 点位先执行传统修饰，再在日期窗口内执行中央区间修饰。False 和命中自动修饰豁免的点位保留值，Delete 排除点位。完整历史点位仍供月周日分布图使用，SPC 报表仅计算上周一之后的完整 Sheet 特征及上一完整周能力。规则见 [SPC 点位修饰](../spc/rules-spc-point-decoration.md)。
 
 ## 1. 结论
 
 2026-11-03 起，共享 Sheet 点位截回支持仅有 USL 或 LSL 的规格：按已有规格限到零的距离计算 margin 跨度，只修饰越过实际存在的规格限的点，不把缺失侧补成零边界。`False` 保留和非 SPC 口径的 `Delete` 删除语义继续执行。SPC 两阶段的完整公式和无效跨度条件由 [SPC 单边规格规则](../spc/rules-spc-point-decoration.md#单边规格的跨度与方向) 维护；共享修饰规则版本进入 SPC/CTQ 和 Monitor 的派生缓存签名。
 
-### AOI 参数豁免与有效明细状态（2026-10-09）
+### SPC 参数豁免与有效明细状态
 
-`auto_decoration.exempt_param_name_contains` 作用于 AOI_TT 的 `tt_name` 和
-AOI_RS 的 `rs_code`，按普通文本、不区分大小写包含匹配。命中且未被显式
-`Delete` 的 OOS/OOC 产品明细在合并人工决策之后将有效 `flag` 设为 `False`，
-返回内存结果与保存到 Excel 的明细一致。报警读取器按明细 `flag=False`
-统计，无须在读取时重新判断参数豁免。
+`spc.point_decoration.exempt_param_name_contains` 当前包含 `PPA`。SPC OOS/OOC 合并人工决策后，按名称匹配将产品明细的有效 `flag` 设为 `False`，显式 `Delete` 优先。人工 `<产品>__flags` 保留原决策，移除豁免后恢复以该决策生成明细。配置进入报表缓存键和明细刷新签名。
 
-此覆盖不回写人工 `<产品>__flags` 决策。取消豁免后，明细重新按原人工决策
-或默认 `True` 生成。配置内容进入报表缓存键和明细刷新签名，启停配置时
-及时刷新；显式 `Delete` 优先。该规则不扩展 SPC/CTQ 的 Sheet OOS 豁免范围。
+AOI_TT 和 AOI_RS 的可选豁免输入仍由各自服务处理。当前共享配置已移出 `PPA`。
 
 具体模块行为见 [Inline 当前规则](overview-inline.md#7-各子模块修饰逻辑)。
 

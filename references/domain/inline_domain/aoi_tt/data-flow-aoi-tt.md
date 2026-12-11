@@ -84,9 +84,9 @@ AOI_TT 属于“越小越好”指标，使用 USL 和 UCL 两条上限作为图
 
 ### 4.3 TT 参数识别
 
-自 2026-12-04 起，读取 [AOI_TT 配置](../../../../config/domain/inline_domain/aoi_tt.yaml) 的 `aoi_tt.station_suffixes`，默认包含 `"20"`。对 `step_id` 去除首尾空白并统一大写，命中任一后缀就归为 AOI_TT。站点归属优先于目录 `data_type`，不读取参数名或规格类型作分类。
+读取 [AOI_TT 配置](../../../../config/domain/inline_domain/aoi_tt.yaml) 的 `aoi_tt.station_suffixes`，默认包含 `"20"`。对 `step_id` 去除首尾空白并统一大写后匹配后缀。自 2026-12-11 起，参数名包含 `PPA` 的量测直接归为 SPC。其余量测的站点后缀优先于目录 `data_type`。
 
-AOI_TT 明细读取归类后的站点量测，按产品、站点和参数关联 USL/UCL。缺少规格时仍可展示测量数据。SPC 和 CTQ 制备排除 AOI_TT 站点；其他站点使用目录类型。比如 M626 / OLED / `21320` 下的 `DSUM_L`、`DSUM_O` 即使目录标为 SPC，仍归 AOI_TT。Z622 沿用该分类，监控工作簿仍维护原始量测范围。
+AOI_TT 明细读取归类后的站点量测，按产品、站点和参数关联 USL/UCL。缺少规格时仍可展示测量数据。比如 M626 / OLED / `21320` 下的 `DSUM_L`、`DSUM_O` 归 AOI_TT。Z622 沿用该分类，监控工作簿仍维护原始量测范围。
 
 周报、单片预警读取和粒径输入沿用当前站点归属。分类配置进入派生结果的缓存或发布签名。页面的站点与 Code 名称候选由归类后的明细产生。
 

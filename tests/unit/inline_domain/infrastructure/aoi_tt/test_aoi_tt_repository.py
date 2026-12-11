@@ -95,7 +95,7 @@ def test_aoi_tt_repository_projects_only_aoi_tt_stations_from_shared_raw_data() 
 
 
 @pytest.mark.parametrize("parameter", ["PPA_B_X", "offset_ppa_y", " Ppa "])
-def test_parameter_name_does_not_override_tt_station(parameter: str) -> None:
+def test_ppa_is_excluded_from_tt_station_details_and_specs(parameter: str) -> None:
     raw = pd.DataFrame([
         _tt_fact(param_name=parameter, param_value=20),
         _tt_fact(param_name="TDSUM", param_value=10),
@@ -111,8 +111,8 @@ def test_parameter_name_does_not_override_tt_station(parameter: str) -> None:
     details = repository.get_tt_details(_query())
     limits = repository.get_tt_spec_limits("Z517")
 
-    assert details.tt_name.tolist() == [parameter, "TDSUM"]
-    assert limits.tt_name.tolist() == [parameter, "TDSUM"]
+    assert details.tt_name.tolist() == ["TDSUM"]
+    assert limits.tt_name.tolist() == ["TDSUM"]
 
 
 @pytest.mark.parametrize("factory", ["ARRAY", "OLED", "TP"])
@@ -135,8 +135,9 @@ def test_null_spec_types_do_not_turn_other_stations_into_tt(factory: str) -> Non
     details = repository.get_tt_details(_query())
     limits = repository.get_tt_spec_limits("Z517")
 
-    assert list(zip(details.step_id, details.tt_name)) == [("11620", name) for name in names]
-    assert list(zip(limits.step_id, limits.tt_name)) == [("11620", name) for name in names]
+    expected = [("11620", name) for name in names if name != "PPA_B_X"]
+    assert list(zip(details.step_id, details.tt_name)) == expected
+    assert list(zip(limits.step_id, limits.tt_name)) == expected
     pd.testing.assert_frame_equal(raw, original)
 
 

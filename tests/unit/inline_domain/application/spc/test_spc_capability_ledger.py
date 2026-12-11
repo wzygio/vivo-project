@@ -39,6 +39,23 @@ def test_raw_calculation_cannot_create_page_alerts(metric):
 
 
 @pytest.mark.parametrize("metric", ["cpk", "cpm"])
+def test_decoration_exemption_bypasses_metric_replacement_without_skipping_calculation(metric, tmp_path):
+    calculated = computed(metric)
+    decision = calculated.assign(flag=True, **{f"{metric}_replacement": 1.35})
+    port = SimpleNamespace(
+        load_capability_decoration=lambda *args, **kwargs: decision,
+        persist_capability_decoration=lambda *args, **kwargs: pytest.fail("Unexpected workbook write"),
+    )
+    kwargs = dict(period_capability_df=calculated, product_dir=tmp_path, persist_files=False,
+                  metric=metric, reference_date=REFERENCE, decoration_port=port)
+
+    assert prepare_capability_decoration(**kwargs, spc_decoration_exemptions=()).period_capability_df[metric].tolist() == [1.35]
+    exempt = prepare_capability_decoration(**kwargs, spc_decoration_exemptions=("cd",))
+    assert exempt.period_capability_df[metric].tolist() == [.9]
+    assert exempt.decoration_df.flag.tolist() == [True]
+
+
+@pytest.mark.parametrize("metric", ["cpk", "cpm"])
 def test_same_week_saved_lifecycle_matches_page_and_monitor(metric, tmp_path):
     path = tmp_path / "capability.xlsx"
     sheet = "M626" if metric == "cpk" else "M626_cpm"

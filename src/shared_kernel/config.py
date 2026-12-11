@@ -607,6 +607,20 @@ class ConfigLoader:
         return fraction, start, end
 
     @classmethod
+    def get_spc_decoration_param_exemptions(cls) -> tuple[str, ...]:
+        """Read the SPC decoration exemption independently of the central-band switch."""
+        spc = cls.load_domain_config("inline_domain", "spc").get("spc", {})
+        if not isinstance(spc, dict):
+            raise ValueError("spc must be a mapping")
+        section = spc.get("point_decoration", {})
+        if not isinstance(section, dict):
+            raise ValueError("spc.point_decoration must be a mapping")
+        values = section.get("exempt_param_name_contains", [])
+        if not isinstance(values, list) or any(not isinstance(value, str) or not value.strip() for value in values):
+            raise ValueError("spc.point_decoration.exempt_param_name_contains must be a list of nonempty strings")
+        return tuple(sorted({value.strip().casefold() for value in values}))
+
+    @classmethod
     def get_spc_period_box_source(cls) -> str:
         """Read the SPC capability period boxplot sample source from the inline domain config."""
         try:

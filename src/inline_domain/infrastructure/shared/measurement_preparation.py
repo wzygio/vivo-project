@@ -13,7 +13,7 @@ import logging
 import pandas as pd
 from dateutil.relativedelta import relativedelta
 
-from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask
+from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask, spc_ppa_mask
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.inline_domain.application.ports.measurement_snapshot import (
     MainProcessHistoryPort,
@@ -231,21 +231,24 @@ class InlineMeasurementPreparationRepository:
         self, measurements: pd.DataFrame, config: SpcQueryConfig,
     ) -> pd.DataFrame:
         target = (config.data_type_filter or "ALL").upper()
+        ppa = spc_ppa_mask(measurements["param_name"])
         tt_station = aoi_tt_station_mask(
             measurements["step_id"], ConfigLoader.get_aoi_tt_station_suffixes(),
-        )
+        ) & ~ppa
         if target in {"AOI", "AOI_TT"}:
             return measurements.loc[tt_station].assign(data_type="AOI")
 
-        non_tt = measurements.loc[~tt_station]
+        non_tt = measurements.loc[~tt_station & ~ppa]
         if non_tt.empty:
             classified = non_tt.assign(data_type="UNKNOWN")
         else:
             classified = self._classify_catalog_measurements(non_tt, config.prod_code, target)
+        groups = [classified]
+        if target in {"ALL", "SPC"} and ppa.any():
+            groups.append(measurements.loc[ppa].assign(data_type="SPC"))
         if target == "ALL" and tt_station.any():
-            return pd.concat([classified, measurements.loc[tt_station].assign(data_type="AOI")],
-                             ignore_index=True)
-        return classified
+            groups.append(measurements.loc[tt_station].assign(data_type="AOI"))
+        return pd.concat(groups, ignore_index=True) if len(groups) > 1 else classified
 
     def _classify_catalog_measurements(
         self, measurements: pd.DataFrame, product: str, target: str,

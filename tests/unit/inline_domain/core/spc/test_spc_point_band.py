@@ -77,6 +77,20 @@ def test_manual_preservation_has_priority_over_band(flag):
     assert result.param_value.tolist() == ([] if flag == "Delete" else [3., 11.])
 
 
+@pytest.mark.parametrize("policy", [None, POLICY])
+def test_spc_exempt_parameter_bypasses_both_point_passes_and_honors_delete(policy):
+    source = points([11., 9., 12., 13., 11.])
+    source.loc[:3, "param_name"] = "pPa_X"
+    limits = pd.concat([specs(), specs().assign(param_name="pPa_X")], ignore_index=True)
+    decisions = source.iloc[[0, 2]][OOS_KEY_COLUMNS].assign(flag=[True, "Delete"])
+    result = apply_spc_point_decoration(
+        source, limits, decisions, point_policy=policy, exempt_param_name_contains=("PPA",),
+    )
+    assert result.site_name.tolist() == ["P0", "P1", "P4"]
+    assert result.param_value.iloc[:2].tolist() == [11., 9.]
+    assert result.param_value.iloc[2] < 10.
+
+
 @pytest.mark.parametrize("lower,upper", [(None, None), (10., 2.), (2., 2.), (2., float("inf"))])
 def test_invalid_double_sided_spec_does_not_change_values(lower, upper):
     source = points([3., 11.])

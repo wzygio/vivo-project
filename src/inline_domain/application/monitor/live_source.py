@@ -59,11 +59,12 @@ class LiveMonitorSource:
         scopes = tuple(scopes)
         policy = ConfigLoader.get_inline_data_exclusion()
         point_policy = ConfigLoader.get_spc_point_decoration_policy() if "spc" in scopes else None
+        exemptions = ConfigLoader.get_spc_decoration_param_exemptions() if "spc" in scopes else ()
         station_suffixes = ConfigLoader.get_aoi_tt_station_suffixes()
         return (
             f"live-v6-single-sided-point-band:{SPC_POINT_DECORATION_SIGNATURE}:"
             f"{PARAM_CLASSIFICATION_SIGNATURE}:{station_suffixes!r}:{','.join(sorted(scopes))}:"
-            f"{self._signature_provider(products)}:{policy!r}:{point_policy!r}"
+            f"{self._signature_provider(products)}:{policy!r}:{point_policy!r}:{exemptions!r}"
         )
 
     def read_payload(
