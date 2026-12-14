@@ -22,6 +22,13 @@ from api.anomaly.limits import BoundedReads, RateLimit, ReadBusy, ReadTimeout
 from api.anomaly.query import AllSourcesUnavailable, ForbiddenQuery, InvalidQuery, resolve_query
 
 
+REQUIRED_QUERY_ROUTES = {
+    ("GET", "/api/v1/sheet-anomalies"),
+    ("GET", "/api/v1/yield-traces"),
+    ("POST", "/api/v1/quality-traces/query"),
+}
+
+
 def create_app(*, service: Any = None, trace_service: Any = None, clients_provider: Callable = load_clients,
                quality_service: Any = None,
                enabled_products: Callable | None = None, clock: Callable | None = None,
@@ -118,7 +125,8 @@ def create_app(*, service: Any = None, trace_service: Any = None, clients_provid
     @app.get('/health/ready', include_in_schema=False)
     def ready() -> dict[str, str]:
         try:
-            if not clients_provider() or not enabled_products():
+            routes = {(method, route.path) for route in app.routes for method in getattr(route, "methods", ())}
+            if not REQUIRED_QUERY_ROUTES <= routes or not clients_provider() or not enabled_products():
                 raise ValueError('Configuration unavailable')
         except (ValueError, OSError, TypeError):
             raise HTTPException(503, 'service_unavailable') from None

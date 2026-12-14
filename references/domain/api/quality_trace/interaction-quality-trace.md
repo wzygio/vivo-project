@@ -1,26 +1,69 @@
 # 统一追溯 API 与报表
 
-适用于 ID 超规和趋势超规历史查询。追溯服务按产品和明确的目标 ID 工作，线上请求仅读取已发布结果和成员索引。入库预警、选片规则及来源回链均由可选的 Skill 入库流程处理。
+核对日期为 2026-12-14。本文维护调用契约、部署和故障处理。功能范围、数据来源和证据规则见[不良追溯整体框架](../../quality_trace_domain/history/overview-quality-trace.md)。
+
+## 接口与启动变更
+
+| 使用场景 | 当前行为 |
+| --- | --- |
+| 只知道 Lot 或 Sheet | 可直接提交编号，省略 `product` 时在授权产品内查询。报表已移除手工型号筛选 |
+| 只排查部分来源 | 新增 `modules`，可单选或多选。先筛选再读数据，保留原有 `factors` 参数 |
+| 默认查询 | 省略 `sections` 和 `modules`，由服务端选择有权限的项目与模块。返回实际查询范围 |
+| 同号涉及多个产品 | `matches` 和 `coverage` 都带产品，事件按产品保留，命中输入按类型和原编号去重 |
+| 只更新 API | 原 `start_anomaly_api.cmd` 已更名为 `start_api.cmd`，一次重启同一主机上的三条查询路由 |
+| 同时更新 API 和页面 | `start_streamlit.bat` 调用统一入口后重启报表。同机部署支持核验已有项目凭证 |
 
 ## 使用入口
 
-- 在现有报表门户“自动预警”下打开“不良追溯分析”。批量输入时选择产品，将 Lot 和 Sheet 分栏粘贴，使用换行、逗号或空白分隔。可以只查一种 ID。单产品每次最多 1,000 个不同的 ID。
-- 文件入口支持不超过 2 MiB 的未加密 CSV 或单工作表 XLSX，最多 10,000 行、64 列。建议使用 `product,lot_id,sheet_id` 表头，编号用文本保存。可以指定文件首行是否为列名，映射已有列或在页面上指定产品。单列文件须指定类型。文件在 Streamlit 进程内解析，预览行号和重复项，先修正错误再提交。只有产品、类型化 ID 和查询条件会传给 API。
+- 在现有报表门户“自动预警”下打开“不良追溯分析”。在“查询项目”选择全部、ID 超规或趋势关联，在“追溯模块”多选需要排查的模块。留空时查询所有适用且获授权的模块。批量输入时将 Lot 和 Sheet 分栏粘贴，使用换行、逗号或空白分隔。可以只查一种 ID。每次请求最多 1,000 个不同的 ID。
+- 文件入口支持不超过 2 MiB 的未加密 CSV 或单工作表 XLSX，最多 10,000 行、64 列。建议使用 `product,lot_id,sheet_id` 表头，编号用文本保存。可以指定文件首行是否为列名，映射已有列。产品列可选，指定型号的行按型号分组查询，缺少型号的行合并查询全部授权且启用的产品。单列文件须指定类型。文件在 Streamlit 进程内解析，预览行号和重复项，先修正错误再提交。只有产品、类型化 ID 和查询条件会传给 API。
 - 在[独立 Skill](../../../../skills/trace-id-history/SKILL.md)中直接输入 ID，或显式要求按入库超规追溯。后一种方式先调用[入库追溯 GET](../yield_trace/interaction-yield-trace-api.md)，按产品提取 Lot 和 Sheet，随后批量 POST。筛选日期及厂别只限定入库来源。无目标时不提交空查询。两段各自的覆盖、失败与原预警引用由 Skill 保留。任何直查路径都无需 Yield 权限。
 
 ## 部署与授权
 
-[API 主机](../anomaly/interaction-sheet-anomaly-api-deployment.md)注册新路由。部署代码和重启现有 API 后路由才在该实例上生效。Streamlit 服务进程需设置 `VIVO_TRACE_API_URL`（主机根地址，不含 `/api/v1`）和 `VIVO_TRACE_API_KEY`。使用仅覆盖所有页面使用者共同授权范围的专用凭证。Skill 用各自的调用方凭证。远程连接使用 HTTPS 或受保护的内网通道。密钥不进入浏览器、命令行、业务配置或导出文件。
+[API 主机](../anomaly/interaction-sheet-anomaly-api-deployment.md)注册新路由。[start_api.cmd](../../../../start_api.cmd) 统一重启三个查询接口。[start_streamlit.bat](../../../../start_streamlit.bat) 先调用该入口，再重启报表。更新页面代码后如仍显示旧的“产品型号”控件，应检查 8503 的进程启动时间并重新加载页面。
 
-鉴权沿用 `X-API-Key`。按启用产品、调用方产品、厂别和子域限制读取。Step1 使用 `SPC`、`AOI_TT`、`AOI_RS`、`Q-Time`。Step2 使用前三者及显式分配的 `IQC_LIFETIME`、`IQC_MATERIAL`，两项 IQC 还要求 OLED 厂别，均未加入默认授权。每个请求的步骤至少须有一项获授权因子。未授权或来源失效不得回退到本地原始数据。
+### 重启和就绪检查
+
+| 入口 | 执行过程 |
+| --- | --- |
+| `start_api.cmd --no-pause` | 调用[托管启动脚本](../../../../api/anomaly/start_anomaly_api.ps1)，验证部署、停止原受管进程、确认端口释放，启动并核对新实例。双击时可省略参数以保留窗口 |
+| `start_streamlit.bat` | 先通过 `call` 复用上述命令，再运行 [Streamlit 重启脚本](../../../../tools/restart_streamlit.ps1)。两项都会尝试，任一失败返回非零，两项都失败时返回报表退出码 |
+
+[API 就绪检查](../../../../api/anomaly/main.py)通过 `GET /health/ready` 核对凭证配置、启用产品和下列请求方法与路径。任一路由缺失时返回 503。`GET /health/live` 只表示进程仍可响应。巡检和邮件任务不属于这三条 HTTP 查询路由。
+
+| 方法与路径 | 用途 |
+| --- | --- |
+| `GET /api/v1/sheet-anomalies` | 查询已发布的异常明细 |
+| `GET /api/v1/yield-traces` | 可选的入库预警和选片来源 |
+| `POST /api/v1/quality-traces/query` | 按 ID 统一追溯，直查不依赖前两个接口 |
+
+API 重启会短暂中断请求，原分页游标失效。报表重启会清空原页面会话。就绪检查不读取业务数据，仍需实际提交查询核对权限与覆盖。完整流程见[部署与恢复](../anomaly/interaction-sheet-anomaly-api-deployment.md)。
+
+### 报表和 Skill 的凭证
+
+[报表客户端](../../../../app/sections/quality_trace_domain/history/client.py)支持两种连接方式。
+
+1. 显式配置 `VIVO_TRACE_API_URL`（主机根地址，不含 `/api/v1`）和 `VIVO_TRACE_API_KEY`。任一变量存在时只能使用这对配置，缺项、空值、鉴权失败均不会改用项目凭证。
+2. 两项都未设置时，同机报表使用页面初始化从项目 `.env` 加载的 `API_KEY`。先核对当前用户的部署配置、凭证摘要、本项目状态与监听进程归属，仅向 `127.0.0.1` 上已核验的端口提交。服务未运行、凭证不匹配或状态无效时不发送请求。可先查看 API 启动结果，再检查项目凭证或显式配置是否成对。
+
+报表凭证需限定在所有页面使用者的共同授权范围。Skill 用各自的调用方凭证。远程连接使用 HTTPS 或受保护的内网通道。密钥不进入浏览器、命令行、业务配置或导出文件。
+
+请求头使用 `X-API-Key`。按启用产品、调用方产品、厂别和子域限制读取。两项 IQC 模块都要求单独授权及 OLED 厂别权限。默认范围不含未授权模块。显式指定无权访问的产品、厂别或模块时整次拒绝。未授权或来源失效不得回退到本地原始数据。
+
+[独立 Skill 的命令行和桌面工具](../../../../skills/trace-id-history/SKILL.md)仅从 `SKILL.md` 同目录下的 `.env` 读取 `API_URL` 和 `API_KEY`。分发包预设内网地址，密钥留空供使用者填写。Skill 不读取 Windows 用户环境变量或服务部署凭证。Streamlit 报表独立使用上面的服务端配置。
 
 ## HTTP 契约
 
-`POST /api/v1/quality-traces/query` 使用 JSON 请求体和 Content-Length，最大 2 MiB。示例请求如下。
+[请求与响应模型](../../../../api/quality_trace/schemas.py) · [授权与结果校验](../../../../api/quality_trace/router.py)
+
+### 按需选择项目和模块
+
+`POST /api/v1/quality-traces/query` 使用 JSON 请求体，需提供 `Content-Length`，最大 2 MiB。下面的请求同时查询 SPC 与 AOI_TT 的 ID 超规和趋势关联。
 
 ~~~json
 {
-  "product": "Z517",
+  "modules": ["SPC", "AOI_TT"],
   "sections": ["id_history", "trend_history"],
   "lot_ids": ["L3Z66900T"],
   "sheet_ids": ["L3Z66900T19", "L3Z66900T20"],
@@ -28,21 +71,57 @@
 }
 ~~~
 
-- `sections` 至少选择一项。两类 ID 的并集非空，值为字符串，保留前导零。两类数组不会建立父子关系。手动传入的 Lot 不自动补片。只传 Lot 时，趋势项标记 `not_applicable / sheet_required`。
-- 可选 `factors` 指定因子。ID 项为 `SPC-OOS`、`SPC-OOC`、`AOI_TT-OOS`、`AOI_TT-OOC`、`AOI_RS-OOS`、`AOI_RS-OOC`、`Q-Time-ARRAY`、`Q-Time-OLED`。趋势项为 `SPC-CPK`、`SPC-CPM`、`AOI_TT-TREND`、`AOI_RS-TREND`、`IQC-LIFETIME`、`IQC-MATERIAL`。
+- `product` 可选。指定时只查该产品，省略或为 `null` 时，服务端按启用顺序查询所有获授权的产品，无需先通过入库接口取号。响应中 `meta.product` 为请求型号或 `null`，`meta.products` 列出实际查询范围。命中和覆盖明细各自携带 `product`。同号在多产品命中时保留各自事件，未命中时不推定所属型号。
+- `sections` 为查询项目，省略时自动选择适用项目，显式指定时至少一项。`modules` 为模块数组，省略或 `[]` 时查询项目下全部已授权的适用模块。两项与 `factors` 共同限定实际读取范围。`meta.sections`、`meta.modules` 给出有效选择。只查某一模块时可直接传入例如 `{"lot_ids":["L3Z66900T"],"modules":["Q-Time"]}`，自动限定为 ID 超规。只查趋势时指定 Q-Time 等不兼容组合返回 422。
+- 两类 ID 均使用字符串，保留前导零。两类数组不会建立父子关系。手动传入的 Lot 不自动补片。只传 Lot 时，趋势项标记 `not_applicable / sheet_required`。
+- 每个请求按类型去重后合计 1 至 1,000 个 ID。Lot 和 Sheet 同号时分别计数。禁止混入入库缺陷筛选等未知字段。
+- `factors` 可进一步限定具体因子。模块名称与因子名称区分大小写。IQC 模块用下划线，因子用连字符。
+
+| `modules` | `id_history` 可选因子 | `trend_history` 可选因子 |
+| --- | --- | --- |
+| `SPC` | `SPC-OOS`、`SPC-OOC` | `SPC-CPK`、`SPC-CPM` |
+| `AOI_TT` | `AOI_TT-OOS`、`AOI_TT-OOC` | `AOI_TT-TREND` |
+| `AOI_RS` | `AOI_RS-OOS`、`AOI_RS-OOC` | `AOI_RS-TREND` |
+| `Q-Time` | `Q-Time-ARRAY`、`Q-Time-OLED` | — |
+| `IQC_LIFETIME` | — | `IQC-LIFETIME` |
+| `IQC_MATERIAL` | — | `IQC-MATERIAL` |
+
+例如只排查 SPC 周趋势，下面的请求不会读取其他模块及单片 OOS、OOC。
+
+```json
+{"sheet_ids":["L3Z66900T19"],"sections":["trend_history"],"modules":["SPC"]}
+```
+
+以下请求只查 Lot，保留默认范围。趋势项会提示缺少 Sheet。若只关心 ID 超规，可加 `"sections":["id_history"]`。
+
+```json
+{"lot_ids":["L3Z66A006"]}
+```
+
+### 日期、分页与统计
+
 - `history_factory`、`history_start`、`history_end` 限定前段厂别及显示日期闭区间。按事件日期、能力周周日、AOI 目标日、寿命批次日或材料检验日筛选。入库相关字段不属于此接口。
 - `limit` 默认 200，范围 1 至 500。`meta.has_more` 为真时保留原请求，加入 `cursor` 为 `meta.next_cursor`。`meta.version` 是本次可见事件与覆盖的摘要，`query_id` 标识同条件、同结果的查询，`contract_version` 为 `1`。游标绑定权限、条件和结果，410 表示须重新查询。
-- `summary` 针对完整查询。`event_count` 是事件明细数，包括线索，`matched_count` 为正式与回算命中的不同输入对象数，线索不计入命中对象。分步骤及因子查看 `official`、`replay`、`clue`。多批次不可直接累加为全局去重数。
-- `matches` 每项的 `matched_inputs` 保留产品内输入类型和原 ID，`entity_id` 保留直接超规的完整编号，`glass_ids` 仅列命中的 Glass。`coverage` 提供各项状态、原因、可核验窗口和已知缺口。窗口为空不代表全部历史都已覆盖。`meta.complete=false` 时仍可查看有效命中，应同时报告缺口。无控制限、未提供适用对象、无预警均不可推断产品合格。
+- `summary` 针对完整查询。`event_count` 是事件明细数，包括线索，`matched_count` 为正式与回算命中的不同输入对象数，按 ID 类型和编号跨产品去重，线索不计入命中对象。分步骤及因子查看 `official`、`replay`、`clue`。多批次不可直接累加为全局去重数。
+- `matches` 每项的 `matched_inputs` 保留产品内输入类型和原 ID，`entity_id` 保留直接超规的完整编号，`glass_ids` 仅列命中的 Glass。`coverage` 按产品和因子提供各项状态、原因、可核验窗口和已知缺口。窗口为空不代表全部历史都已覆盖。`meta.complete=false` 时仍可查看有效命中，应同时报告缺口。无控制限、未提供适用对象、无预警均不可推断产品合格。
 - 401 表示凭证无效，403 表示请求范围未获授权，413 表示请求或结果超限，422 表示请求或游标无效，429 表示限流，503 表示读取超时或全部适用来源不可用。
 
-## 证据规则与维护
+## 结果与故障排查
 
-1. 同产品同对象类型关联。9 位 Lot 精确匹配同号或 11 位 Lot 的前 9 位，完整 11 位 Lot 与 Sheet 仅精确匹配。AOI 保留点类型，Q-Time 两厂均按 Lot。直接超规须有实测值和越界证据。
-2. 周或日趋势使用 11 位 Sheet。ARRAY 精确查 Sheet，OLED、TP 分别查后缀 1、2 的 Glass。SPC 仅查完整 ISO 周的有效预警，并核对策略、指标与样本起止。AOI 只关联当日该站该参数的实际明细。属于异常周期或相关批次不能证明单片异常或缺陷原因。
-3. AOI 正式成员由报表及巡检随趋势发布。`data/inline_domain/monitor/aoi_membership/` 下的 `official` 和 `replay` 分开保存，正式决定优先。离线执行 `python -m tools.replay_aoi_traces --end 2026-12-13` 回算截至该日的四周，可指定产品与模块。加 `--offline` 时只用本地可核验快照，旧规格、缺日及无规格厂别按部分覆盖展示。回算不改业务台账。
-4. IQC 仅使用经核验的离线映射。`python -m tools.publish_iqc_trace --product Z517 --glass <glass.csv> --materials <materials.csv>` 按完整产品快照原子替换 `data/iqc_domain/trace/<product>.json`。Glass 表为 `product,glass_id,batch`，材料表为 `product,batch,material`，均为 UTF-8 CSV。省略材料表将只发布 Glass 关系。批次键允许 `YY/MM/DD`、`YYYY/M/D`、`YYYYMMDD` 或 ISO 日期，需先核实相同批次含义。不得用半片推另一半，多批冲突及未映射对象报告缺口。
-5. 材料线索只证明该产品和周期涉及相同物料。确认实耗还需要可信的 `consumed_lot,wms_lot,inspection_id,inspection_time,loaded_at,request_date,factory`，实耗批等于来料批，日期关系可核实，且异常检验记录自身有同一检验单和来料批唯一键。当前公开表缺少这些唯一键，最多展示线索。未经核实的材料批号不能归入确认命中。寿命只展示批次、画面、指标和判定依据，保留匿名边界。
+每个产品、项目、因子的状态以 `coverage[]` 为准。`meta.failed_sources` 汇总出现部分覆盖或不可用的因子，同名因子只列一次。具体哪个产品受影响要看覆盖明细。若单个产品读取失败，其他可用产品的结果仍可返回。全部适用来源不可用时返回 503。
+
+| 状态或现象 | 如何处理 |
+| --- | --- |
+| `hit`、`no_match` | 分别表示有命中、可查范围内未命中。结合已知窗口判断范围 |
+| `not_applicable` | 核对输入类型及长度，例如 `sheet_required` 表示仅有 Lot，`sheet_length` 表示没有可用于趋势的 11 位 Sheet |
+| `no_control_limit` | 查看 AOI_RS 的控制限覆盖，不能当成零异常 |
+| `partial`、`unavailable` | 结合 `reason`、`windows`、`gaps` 核实缺口，保留其他已验证事件 |
+| 页面仍有“产品型号”或缺少“追溯模块” | 核对报表所在端口与页面进程，确认报表重启后加载新代码。只重启 API 不会更新已运行的页面模块 |
+| 页面提示无法确认地址或凭证 | 检查两项专用配置是否成对，或核对同机部署、受管进程与凭证摘要。此时客户端可能尚未发出 HTTP 请求 |
+| 页面提示追溯服务暂不可用 | 先查监听、连接、超时和服务日志，再提交最小请求核实。不可将连接失败解释为零命中 |
+| HTTP 200 且 `matches=[]` | 先核对 `meta.complete`、实际产品和各项覆盖。只有 Lot 时趋势不适用，不能据此判断该批全部片的趋势 |
+
+证据解释与维护分别见 [ID 超规](../../quality_trace_domain/history/rules-id-history.md)、[趋势成员、AOI 离线回算和 IQC 映射发布](../../quality_trace_domain/history/rules-trend-history.md)、[入库取号与回链](../../quality_trace_domain/history/data-flow-yield-input.md)。
 
 ## 复核
 

@@ -293,3 +293,13 @@ def test_default_per_client_limit_enforces_sixty_requests_per_minute(environment
     assert response.status_code == 429
     assert int(response.headers["retry-after"]) > 0
     assert len(environment.service.calls) == 60
+
+
+@pytest.mark.parametrize("missing", [ENDPOINT, "/api/v1/yield-traces", "/api/v1/quality-traces/query"])
+def test_readiness_requires_all_query_routes(environment, missing):
+    app = environment.app
+    app.router.routes[:] = [route for route in app.routes if route.path != missing]
+    with TestClient(app) as client:
+        assert client.get("/health/live").status_code == 200
+        assert client.get("/health/ready").status_code == 503
+    assert environment.service.calls == []

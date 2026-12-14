@@ -23,7 +23,7 @@
 | Q-Time 计划任务注册脚本 | `tools/register_qtime_snapshot_task.ps1` 默认每天 07:00 调用上述 CLI；可通过 `-At` 调整 |
 | 预警矩阵预计算 | `tools/warm_alert_matrix.py` 计算矩阵并发布状态 JSON；`register_alert_matrix_task.ps1` 默认每天 09:02，安排在 09:00 服务重启后；固定时间触发，调用现有读取链路，不强刷所有原始快照 |
 | Inline 重建工具 | `tools/refresh_inline_snapshots.py` 是停写后的原始快照重建工具；默认只列计划，`--apply --writers-stopped` 才删除识别出的原始快照并重建，不是日常增量调度器 |
-| 项目重启脚本 | `run_hidden.vbs` 调用 `start_streamlit.bat`。批处理先运行 `tools/restart_streamlit.ps1`，再调用 `start_anomaly_api.cmd --no-pause` |
+| 项目重启脚本 | `run_hidden.vbs` 调用 `start_streamlit.bat`。批处理先调用 `start_api.cmd --no-pause`，再运行 `tools/restart_streamlit.ps1` |
 
 页头“刷新数据”在快照任务全部成功后，继续刷新缓存、重载代码、重读配置；
 “刷新缓存”直接执行后三项。两者共用同一收尾流程，详见
@@ -64,7 +64,7 @@
 健康接口验证服务已就绪，不会为所有页面执行查询或预热缓存。
 
 运维命令 `powershell -File tools/restart_streamlit.ps1` 可单独重启 Streamlit。双击
-`start_anomaly_api.cmd` 可单独重启异常查询 API，完成后保留窗口供查看结果。
+`start_api.cmd` 可统一重启异常明细、入库追溯和不良追溯 API，完成后保留窗口供查看结果。
 项目依赖由部署时的 `uv sync` 更新。
 
 #### Windows 部署与回归验证
@@ -74,7 +74,7 @@
 已关闭之后中断重启；逐个复核、逐个结束的旧流程不能作为安全关闭整个进程组的依据。
 
 本机任务 `3.天柱北极星专项报表` 每天 07:00 和 13:00 由 `wscript.exe` 调用 `run_hidden.vbs`。
-VBS 等待 `start_streamlit.bat` 依次执行 Streamlit 和 API 的重启及就绪检查，并将退出码传回计划任务。
+VBS 等待 `start_streamlit.bat` 依次执行 API 和 Streamlit 的重启及就绪检查，并将退出码传回计划任务。
 两项重启都会尝试执行。任一失败时批处理返回失败，两项均失败时返回 Streamlit 的退出码。
 
 任务使用原账户的 `InteractiveToken` 登录方式，账户必须已登录（可锁屏）。启用错过后尽快执行和唤醒设置，

@@ -30,7 +30,9 @@
 | API 异常关机后无法启动、service.json 损坏、自动恢复条件与验证 | [运行状态自动恢复](domain/api/anomaly/interaction-sheet-anomaly-api-deployment.md#36-运行状态自动恢复) · [写入保护与恢复逻辑](domain/api/anomaly/architecture-sheet-anomaly-api.md#61-运行状态写入与恢复) |
 | API 调用、Python 查询程序、完整CSV下载、跨设备测试、分页、OOS/OOC与CPK/CPM完整周查询 | [API 调用说明](domain/api/anomaly/interaction-sheet-anomaly-api-client.md) |
 | 入库不良率超规追溯、趋势周 Lot_ID 回填、Sheet 集中性与正良损回退 | [追溯查询与维护](domain/api/yield_trace/interaction-yield-trace-api.md) · [集中性规则](domain/yield_domain/shared/rules-yield-alert-results.md#周趋势的-lot-清单与-sheet-追溯) |
-| 批量 ID、文件上传、SPC／AOI／Q-Time／IQC 历史、趋势回算、独立 Skill 与入库取号 | [统一追溯 API 与报表](domain/api/quality_trace/interaction-quality-trace.md) |
+| 不良追溯整体框架、入库取号和回链、按功能查看 SPC／AOI／Q-Time／IQC | [追溯功能总览](domain/quality_trace_domain/history/overview-quality-trace.md) · [入库取号](domain/quality_trace_domain/history/data-flow-yield-input.md) |
+| Lot 和 Sheet 直接超规、9 位批号、周度和日度趋势成员、Glass 批次、离线回算与材料实耗证据 | [ID 超规历史](domain/quality_trace_domain/history/rules-id-history.md) · [趋势与批次关联](domain/quality_trace_domain/history/rules-trend-history.md) |
+| 统一追溯 API、批量 ID、跨产品查询、模块筛选、文件上传、报表鉴权、Skill 与统一重启 | [统一追溯 API 与报表](domain/api/quality_trace/interaction-quality-trace.md) |
 | API 程序架构、能力周期对象、查询流程、缓存与容量、安全边界 | [API 程序介绍](domain/api/anomaly/architecture-sheet-anomaly-api.md)；[ADR-0037](../docs/ADR/0037-published-anomaly-api.md) |
 | 预警展示解耦、报表与矩阵共用结果读取／筛选／内存缓存、生产与图像隔离、Q-Time与AOI趋势结果发布、AOI趋势预警台账与按日更新 | [已发布结果预警展示设计](design/shared_kernel/architecture-published-alert-display.md) |
 | CPK / CPM 独立汇总文件、快照分母、完整周向后归属、历史修复、最新周向上汇总与达标率柱线图 | [CPK / CPM 汇总工作簿规则](domain/inline_domain/monitor/rules-cpk-summary-workbook.md) |

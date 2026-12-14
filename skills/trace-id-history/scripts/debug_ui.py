@@ -1,6 +1,7 @@
 """Local desktop tester for the same read-only query used by the skill."""
 from __future__ import annotations
 
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
@@ -11,10 +12,10 @@ from tkinter import filedialog, ttk
 
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from query import QueryError, run
+    from query import MODULES, SECTIONS, QueryError, run
     from report import STATUS, SOURCE, evidence, reason_text, refs, show, windows
 else:
-    from .query import QueryError, run
+    from .query import MODULES, SECTIONS, QueryError, run
     from .report import STATUS, SOURCE, evidence, reason_text, refs, show, windows
 
 COLUMNS = {
@@ -30,17 +31,20 @@ def tables(result):
     summary, details, identities, traces = [], [], [], []
     found = {}
     for query in result['queries']:
-        product = query['meta']['product']
+        counts = Counter((e['product'], e['section'], e['factor']) for e in query['matches'])
         for item in query['coverage']:
-            factor, state = item['factor'], item['status']
-            count = query['summary']['by_factor'][factor]['event_count']
+            product, factor, state = item['product'], item['factor'], item['status']
+            count = counts[product, item['section'], factor]
             summary.append((product, factor, STATUS[state], count if state in ('hit', 'no_match', 'partial') else '—',
                             windows(item.get('windows')), windows(item.get('gaps')), reason_text(item)))
         for event in query['matches']:
+            product = event['product']
             inputs = []
             for item in event['matched_inputs']:
                 inputs.append(item['id'])
-                found.setdefault((product, item['type'], item['id']), set()).add(event['factor'])
+                scope = query['meta']['product'] or '*'
+                hits = found.setdefault((scope, item['type'], item['id']), {})
+                hits.setdefault(product, set()).add(event['factor'])
             details.append((product, event['factor'], event['factory'], show(event.get('entity_id')),
                             event.get('entity_type', '').title(), ', '.join(inputs),
                             event.get('step_id'), event.get('parameter'), evidence(event),
@@ -49,8 +53,11 @@ def tables(result):
     for product, ids in result['ids'].items():
         for kind, values in ids.items():
             for key, indexes in values.items():
-                names = ', '.join(sorted(found.get((product, kind, key), ())))
-                identities.append((product, kind.title(), key, names or '—', refs(indexes)))
+                hits = found.get((product, kind, key), {})
+                if not hits:
+                    identities.append(('全部授权产品' if product == '*' else product, kind.title(), key, '—', refs(indexes)))
+                for name, factors in hits.items():
+                    identities.append((name, kind.title(), key, ', '.join(sorted(factors)), refs(indexes)))
     for i, trace in enumerate(result.get('traces', []), 1):
         traces.append((i, trace['product'], trace['iso_week'], '趋势' if trace['kind'] == 'trend' else 'Lot',
                        trace['factory'], trace['defect_group'], trace.get('defect_desc') or '—', len(trace['lots'])))
@@ -94,7 +101,7 @@ class Window:
         bar.pack(fill='x')
         tk.Label(bar, text='ID 超规历史查询', bg='#133249', fg='white',
                  font=('Microsoft YaHei UI', 15, 'bold')).pack(side='left')
-        tk.Label(bar, text='SPC     /     AOI TT     /     AOI RS     /     Q-Time',
+        tk.Label(bar, text='ID 超规     /     趋势与批次关联',
                  bg='#133249', fg='#b5e6e5').pack(side='right')
         left = ttk.Frame(root, padding=16)
         left.pack(side='left', fill='y')
@@ -102,10 +109,10 @@ class Window:
         for value in ('手动 ID', '入库预警'):
             ttk.Radiobutton(left, text=value, value=value, variable=self.mode,
                             command=self.switch).pack(anchor='w', pady=3)
-        self.product = self.field(left, '产品型号')
-        ttk.Label(left, text='查询范围').pack(anchor='w', pady=(12, 4))
+        self.product = self.field(left, '产品型号（可选）')
+        ttk.Label(left, text='查询项目').pack(anchor='w', pady=(12, 4))
         self.section = ttk.Combobox(left, values=['ID 超规', '趋势超规', '两项合查'], state='readonly')
-        self.section.current(0)
+        self.section.current(2)
         self.section.pack(fill='x')
         self.section.bind('<<ComboboxSelected>>', lambda _: self.switch())
         self.api = ttk.Frame(left)
@@ -119,7 +126,7 @@ class Window:
         self.manual = ttk.Frame(left)
         self.lots = self.id_box('Lot ID')
         self.sheets = self.id_box('Sheet ID')
-        ttk.Label(self.manual, text='必填产品。ID 用空格、逗号或换行分隔。\n9 位 Lot 可匹配 11 位批号的前 9 位。',
+        ttk.Label(self.manual, text='产品留空查询全部授权产品。\nID 用空格、逗号或换行分隔。\n9 位 Lot 可匹配 11 位批号的前 9 位。',
                   foreground='#466070').pack(pady=10, anchor='w')
         self.submit = ttk.Button(left, text='查询历史', command=self.search)
         self.submit.pack(fill='x', pady=6)
@@ -127,11 +134,21 @@ class Window:
         self.save.pack(fill='x')
         right = ttk.Frame(root, padding=(0, 18, 18, 18))
         right.pack(side='right', fill='both', expand=True)
+        options = ttk.LabelFrame(right, text='追溯模块（默认查询全部适用且获授权的模块）', padding=6)
+        options.pack(fill='x', pady=(0, 10))
+        self.modules = {name: tk.BooleanVar(value=True) for name in MODULES}
+        self.checks = {}
+        for index, (name, selected) in enumerate(self.modules.items()):
+            box = ttk.Checkbutton(options, text=name, variable=selected, command=self.invalidate)
+            box.grid(row=index // 3, column=index % 3, sticky='w')
+            options.columnconfigure(index % 3, weight=1)
+            self.checks[name] = box
+        ttk.Button(options, text='全选', command=self.select_all).grid(row=0, column=3, rowspan=2)
         self.status = tk.StringVar()
         ttk.Label(right, textvariable=self.status, font=('Microsoft YaHei UI', 11, 'bold'),
                   wraplength=560).pack(anchor='w', pady=(0, 8))
         self.scope = tk.StringVar()
-        ttk.Label(right, textvariable=self.scope, foreground='#466070').pack(anchor='w', pady=(0, 10))
+        ttk.Label(right, textvariable=self.scope, foreground='#466070', wraplength=560).pack(anchor='w', pady=(0, 10))
         search = ttk.Frame(right)
         search.pack(fill='x', pady=(0, 8))
         ttk.Label(search, text='筛选结果').pack(side='left')
@@ -164,6 +181,10 @@ class Window:
         return box
 
     def switch(self):
+        for name, box in self.checks.items():
+            disabled = ((self.section.current() == 0 and name.startswith('IQC_'))
+                        or (self.section.current() == 1 and name == 'Q-Time'))
+            box.configure(state='disabled' if disabled else 'normal')
         manual = self.mode.get() == '手动 ID'
         active, other = (self.manual, self.api) if manual else (self.api, self.manual)
         other.pack_forget()
@@ -173,7 +194,16 @@ class Window:
             self.views[label]['displaycolumns'] = tuple(
                 c for c in COLUMNS[label] if not manual or c != '入库序号')
         self.clear()
-        self.status.set('输入产品及 Lot 或 Sheet ID' if manual else '选择入库范围，点击查询历史')
+        self.status.set('输入 Lot 或 Sheet ID' if manual else '选择入库范围，点击查询历史')
+
+    def select_all(self):
+        for variable in self.modules.values():
+            variable.set(True)
+        self.invalidate()
+
+    def selected_modules(self) -> list[str]:
+        return [name for name, selected in self.modules.items()
+                if selected.get() and not self.checks[name].instate(['disabled'])]
 
     def invalidate(self, *_):
         if self.result is not None and self._submitted_key() != self.displayed:
@@ -190,13 +220,18 @@ class Window:
 
     def search(self):
         self.clear()
-        args = dict(product=self.product.get().strip(),
-                    section=('id_history', 'trend_history', 'both')[self.section.current()])
+        selected = self.selected_modules()
+        if not selected:
+            self.status.set('请至少选择一个适用的追溯模块。')
+            return
+        all_selected = len(selected) == sum(not box.instate(['disabled']) for box in self.checks.values())
+        args = dict(product=self.product.get().strip(), section=SECTIONS[self.section.current()],
+                    modules=None if all_selected else selected)
         if self.mode.get() == '手动 ID':
             args.update(lots=re.findall(r'[^,，;；\s]+', self.lots.get('1.0', 'end')),
                         sheets=re.findall(r'[^,，;；\s]+', self.sheets.get('1.0', 'end')))
-            if not args['product'] or not (args['lots'] or args['sheets']):
-                self.status.set('请填写产品型号和至少一个 ID。')
+            if not (args['lots'] or args['sheets']):
+                self.status.set('请填写至少一个 ID。')
                 return
         else:
             args.update(from_yield=True, start_date=self.start.get().strip(), end_date=self.end.get().strip(),
@@ -206,7 +241,7 @@ class Window:
         self._poll(self.pool.submit(self.query, **args), self._submitted_key())
 
     def _submitted_key(self):
-        return (self.mode.get(), self.section.current(), self.product.get(), self.start.get(),
+        return (self.mode.get(), self.section.current(), self.selected_modules(), self.product.get(), self.start.get(),
                 self.end.get(), self.kind.current(), self.lots.get('1.0', 'end'), self.sheets.get('1.0', 'end'))
 
     def _poll(self, future, mode):
@@ -243,9 +278,14 @@ class Window:
         if not data['关联 ID'] and result['complete']:
             message = '该范围没有入库预警'
         source_count = f"{len(data['入库预警'])} 条入库预警    " if 'traces' in result else ''
-        self.status.set(f"{message}    {source_count}{len(data['关联 ID'])} 个 ID    "
+        total = sum(q['summary']['input_count'] for q in result['queries'])
+        self.status.set(f"{message}    {source_count}{total} 个 ID    "
                         f"{len(data['超规明细'])} 条明细")
-        label = '已提交范围  ·  ' + (', '.join(result['ids']) or '无关联产品')
+        products = dict.fromkeys(p for q in result['queries'] for p in q['meta']['products'])
+        modules = dict.fromkeys(m for q in result['queries'] for m in q['meta']['modules'])
+        label = '实际查询  ·  ' + ('、'.join(products) or '无关联产品')
+        if modules:
+            label += '    模块  ·  ' + '、'.join(modules)
         if 'period' in result:
             label += '    入库区间  [' + ', '.join(t[:10] for t in result['period']) + ')'
         if result.get('failed_sources'):

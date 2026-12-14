@@ -24,7 +24,7 @@
 
 ## 2. 启动与重启服务
 
-日常入口仍为根目录的 `start_streamlit.bat`；计划任务通过 `run_hidden.vbs` 隐藏运行 BAT。
+日常入口 [start_streamlit.bat](../../../start_streamlit.bat) 先调用 [start_api.cmd](../../../start_api.cmd) 重启共享 API，再重启报表。计划任务通过 `run_hidden.vbs` 隐藏运行 BAT。
 两者最终调用同一个 PowerShell 重启脚本。直接执行等效入口：
 
 ```powershell

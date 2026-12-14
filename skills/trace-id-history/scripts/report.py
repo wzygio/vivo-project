@@ -77,6 +77,8 @@ def _table(columns, rows):
 
 def _overview(query):
     meta, counts = query['meta'], query['summary']
+    yield f"查询项目　{_cell([SECTION[name] for name in meta['sections']])}　　追溯模块　{_cell(meta['modules'])}"
+    yield ''
     yield (f"输入 {counts['input_count']} 个，命中 {counts['matched_count']} 个，"
            f"共 {counts['event_count']} 个事件。")
     if not meta['complete'] or meta['failed_sources']:
@@ -89,8 +91,8 @@ def _overview(query):
     yield '### 数据覆盖'
     yield ''
     yield from _table(
-        ['范围', '监控因子', '状态', '说明', '覆盖区间', '缺口'],
-        [(SECTION[c['section']], c['factor'], STATUS[c['status']],
+        ['产品', '范围', '监控因子', '状态', '说明', '覆盖区间', '缺口'],
+        [(c['product'], SECTION[c['section']], c['factor'], STATUS[c['status']],
           reason_text(c), windows(c.get('windows')), windows(c.get('gaps')))
          for c in query['coverage']])
 
@@ -108,7 +110,7 @@ def _details(query, include_refs):
         for source in groups:
             yield '#### ' + SOURCE[source]
             yield ''
-            columns = ['事件', '因子', '关联输入', '实际对象', '命中 Glass', '厂别', '站点', '参数', '时间或周期', '依据']
+            columns = ['产品', '事件', '因子', '关联输入', '实际对象', '命中 Glass', '厂别', '站点', '参数', '时间或周期', '依据']
             if include_refs:
                 columns.append('入库序号')
             details = []
@@ -116,7 +118,7 @@ def _details(query, include_refs):
                 if event['section'] != name or event['source'] != source:
                     continue
                 linked = [f"{i['type']} {i['id']}" for i in event['matched_inputs']]
-                row = [event['event_id'], event['factor'], linked, event.get('entity_id'), event.get('glass_ids'),
+                row = [event['product'], event['event_id'], event['factor'], linked, event.get('entity_id'), event.get('glass_ids'),
                        event.get('factory'), event.get('step_id'), event.get('parameter'),
                        event.get('period') or event.get('occurred_at'), evidence(event)]
                 if include_refs:
@@ -147,7 +149,7 @@ def markdown(result):
         lines.extend(['按请求分别列出摘要，同一事件可能出现在多个批次，请勿直接累加。', ''])
     for index, query in enumerate(queries, 1):
         meta = query['meta']
-        lines.extend([f"## {_cell(meta['product'])} · 第 {index} 批", '', *_overview(query),
+        lines.extend([f"## {_cell(meta['products'])} · 第 {index} 批", '', *_overview(query),
                       *_details(query, include_refs),
                       f"查询标识 {_cell(meta['query_id'])}　数据版本 {_cell(meta['version'])}", ''])
     if queries:

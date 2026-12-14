@@ -28,34 +28,29 @@ class Table:
     columns: list[str]
     rows: list[tuple[int, tuple]]
 
-    def mapped(self, product: str | None, lot: str | None, sheet: str | None,
-               fallback: str | None) -> list[Row]:
+    def mapped(self, product: str | None, lot: str | None, sheet: str | None) -> list[Row]:
         selected = [label for label in (product, lot, sheet) if label]
         if not (lot or sheet):
             raise InputError("请选择 Lot 或 Sheet 所在的列。")
         if len(selected) != len(set(selected)) or not set(selected) <= set(self.columns):
             raise InputError("请为每个字段选择不同的有效列。")
-        if not product and not fallback:
-            raise InputError("没有产品列时，请指定该文件对应的产品。")
-        if product and fallback:
-            raise InputError("请只选择一种产品来源。")
         result = []
         for line, row in self.rows:
             record = dict(zip(self.columns, row))
-            result.append((line, record.get(product) if product else fallback,
+            result.append((line, record.get(product),
                            record.get(lot), record.get(sheet)))
         return result
 
 
 @dataclass(frozen=True)
 class Preview:
-    groups: dict[str, dict[str, list[str]]]
-    lines: dict[tuple[str, str, str], list[int]]
+    groups: dict[str | None, dict[str, list[str]]]
+    lines: dict[tuple[str | None, str, str], list[int]]
     stats: list[dict]
     errors: list[dict]
 
 
-def paste(product: str, lots: str, sheets: str) -> Iterable[Row]:
+def paste(product: str | None, lots: str, sheets: str) -> Iterable[Row]:
     for kind, block in (("lot", lots), ("sheet", sheets)):
         for number, line in enumerate(block.splitlines(), 1):
             for token in re.split(r"[\s,，]+", line):
@@ -141,17 +136,20 @@ def _id(raw: object) -> str:
 
 
 def group(rows: Iterable[Row], enabled: list[str]) -> Preview:
-    lines: dict[tuple[str, str, str], list[int]] = {}
-    groups = {p: {"lot_ids": [], "sheet_ids": []} for p in enabled}
-    duplicates = dict.fromkeys(enabled, 0)
+    lines: dict[tuple[str | None, str, str], list[int]] = {}
+    # None is an API-wide lookup. Never merge these rows into an explicitly scoped batch.
+    groups = {p: {"lot_ids": [], "sheet_ids": []} for p in [None, *enabled]}
+    duplicates = dict.fromkeys(groups, 0)
     errors = []
     for count, (number, product, lot, sheet) in enumerate(rows, 1):
         if count > MAX_ROWS:
             raise InputError("每次最多输入 10,000 行数据，请分批提交。")
-        code = product.strip().upper() if isinstance(product, str) else ""
         try:
+            if product is not None and not isinstance(product, str):
+                raise InputError("请将产品型号以文本格式保存。")
+            code = (product or "").strip().upper() or None
             if code not in groups:
-                raise InputError("产品为空或不在可选范围。")
+                raise InputError("产品不在可选范围。")
             pair = {"lot": _id(lot), "sheet": _id(sheet)}
             if not any(pair.values()):
                 raise InputError("缺少 Lot 和 Sheet。")
@@ -173,6 +171,6 @@ def group(rows: Iterable[Row], enabled: list[str]) -> Preview:
     for code, ids in groups.items():
         lots, sheets = len(ids["lot_ids"]), len(ids["sheet_ids"])
         if lots + sheets > MAX_IDS:
-            raise InputError("每个产品每次最多查询 1,000 个不同的 ID，请分批提交。")
-        stats.append({"产品": code, "Lot": lots, "Sheet": sheets, "重复 ID": duplicates[code]})
+            raise InputError("每组最多查询 1,000 个不同的 ID，请分批提交。")
+        stats.append({"产品": code or "全部授权产品", "Lot": lots, "Sheet": sheets, "重复 ID": duplicates[code]})
     return Preview(groups, lines, stats, errors)

@@ -8,28 +8,27 @@ from pathlib import Path
 import sys
 
 if __package__:
-    from .trace_client import Client, QueryError, quality_query
+    from .trace_client import MODULES, Client, QueryError, quality_query
     from .report import markdown
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from trace_client import Client, QueryError, quality_query
+    from trace_client import MODULES, Client, QueryError, quality_query
     from report import markdown
 
-SECTIONS = {'id_history': ['id_history'], 'trend_history': ['trend_history'],
-            'both': ['id_history', 'trend_history']}
+SECTIONS = ('id_history', 'trend_history', 'both')
 BATCH_SIZE = 1000
 
 
 def _targets(client, product, lots, sheets, from_yield, filters):
     if lots or sheets:
-        if not product or from_yield or filters:
-            raise QueryError('手动查询需要产品和至少一个 ID，请勿混用入库筛选。')
+        if from_yield or filters:
+            raise QueryError('手动输入 ID 时请勿混用入库筛选。')
         if any(not isinstance(v, str) or not v.strip() for v in (*lots, *sheets)):
             raise QueryError('请使用非空文本编号。')
         ids = {'lot': {v.strip(): [] for v in lots}, 'sheet': {v.strip(): [] for v in sheets}}
-        return dict(complete=True, ids={product: ids})
+        return dict(complete=True, ids={product or '*': ids})
     if not (from_yield or filters):
-        raise QueryError('请指定产品和 Lot 或 Sheet ID，或显式使用 --from-yield 查询入库预警。')
+        raise QueryError('请指定 Lot 或 Sheet ID，或显式使用 --from-yield 查询入库预警。')
     if __package__:
         from .trace_id_history import from_yield as selected_ids
     else:
@@ -37,24 +36,35 @@ def _targets(client, product, lots, sheets, from_yield, filters):
     return selected_ids(client, product, filters)
 
 
-def _batches(product, ids, section):
+def _batches(product, ids, section, modules):
     typed = [(kind, value) for kind in ('lot', 'sheet') for value in ids[kind]]
     for pos in range(0, len(typed), BATCH_SIZE):
-        payload = {'product': product, 'sections': SECTIONS[section]}
+        payload = {}
+        if product:
+            payload['product'] = product
+        if section != 'both':
+            payload['sections'] = [section]
+        if modules:
+            payload['modules'] = modules
         for kind, value in typed[pos:pos+BATCH_SIZE]:
             payload.setdefault(kind + '_ids', []).append(value)
         yield payload
 
 
-def run(*, product=None, lots=(), sheets=(), from_yield=False, section='id_history',
-        client=None, **filters):
+def run(*, product=None, lots=(), sheets=(), from_yield=False, section='both',
+        modules=None, client=None, **filters):
+    if section not in SECTIONS:
+        raise QueryError('查询项目无效。')
+    if modules is not None and (not isinstance(modules, (list, tuple)) or any(m not in MODULES for m in modules)):
+        raise QueryError('请按列表指定追溯模块，可选 ' + '、'.join(MODULES) + '。')
+    selected = list(dict.fromkeys(modules or ()))
     product = (product or '').strip().upper()
     filters = {k: v for k, v in filters.items() if v is not None and v != ''}
     client = client or Client()
     result = _targets(client, product, lots, sheets, from_yield, filters)
     result['queries'] = []
     for name, ids in result['ids'].items():
-        for payload in _batches(name, ids, section):
+        for payload in _batches(name if 'traces' in result else product, ids, section, selected):
             query = quality_query(client, payload)
             query['inputs'] = {k: v for k, v in payload.items() if k.endswith('_ids')}
             if 'traces' in result:
@@ -70,10 +80,12 @@ def run(*, product=None, lots=(), sheets=(), from_yield=False, section='id_histo
 
 def main():
     parser = argparse.ArgumentParser(description='按 Lot、Sheet 或入库超规 ID 查询超规和趋势历史')
-    parser.add_argument('--product')
+    parser.add_argument('--product', help='可选，默认查询获授权的全部启用产品')
     parser.add_argument('--lot-id', dest='lots', action='append', default=[], help='手动查询，可重复')
     parser.add_argument('--sheet-id', dest='sheets', action='append', default=[], help='手动查询，可重复')
-    parser.add_argument('--section', choices=SECTIONS, default='id_history', help='默认 ID 超规，both 合查')
+    parser.add_argument('--section', choices=SECTIONS, default='both', help='默认合查所有适用项目')
+    parser.add_argument('--module', dest='modules', choices=MODULES, action='append',
+                        help='指定追溯模块，可重复。默认查询所有适用且获授权的模块')
     parser.add_argument('--format', choices=('markdown', 'json'), default='markdown')
     source = parser.add_argument_group('可选入库来源')
     source.add_argument('--from-yield', action='store_true', help='通过入库追溯 API 获取目标 ID')

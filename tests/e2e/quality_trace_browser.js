@@ -34,8 +34,8 @@ const counters = () => {
       steps[label] = counters();
       console.log(label, steps[label]);
     };
-    const waitResult = async () => {
-      await text('Z517 · 追溯结果').waitFor();
+    const waitResult = async (scope = '全部授权产品') => {
+      await text(scope + ' · 追溯结果').waitFor();
       await button('下载本次查询 JSON').first().waitFor();
     };
     const download = async () => {
@@ -54,9 +54,17 @@ const counters = () => {
     assert(await submit.isDisabled());
     await check('initial');
     assert.equal(counters().request, 0);
-    const product = page.locator('.st-key-quality_trace_product').getByRole('combobox');
-    await product.click();
-    await page.getByRole('option', { name: /^Z517/ }).click();
+    assert.equal(await text('产品型号').count(), 0);
+    const select = async (key, name) => {
+      const control = page.locator('.st-key-quality_trace_' + key).getByRole('combobox');
+      await page.getByTestId('stMain').evaluate(el => el.scrollTop = 0);
+      await control.click();
+      if (name === '趋势关联' || name === 'IQC 寿命') {
+        await page.screenshot({path: path.join(output, 'choice-' + key + '.png')});
+      }
+      await page.getByRole('option', { name }).click();
+      await page.keyboard.press('Escape');
+    };
     if (!published) await set('.st-key-quality_trace_lots textarea', '001，001');
     await set('.st-key-quality_trace_sheets textarea', process.env.TRACE_E2E_SHEET);
     await text(published ? '待查询 1 个 ID，已合并 0 个重复项。' : '待查询 2 个 ID，已合并 1 个重复项。').waitFor();
@@ -65,12 +73,19 @@ const counters = () => {
     await submit.click();
     await waitResult();
     const result = await download();
-    assert(result.matches.length > 0 && result.meta.product === 'Z517');
+    assert(result.matches.length > 0 && result.meta.product === null);
+    assert.deepEqual([...result.meta.products].sort(), published ? ['Z517'] : ['M678', 'Z517']);
+    assert.deepEqual([...result.meta.modules].sort(), published ? ['SPC'] : ['AOI_RS', 'AOI_TT', 'SPC']);
+    assert.deepEqual([...result.meta.sections].sort(), ['id_history', 'trend_history']);
+    assert(result.coverage.every(item => result.meta.products.includes(item.product)));
     assert(result.matches.some(m => m.matched_inputs.some(i => i.id === process.env.TRACE_E2E_SHEET)));
     if (published) assert(result.matches.some(m => m.factor === 'SPC-CPK'));
     await check('manual');
     if (!published) {
-      assert.equal(result.matches.length, 2);
+      assert.equal(result.matches.length, 12);
+      assert.deepEqual([...new Set(result.matches.map(m => m.product))].sort(), ['M678', 'Z517']);
+      assert.equal(result.summary.matched_count, 1);
+      assert.equal(result.input_rows.length, 2);
       await page.screenshot({ path: path.join(output, 'manual.png'), fullPage: true });
       await set('input[placeholder^="输入 ID、站点"]', 'nothing');
       await text('当前筛选未找到匹配明细。').waitFor();
@@ -79,6 +94,40 @@ const counters = () => {
       assert.equal(counters().request, 1);
       assert.equal(counters().page, steps.initial.page);
       assert(counters().preview > steps.manual.preview);
+      await select('modules', 'SPC');
+      await button('下载本次查询 JSON').waitFor({ state: 'detached' });
+      assert.equal(counters().request, 1);
+      await submit.click();
+      await waitResult();
+      assert.deepEqual((await download()).meta.modules, ['SPC']);
+      await check('module_only');
+      await select('steps', '趋势关联');
+      await button('下载本次查询 JSON').waitFor({ state: 'detached' });
+      await select('modules', 'AOI_RS');
+      await page.locator('.st-key-quality_trace_modules').getByText('AOI_RS', { exact: true }).waitFor();
+      assert.equal(counters().request, 2);
+      await submit.click();
+      await waitResult();
+      const subset = await download();
+      assert.deepEqual([...subset.meta.modules].sort(), ['AOI_RS', 'SPC']);
+      assert.deepEqual(subset.meta.sections, ['trend_history']);
+      assert.equal(subset.matches.length, 4);
+      assert(subset.matches.every(m => ['SPC-CPK', 'AOI_RS-TREND'].includes(m.factor)));
+      await page.screenshot({ path: path.join(output, 'filtered.png'), fullPage: true });
+      await check('combined');
+      await select('modules', 'IQC 寿命');
+      await button('下载本次查询 JSON').waitFor({ state: 'detached' });
+      await submit.click();
+      await page.getByText(/查询范围未获授权/).waitFor();
+      assert.equal(await button('下载本次查询 JSON').count(), 0);
+      await check('denied');
+      await select('steps', 'ID 超规');
+      const box = page.locator('.st-key-quality_trace_modules');
+      await box.getByText('IQC 寿命', { exact: true }).waitFor({ state: 'detached' });
+      await box.getByRole('button', {name: 'Clear all', exact: true}).click();
+      await box.getByText('AOI_RS', { exact: true }).waitFor({ state: 'detached' });
+      await box.getByText('SPC', { exact: true }).waitFor({ state: 'detached' });
+      await select('steps', '全部');
       await set('.st-key-quality_trace_sheets textarea', 'EMPTY');
       await button('下载本次查询 JSON').waitFor({ state: 'detached' });
       await submit.click();
@@ -104,11 +153,12 @@ const counters = () => {
       assert(await submit.isDisabled());
       await csv('product,lot_id,sheet_id,unrelated\nZ517,001,00000000002,hidden');
       await text('待查询 2 个 ID，已合并 0 个重复项。').waitFor();
-      assert.equal(counters().request, 4);
+      assert.equal(counters().request, 7);
       await submit.click();
-      await waitResult();
+      await waitResult('Z517');
       const fromCsv = await download();
-      assert.deepEqual(fromCsv.matches, result.matches);
+      assert.deepEqual(fromCsv.matches, result.matches.filter(m => m.product === 'Z517'));
+      assert.deepEqual(fromCsv.input_rows.map(i => i.rows), [[2], [2]]);
       assert(!JSON.stringify(fromCsv).includes('hidden'));
       await check('csv');
       await file.setInputFiles({
@@ -118,14 +168,16 @@ const counters = () => {
       await button('下载本次查询 JSON').waitFor({ state: 'detached' });
       await text('待查询 2 个 ID，已合并 0 个重复项。').waitFor();
       await page.screenshot({ path: path.join(output, 'xlsx.png'), fullPage: true });
-      assert.equal(counters().request, 5);
+      assert.equal(counters().request, 8);
       await submit.click();
       await waitResult();
-      assert.deepEqual((await download()).matches, result.matches);
+      const xlsx = await download();
+      assert.equal(xlsx.meta.product, null);
+      assert.deepEqual(xlsx.matches, result.matches);
       await check('xlsx');
       await submit.click();
-      for (let i = 0; i < 100 && counters().request < 7; ++i) await page.waitForTimeout(50);
-      assert.equal(counters().request, 7);
+      for (let i = 0; i < 100 && counters().request < 10; ++i) await page.waitForTimeout(50);
+      assert.equal(counters().request, 10);
       await waitResult();
       await check('repeat');
       await page.setViewportSize({ width: 390, height: 844 });
@@ -142,14 +194,13 @@ const counters = () => {
       await page.setViewportSize({ width: 1440, height: 1000 });
       await csv('custom\n00000000002');
       await page.getByText('请选择 Lot 或 Sheet 所在的列。').waitFor();
-      const select = async (label, name) => {
+      const selectColumn = async (label, name) => {
         const control = page.getByRole('combobox', { name: label, exact: true });
         await control.click();
         await page.getByRole('option', { name }).click();
       };
-      await select('Sheet 列', 'custom');
-      await text('没有产品列时，请指定该文件对应的产品。').waitFor();
-      await select('文件对应产品', /^Z517/);
+      await selectColumn('Sheet 列', 'custom');
+      assert.equal(await text('文件对应产品').count(), 0);
       await text('待查询 1 个 ID，已合并 0 个重复项。').waitFor();
       await submit.click();
       await waitResult();
@@ -159,7 +210,7 @@ const counters = () => {
       await button('下载本次查询 JSON').waitFor({ state: 'detached' });
       await text('待查询 2 个 ID，已合并 0 个重复项。').waitFor();
       await submit.click();
-      await waitResult();
+      await waitResult('Z517');
       await text('M678 · 追溯结果').waitFor();
       assert.equal(await button('下载本次查询 JSON').count(), 2);
       await check('multi_product');
@@ -169,7 +220,7 @@ const counters = () => {
       assert.equal(await button('下载本次查询 JSON').count(), 0);
       await check('reload');
       assert(counters().page > steps.initial.page);
-      assert.equal(counters().request, 10);
+      assert.equal(counters().request, 13);
     }
     fs.writeFileSync(path.join(output, 'checks.json'), JSON.stringify(steps, null, 2));
   } finally {

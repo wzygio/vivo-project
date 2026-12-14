@@ -83,8 +83,8 @@ def test_launcher_missing_prerequisite_does_not_start_or_configure(deployment, m
 def test_launcher_from_another_directory_preserves_exit_code(deployment, mode, expected, legacy):
     project, profile, calls, local = deployment
     shutil.copy2(LAUNCHER, project / 'api/anomaly/start_anomaly_api.ps1')
-    entry = project / 'start_anomaly_api.cmd'
-    shutil.copy2(ROOT / 'start_anomaly_api.cmd', entry)
+    entry = project / 'start_api.cmd'
+    shutil.copy2(ROOT / 'start_api.cmd', entry)
     command = ['cmd.exe', '/d', '/c', str(entry)]
     if legacy:
         old_launcher = project / 'tools/start_anomaly_api.ps1'

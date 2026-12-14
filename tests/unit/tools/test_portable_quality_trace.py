@@ -22,6 +22,42 @@ LOT = '012345678'
 SHEET = LOT + '01'
 
 
+@pytest.fixture
+def skill_config(tmp_path, monkeypatch):
+    client = import_module('skills.trace-id-history.scripts.trace_client')
+    path = tmp_path / 'portable' / '.env'
+    path.parent.mkdir()
+    monkeypatch.setattr(client, 'ENV_FILE', path)
+    return path
+
+
+def test_local_file_is_independent(skill_config, monkeypatch):
+    client = import_module('skills.trace-id-history.scripts.trace_client')
+    monkeypatch.setenv('VIVO_TRACE_API_URL', 'https://other.invalid')
+    monkeypatch.setenv('API_KEY', 'unrelated')
+    skill_config.write_text('API_KEY = "example#1=2" # fixture\n', encoding='utf-8-sig')
+    caller = client.Client()
+    assert caller._root == 'http://10.72.26.31:8890'
+    assert caller._key == 'example#1=2'
+    assert os.getenv('API_KEY') == 'unrelated'
+    skill_config.write_text('API_URL=https://example.invalid/\nAPI_KEY=new#key\n', encoding='utf8')
+    assert client._access() == ('https://example.invalid', 'new#key')
+
+
+@pytest.mark.parametrize('body', [None, 'API_KEY=', 'API_KEY=one\nAPI_KEY=two', 'API_KEY="unclosed'])
+def test_missing_or_invalid_key_never_uses_ambient_credentials(skill_config, monkeypatch, body):
+    client = import_module('skills.trace-id-history.scripts.trace_client')
+    monkeypatch.setenv('VIVO_TRACE_API_KEY', 'ambient')
+    monkeypatch.setenv('API_KEY', 'ambient')
+    monkeypatch.chdir(skill_config.parent.parent)
+    Path('.env').write_text('API_KEY=wrong-file', encoding='utf8')
+    if body is not None:
+        skill_config.write_text(body, encoding='utf8')
+    with pytest.raises(client.QueryError, match=r'\.env') as exc:
+        client.Client()
+    assert 'unclosed' not in str(exc.value)
+
+
 @contextmanager
 def api(responder):
     """In-process loopback fixture, no service child or existing listeners."""
@@ -68,9 +104,9 @@ def api(responder):
 def standalone(tmp_path, responder, *args):
     with TemporaryDirectory(dir=tmp_path) as work, api(responder) as (url, key, calls):
         isolated = Path(work) / 'portable'
-        shutil.copytree(SKILL, isolated, ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copytree(SKILL, isolated, ignore=shutil.ignore_patterns('__pycache__', '.env'))
         env = {k: os.environ[k] for k in ('SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP') if k in os.environ}
-        env.update(VIVO_TRACE_API_URL=url, VIVO_TRACE_API_KEY=key)
+        (isolated / '.env').write_text(f'API_URL={url}\nAPI_KEY={key}\n', encoding='utf-8')
         proc = subprocess.run(
             [sys.executable, '-I', '-S', '-B', '-X', 'utf8', str(isolated / 'scripts' / 'query.py'), *args],
             cwd=tmp_path, capture_output=True, timeout=20, env=env, encoding='utf-8')
@@ -92,7 +128,7 @@ def source_page(cursor=False, *, complete=True, empty=False):
                           has_more=more, next_cursor='src2' if more else None))
 
 
-@pytest.mark.parametrize('args', [(), ('--product', 'Z517'), ('--sheet-id', SHEET),
+@pytest.mark.parametrize('args', [(), ('--product', 'Z517'), ('--module', 'AOI_TT'),
                                   ('--product', 'Z517', '--from-yield', '--lot-id', LOT)])
 def test_no_implicit_yield_or_mixed_request(tmp_path, args):
     code, _, calls = standalone(tmp_path, lambda *_: (500, {}), *args)
@@ -123,13 +159,15 @@ def test_yield_loop_fails_closed(tmp_path):
 
 
 def quality_page(request, *, more=False, version='r1', complete=True):
-    sections = request['sections']
+    sections = request.get('sections', ['id_history', 'trend_history'])
     section = sections[-1] if request.get('cursor') or not more else sections[0]
     count = 2 if 'cursor' in request or more else 1
     kind = 'sheet' if request.get('sheet_ids') else 'lot'
     key = request[f'{kind}_ids'][0]
-    product = request['product']
-    event = dict(product=product, section=section, factor='AOI_TT-OOS', event_id='e2' if request.get('cursor') else 'e1',
+    product = request.get('product')
+    products = [product] if product else ['Z517', 'M626']
+    factors = {'id_history': 'AOI_TT-OOS', 'trend_history': 'AOI_TT-TREND'}
+    event = dict(product=products[0], section=section, factor=factors[section], event_id='e2' if request.get('cursor') else 'e1',
                  source='replay' if section == 'trend_history' else 'official',
                  matched_inputs=[dict(type=kind, id=key)], entity_type=kind,
                  entity_id=key if kind == 'sheet' else key + 'AA', factory='ARRAY',
@@ -137,14 +175,16 @@ def quality_page(request, *, more=False, version='r1', complete=True):
                  evidence=[dict(measure='tt_qty', value=11, boundary='usl', limit=10)])
     tally = dict(event_count=1, matched_count=1, official=1, replay=0, clue=0)
     return dict(
-        meta=dict(product=product, sections=sections, version=version, contract_version='1', query_id='q1',
+        meta=dict(product=product, products=products, modules=request.get('modules', ['AOI_TT', 'SPC']),
+                  sections=sections, version=version, contract_version='1', query_id='q1',
                   complete=complete, failed_sources=[] if complete else ['SPC-OOS'],
                   returned_count=1, has_more=more, next_cursor='hits2' if more else None),
         summary=dict(input_count=len(request.get('sheet_ids', [])) + len(request.get('lot_ids', [])),
                      event_count=count, matched_count=1,
                      by_section={s: dict(tally, official=int(s == 'id_history'), replay=int(s == 'trend_history'))
-                                 for s in sections}, by_factor={'AOI_TT-OOS': tally}),
-        coverage=[dict(section=s, factor='AOI_TT-OOS', status='hit', reason='', windows=[]) for s in sections],
+                                 for s in sections}, by_factor={factors[s]: tally for s in sections}),
+        coverage=[dict(product=p, section=s, factor=factors[s], status='hit' if p == products[0] else 'no_match',
+                       reason='', windows=[]) for p in products for s in sections],
         matches=[event])
 
 
@@ -154,10 +194,44 @@ def test_standalone_only_direct_ids(tmp_path):
         '--lot-id', LOT, '--format', 'json')
     assert code == 0
     assert len(calls) == 1 and calls[0][:2] == ('POST', '/api/v1/quality-traces/query')
-    assert calls[0][2]['lot_ids'] == [LOT] and calls[0][2]['sections'] == ['id_history']
+    assert calls[0][2] == {'product': 'Z517', 'lot_ids': [LOT]}
     result = json.loads(output)
     assert result['complete']
+    assert result['queries'][0]['meta']['sections'] == ['id_history', 'trend_history']
     assert result['queries'][0]['matches'][0]['entity_id'] == LOT + 'AA'
+
+
+def test_standalone_module_selection_without_known_product(tmp_path):
+    code, report, calls = standalone(
+        tmp_path, lambda _, payload: (200, quality_page(payload)), '--sheet-id', SHEET,
+        '--section', 'trend_history', '--module', 'AOI_TT', '--module', 'SPC', '--module', 'AOI_TT')
+    assert code == 0
+    assert calls == [('POST', '/api/v1/quality-traces/query',
+                      {'sheet_ids': [SHEET], 'sections': ['trend_history'], 'modules': ['AOI_TT', 'SPC']})]
+    assert 'Z517、M626' in report and 'AOI_TT、SPC' in report and 'ID 超规' not in report
+    assert '| M626 | 趋势与批次关联 | AOI_TT-TREND | 已覆盖未命中 |' in report
+    assert '| Z517 | e1 | AOI_TT-TREND |' in report
+
+
+def test_programmatic_modules_do_not_leak_to_yield():
+    cli = import_module('skills.trace-id-history.scripts.query')
+    calls = []
+
+    class Fake:
+        def request(self, route, payload, *, post=False):
+            calls.append(payload)
+            return quality_page(payload) if post else source_page(cursor=True)
+
+    cli.run(client=Fake(), from_yield=True, modules=['AOI_TT'], section='id_history')
+    assert calls == [{}, {'product': 'Z517', 'sections': ['id_history'], 'modules': ['AOI_TT'],
+                          'lot_ids': [LOT], 'sheet_ids': [SHEET]}]
+
+
+@pytest.mark.parametrize('modules', ['AOI_TT', ['foo'], ['AOI_TT', '']])
+def test_invalid_modules_fail_before_yield(modules):
+    cli = import_module('skills.trace-id-history.scripts.query')
+    with pytest.raises(cli.QueryError, match='模块'):
+        cli.run(client=object(), from_yield=True, modules=modules)
 
 
 def test_standalone_direct_markdown_without_yield(tmp_path):
@@ -238,6 +312,43 @@ def test_standalone_real_api_routes(tmp_path):
     assert result['queries'][0]['matches'][-1]['source_refs'] == [0, 1]
 
 
+@pytest.mark.parametrize(('module', 'section', 'factor', 'kind', 'value'), [
+    ('Q-Time', 'id_history', 'Q-Time-OLED', 'lot', LOT),
+    ('IQC_LIFETIME', 'trend_history', 'IQC-LIFETIME', 'sheet', SHEET),
+    ('IQC_MATERIAL', 'trend_history', 'IQC-MATERIAL', 'sheet', SHEET),
+])
+def test_module_only_real_api_auto_section_and_products(tmp_path, module, section, factor, kind, value):
+    from fastapi.testclient import TestClient
+
+    from api.anomaly.main import create_app
+    from api.anomaly.settings import ApiClient
+
+    key = secrets.token_hex()
+    principal = ApiClient('portable', sha256(key.encode()).hexdigest(), ('Z517', 'M626'), ('OLED',),
+                          ('SPC', module))
+    queries = []
+
+    def quality(product, ids, sections, factories, domains, day):
+        queries.append((product, sections, domains))
+        return dict(matches=[], coverage=[dict(section=section, factor=factor, status='no_match')])
+
+    app = create_app(service=object(), quality_service=quality,
+                     enabled_products=lambda: ['Z517', 'M626', 'OTHER'], clients_provider=lambda: (principal,))
+    with TestClient(app, headers={'X-API-Key': key}) as client:
+        def reply(path, data):
+            response = client.post(path, json=data)
+            return response.status_code, response.json()
+
+        code, output, calls = standalone(tmp_path, reply, '--module', module, f'--{kind}-id', value, '--format', 'json')
+    assert code == 0
+    assert calls == [('POST', '/api/v1/quality-traces/query', {'modules': [module], kind + '_ids': [value]})]
+    assert sorted(queries) == [(p, (section,), (module,)) for p in ('M626', 'Z517')]
+    query = json.loads(output)['queries'][0]
+    assert query['meta']['modules'] == [module] and query['meta']['sections'] == [section]
+    assert query['meta']['product'] is None and sorted(query['meta']['products']) == ['M626', 'Z517']
+    assert sorted(row['product'] for row in query['coverage']) == ['M626', 'Z517']
+
+
 def test_multiple_batches_and_products_keep_separate_summaries():
     cli = import_module('skills.trace-id-history.scripts.query')
     calls = []
@@ -276,7 +387,7 @@ def test_yield_products_not_combined_and_lot_without_sheet():
 
 
 
-@pytest.mark.parametrize('issue', ['wrong_id', 'count', 'version', 'source'])
+@pytest.mark.parametrize('issue', ['wrong_id', 'count', 'version', 'source', 'product', 'modules', 'coverage'])
 def test_invalid_trace_rejected(issue):
     cli = import_module('skills.trace-id-history.scripts.query')
 
@@ -289,11 +400,17 @@ def test_invalid_trace_rejected(issue):
                 page['summary']['event_count'] += 1
             elif issue == 'version':
                 page['meta']['contract_version'] = '0'
+            elif issue == 'product':
+                page['matches'][0]['product'] = 'M626'
+            elif issue == 'modules':
+                page['meta']['modules'] = ['SPC']
+            elif issue == 'coverage':
+                page['coverage'][0]['product'] = 'M626'
             else:
                 page['matches'][0]['source'] = 'unknown'
             return page
     with pytest.raises(cli.QueryError):
-        cli.run(client=Fake(), product='Z517', lots=[LOT])
+        cli.run(client=Fake(), product='Z517', lots=[LOT], modules=['AOI_TT'])
 
 
 def test_direct_query_without_any_yield_module(monkeypatch):
@@ -304,7 +421,7 @@ def test_direct_query_without_any_yield_module(monkeypatch):
         def request(self, route, payload, *, post=False):
             assert post and route == 'quality-traces/query'
             page = quality_page(payload, complete=False)
-            page['coverage'].append(dict(section='trend_history', factor='SPC-CPK', status='partial',
+            page['coverage'].append(dict(product='Z517', section='trend_history', factor='SPC-CPK', status='partial',
                                          windows=[], gaps=['2026-W48']))
             return page
     result = cli.run(client=Fake(), product='Z517', sheets=[SHEET], section='trend_history')
@@ -314,10 +431,10 @@ def test_direct_query_without_any_yield_module(monkeypatch):
 
 
 @pytest.mark.parametrize('url', ['file:///tmp/no', 'https://u:p@example.com', 'http://', 'http://example.com?token=x'])
-def test_endpoint_must_be_clean_and_explicit(monkeypatch, url):
+def test_endpoint_must_be_clean_and_explicit(skill_config, url):
     cli = import_module('skills.trace-id-history.scripts.query')
-    monkeypatch.setenv('VIVO_TRACE_API_URL', url)
-    with pytest.raises(cli.QueryError, match='VIVO_TRACE_API_URL'):
+    skill_config.write_text(f'API_URL={url}\nAPI_KEY=fixture', encoding='utf8')
+    with pytest.raises(cli.QueryError, match='API_URL'):
         cli.Client()
 
 
@@ -353,21 +470,28 @@ def test_desktop_manual_and_yield():
 
         window.search()
         assert '请填写' in window.status.get()
-        window.product.insert(0, 'Z517')
         window.lots.insert('end', LOT)
         submit()
         assert calls == ['quality-traces/query']
+        assert window.result['queries'][0]['meta']['sections'] == ['id_history', 'trend_history']
+        assert window.result['queries'][0]['meta']['products'] == ['Z517', 'M626']
+        assert window.rows['关联 ID'][0][0] == 'Z517'
+        assert window.rows['超规明细'][0][0] == 'Z517'
+        assert all(row[3] == 0 for row in window.rows['因子概览'] if row[0] == 'M626')
         assert window.book.tab(window.views['入库预警'].master, 'state') == 'hidden'
         window.keyword.set('does-not-occur')
         assert not window.views['超规明细'].get_children()
-        window.lots.insert('end', 'NEW')
+        for name, variable in window.modules.items():
+            variable.set(name == 'AOI_TT')
         window.invalidate()
         assert window.result is None and window.save.instate(['disabled'])
         window.mode.set('入库预警')
         window.switch()
         assert window.book.tab(window.views['入库预警'].master, 'state') == 'normal'
-        window.section.current(2)
+        window.section.current(0)
         submit()
+        assert window.result['queries'][0]['meta']['modules'] == ['AOI_TT']
+        assert window.result['queries'][0]['meta']['sections'] == ['id_history']
         assert calls[1:] == ['yield-traces', 'quality-traces/query']
         assert '1 条入库预警' in window.status.get()
         assert window.views['关联 ID'].get_children()
@@ -396,7 +520,7 @@ def test_safe_coverage_and_evidence(reason, message):
         assert 'unknown_private_code' not in rendered and 'CPK 1.2 < 1.33' in rendered
 
 
-def test_client_transport_with_pagination(monkeypatch):
+def test_client_transport_with_pagination(skill_config):
     cli = import_module('skills.trace-id-history.scripts.query')
 
     def reply(path, data):
@@ -405,8 +529,7 @@ def test_client_transport_with_pagination(monkeypatch):
         return 200, quality_page(data, more='cursor' not in data)
 
     with api(reply) as (url, key, calls):
-        monkeypatch.setenv('VIVO_TRACE_API_URL', url)
-        monkeypatch.setenv('VIVO_TRACE_API_KEY', key)
+        skill_config.write_text(f'API_URL={url}\nAPI_KEY={key}', encoding='utf8')
         result = cli.run(from_yield=True, limit=1, section='both')
         assert len(calls) == 4 and len(result['queries']) == 1
         assert result['queries'][0]['matches'][0]['source_refs'] == [0, 1]

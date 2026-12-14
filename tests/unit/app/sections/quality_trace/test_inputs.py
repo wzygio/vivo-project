@@ -33,7 +33,7 @@ def test_file_aliases_resolve_without_sending_other_columns(name):
     data = (_xlsx(*cells) if name.endswith("xlsx")
             else "\n".join(",".join(r) for r in cells).encode("utf-8-sig"))
     file = inputs.read_file(name, data)
-    preview = inputs.group(file.mapped("型号", "批号", "片号", None), PRODUCTS)
+    preview = inputs.group(file.mapped("型号", "批号", "片号"), PRODUCTS)
     assert list(preview.groups) == PRODUCTS
     assert preview.groups["Z517"] == {"lot_ids": ["001"], "sheet_ids": ["X"]}
     assert preview.lines["M678", "lot", "001"] == [2, 4]
@@ -41,13 +41,13 @@ def test_file_aliases_resolve_without_sending_other_columns(name):
     assert not preview.errors
 
 
-def test_single_column_no_header_requires_explicit_type_and_product():
+def test_single_column_no_header_requires_only_explicit_type():
     file = inputs.read_file("one.csv", b"001\n002", header=False)
     name = file.columns[0]
-    assert inputs.group(file.mapped(None, None, name, "Z517"), PRODUCTS).groups == {
-        "Z517": {"lot_ids": [], "sheet_ids": ["001", "002"]},
+    assert inputs.group(file.mapped(None, None, name), PRODUCTS).groups == {
+        None: {"lot_ids": [], "sheet_ids": ["001", "002"]},
     }
-    for labels in [(None, name, name, "Z517"), (None, None, None, "Z517"), (None, name, None, None)]:
+    for labels in [(None, name, name), (None, None, None)]:
         with pytest.raises(inputs.InputError):
             file.mapped(*labels)
 
@@ -68,7 +68,7 @@ def test_bad_rows_never_partially_submit_or_expose_disabled_products():
                  ["Z517", "=2+2", None], ["DISABLED", "ABC", None],
                  ["Z517", None, None], ["M678", "001", None])
     file = inputs.read_file("ids.xlsx", data)
-    preview = inputs.group(file.mapped("product", "lot_id", "sheet_id", None), PRODUCTS)
+    preview = inputs.group(file.mapped("product", "lot_id", "sheet_id"), PRODUCTS)
     assert preview.groups == {"M678": {"lot_ids": ["001"], "sheet_ids": []}}
     assert [e["行号"] for e in preview.errors] == [2, 3, 4, 5]
     assert "DISABLED" not in str(preview.errors)
@@ -78,3 +78,14 @@ def test_per_product_request_limit_is_never_truncated():
     pasted = inputs.paste("Z517", " ".join(str(i) for i in range(1001)), "")
     with pytest.raises(inputs.InputError, match="1,000"):
         inputs.group(pasted, PRODUCTS)
+
+
+def test_empty_product_is_an_independent_scope_and_invalid_cells_cannot_widen_it():
+    data = _xlsx(["product", "sheet_id"], ["Z517", "001"], [None, "001"],
+                 ["  ", "001"], [23, "002"], ["=2+2", "002"])
+    table = inputs.read_file("ids.xlsx", data)
+    preview = inputs.group(table.mapped("product", None, "sheet_id"), PRODUCTS)
+    assert preview.groups[None] == preview.groups["Z517"] == {"sheet_ids": ["001"], "lot_ids": []}
+    assert preview.lines[None, "sheet", "001"] == [3, 4]
+    assert preview.lines["Z517", "sheet", "001"] == [2]
+    assert [entry["行号"] for entry in preview.errors] == [5, 6]

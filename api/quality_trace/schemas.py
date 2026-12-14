@@ -5,14 +5,22 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+Module = Literal["SPC", "AOI_TT", "AOI_RS", "Q-Time", "IQC_LIFETIME", "IQC_MATERIAL"]
 Section = Literal["id_history", "trend_history"]
 Identifier = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[^\s,\p{Cc}，]+$")]
 
 
 class QualityQuery(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    product: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
-    sections: tuple[Section, ...] = Field(min_length=1, max_length=2)
+    product: str | None = Field(
+        default=None, description="省略时查询全部已启用且有权限的产品", pattern=r"^[A-Za-z0-9_-]{1,64}$"
+    )
+    sections: tuple[Section, ...] | None = Field(
+        default=None, min_length=1, max_length=2, description="省略时自动选择适用项目"
+    )
+    modules: tuple[Module, ...] = Field(
+        default=(), max_length=24, description="省略或空数组表示所选项目下的全部授权模块"
+    )
     lot_ids: tuple[Identifier, ...] = Field(default=(), max_length=1000)
     sheet_ids: tuple[Identifier, ...] = Field(default=(), max_length=1000)
     factors: tuple[str, ...] = Field(default=(), max_length=24)
@@ -22,10 +30,10 @@ class QualityQuery(BaseModel):
     limit: int = Field(default=200, ge=1, le=500, strict=True)
     cursor: str | None = Field(default=None, min_length=1, max_length=2048)
 
-    @field_validator("lot_ids", "sheet_ids", "sections")
+    @field_validator("lot_ids", "sheet_ids", "sections", "modules")
     @classmethod
     def distinct(cls, values):
-        return tuple(dict.fromkeys(values))
+        return None if values is None else tuple(dict.fromkeys(values))
 
     @model_validator(mode="after")
     def batch(self):
@@ -68,6 +76,7 @@ class Match(BaseModel):
 
 
 class Coverage(BaseModel):
+    product: str
     section: Section
     factor: str
     status: Literal["hit", "no_match", "no_control_limit", "not_applicable", "unavailable", "partial"]
@@ -77,7 +86,9 @@ class Coverage(BaseModel):
 
 
 class Meta(BaseModel):
-    product: str
+    product: str | None
+    products: tuple[str, ...]
+    modules: tuple[Module, ...]
     sections: tuple[Section, ...]
     contract_version: str = "1"
     version: str

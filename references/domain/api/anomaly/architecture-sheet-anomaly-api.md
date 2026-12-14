@@ -56,7 +56,7 @@ flowchart TD
 | 能力项片号 | `src/inline_domain/application/spc/sheet_membership.py` | 从 SPC 制备点位发布完整周成员；HTTP 只读已发布成员，按业务键和目标周查询 |
 | Windows 托管 | `api/anomaly/anomaly_api_service.py` | 注入凭证摘要、启动和监督单个 API worker、管理本次进程及日志 |
 | 部署与维护 | `api/anomaly/setup_anomaly_api_credentials.ps1`、`api/anomaly/sync_api_alert_metadata.py` | 配置本机调用方凭证，维护站点字典 |
-| 一键入口 | `start_anomaly_api.cmd`、`api/anomaly/start_anomaly_api.ps1` | 验证部署配置，停止本部署旧进程，启动新实例并核实服务就绪 |
+| 一键入口 | `start_api.cmd`、`api/anomaly/start_anomaly_api.ps1` | 验证部署配置，重启共享主机，核实异常明细、入库追溯和不良追溯路由就绪 |
 
 `api/anomaly/` 是异常查询的接口与装配层。各领域继续拥有自己的发布规则，公共查询入口不会把 Yield 或 Q-Time 的业务所有权转给 Inline。
 

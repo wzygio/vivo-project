@@ -6,11 +6,7 @@
 
 本接口只提供入库预警及其 ID。后续两步遵循[统一追溯 API 与报表约定](../quality_trace/interaction-quality-trace.md)。仅 Skill 的可选入库流程会调用本接口。直接查询与报表不要求 Yield 权限。
 
-使用[项目 Skill](../../../../skills/trace-id-history/SKILL.md)或[本机调试窗口](../../../../skills/trace-id-history/debug.cmd)查询。入库预警模式从下方接口取得 Lot 与选片，手动模式直接指定产品和 ID。两种模式都只查已保留、可公开的异常。入库周不限定前段过货日期。Inline 的发布时间不能证明覆盖所有历史，Q-Time 按厂别展示实际发布覆盖区间。
-
-同产品下，9 位 Lot 可匹配同号或前 9 位一致的 11 位 Lot，命中保留完整批号。11 位 Lot 及 Sheet 只按完整编号匹配。SPC 使用 Sheet，AOI_TT 和 AOI_RS 按各自图类型关联 Sheet 或 Lot，Q-Time ARRAY 和 OLED 均使用 Lot。旧版 TT 单片明细中的父批号不产生批次异常。没有选中 Sheet 时仍可查 Lot。
-
-AOI_RS 的 OOS 使用项目登记的 `aoi_rs_oos_decoration.xlsx`，OOC 参照 [Inline 规则](../../inline_domain/shared/rules-inline-alert-decoration.md)标注控制限缺口。Q-Time 两厂别从 `qtime_alerts.xlsx` 读取发布明细，旧格式通过现有读取器合并决定，参见 [Q-Time 规则](../../../design/indicator_domain/qtime/algorithm-qtime-data-decoration.md)。没有命中、缺少控制限、范围不适用、来源不可用分别显示。历史命中只提供关联证据。
+使用[项目 Skill](../../../../skills/trace-id-history/SKILL.md)或[本机调试窗口](../../../../skills/trace-id-history/debug.cmd)查询。入库模式使用本接口的产品、Lot 和选片结果，手动输入 ID 时产品可省略。入库周不限定前段过货日期。详见[入库取号与来源回链](../../quality_trace_domain/history/data-flow-yield-input.md)、[ID 超规历史](../../quality_trace_domain/history/rules-id-history.md)和[趋势与批次关联](../../quality_trace_domain/history/rules-trend-history.md)。
 
 ## 调用
 

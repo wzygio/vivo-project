@@ -32,8 +32,8 @@ def summarize(rows, coverage, sections, input_count):
         "matched_count": overall["matched_count"],
         "by_section": {name: counts([row for row in rows if row["section"] == name]) for name in sections},
         "by_factor": {
-            item["factor"]: counts([row for row in rows if row["factor"] == item["factor"]])
-            for item in coverage
+            name: counts([row for row in rows if row["factor"] == name])
+            for name in dict.fromkeys(item["factor"] for item in coverage)
         },
     }
 

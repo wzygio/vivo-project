@@ -22,7 +22,8 @@ from uuid import uuid4
 import psutil
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT))
 LOGS = ROOT / 'output/logs/anomaly-api'
 STATE = LOGS / 'service.json'
 PROFILE = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'Tianzhu/AnomalyApi/deployment.json'
@@ -144,6 +145,23 @@ def listener_owned(records: list[dict], port: int) -> bool:
             except psutil.NoSuchProcess:
                 pass
     return False
+
+
+def local_client_url(key_digest: str) -> str:
+    """Resolve only a matching local deployment and its verified worker listener."""
+    try:
+        config = load_profile(PROFILE)
+        if not any(client["key_sha256"] == key_digest for client in config["clients"]):
+            return ""
+        state = json.loads(STATE.read_text(encoding="utf-8"))
+        if (state["status"] != "running" or Path(state["project_root"]).resolve() != ROOT.resolve()
+                or state["port"] != config["port"] or state["host"] != config["host"]
+                or not listener_owned(state["owned"], config["port"])):
+            return ""
+        return f"http://127.0.0.1:{config['port']}"
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, psutil.Error) as exc:
+        logging.getLogger(__name__).warning("LOCAL_API_UNAVAILABLE cause=%s", type(exc).__name__)
+        return ""
 
 
 @contextmanager

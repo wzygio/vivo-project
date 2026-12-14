@@ -10,7 +10,7 @@ import requests
 
 _STATUS = {
     401: "当前无法验证查询权限，请联系报表维护人员。",
-    403: "当前查询范围未获授权，请调整产品或查询项目。",
+    403: "当前查询范围未获授权，请检查产品、查询项目或追溯模块。",
     410: "查询结果已过期，请重新查询。",
     413: "结果过大，请减少查询的 ID 数量并分批提交。",
     422: "查询条件无效或结果版本已变化，请检查输入后重新查询。",
@@ -26,8 +26,16 @@ class QueryError(RuntimeError):
 
 
 def _config() -> tuple[str, str]:
-    return (os.getenv("VIVO_TRACE_API_URL", "").strip().rstrip("/"),
-            os.getenv("VIVO_TRACE_API_KEY", "").strip())
+    # Explicit settings form a pair. Never send the project key to a configured URL.
+    if "VIVO_TRACE_API_URL" in os.environ or "VIVO_TRACE_API_KEY" in os.environ:
+        return (os.getenv("VIVO_TRACE_API_URL", "").strip().rstrip("/"),
+                os.getenv("VIVO_TRACE_API_KEY", "").strip())
+
+    from api.anomaly.anomaly_api_service import local_client_url
+
+    key = os.getenv("API_KEY", "").strip()
+    endpoint = local_client_url(sha256(key.encode()).hexdigest()) if key else ""
+    return (endpoint, key) if endpoint else ("", "")
 
 
 def access_revision() -> bytes:
@@ -40,7 +48,7 @@ def _read(session: requests.Session, payload: dict) -> dict:
     parsed = urlsplit(endpoint)
     if (not key or parsed.scheme not in ("http", "https") or not parsed.hostname
             or parsed.username is not None or parsed.query or parsed.fragment):
-        raise QueryError(_UNAVAILABLE)
+        raise QueryError("无法确认追溯服务地址或查询凭证，请联系报表维护人员。")
     response = session.post(
         f"{endpoint}/api/v1/quality-traces/query", json=payload, headers={"X-API-Key": key},
         timeout=(5, 110), allow_redirects=False,
@@ -48,6 +56,20 @@ def _read(session: requests.Session, payload: dict) -> dict:
     if response.status_code != 200:
         raise QueryError(_STATUS.get(response.status_code, _UNAVAILABLE))
     return response.json()
+
+
+def _scope(meta: dict, payload: dict) -> tuple[list[str], list[str], list[str]]:
+    """Defaults are resolved by the API. Explicit filters must match on every page."""
+    products, sections, modules = meta["products"], meta["sections"], meta["modules"]
+    for values in (products, sections, modules):
+        if not isinstance(values, list) or not values or not all(isinstance(v, str) and v for v in values):
+            raise QueryError(_INVALID)
+    if meta["product"] != payload.get("product") or (meta["product"] and products != [meta["product"]]):
+        raise QueryError(_INVALID)
+    for field in ("sections", "modules"):
+        if field in payload and set(meta[field]) != set(payload[field]):
+            raise QueryError(_INVALID)
+    return products, sections, modules
 
 
 def _collect(session: requests.Session, payload: dict) -> dict:
@@ -62,23 +84,25 @@ def _collect(session: requests.Session, payload: dict) -> dict:
         meta = page["meta"]
         summary = page["summary"]
         cursor = meta["next_cursor"]
-        identity = (meta["query_id"], meta["version"], meta["complete"], meta["failed_sources"],
-                    summary, page["coverage"])
+        products, sections, modules = _scope(meta, payload)
+        identity = (products, sections, modules, meta["query_id"], meta["version"],
+                    meta["complete"], meta["failed_sources"], summary, page["coverage"])
         if first is None:
             first = identity
-        if (identity != first or meta["product"] != payload["product"]
-                or set(meta["sections"]) != set(payload["sections"])
+        if (identity != first
+                or any(c["product"] not in products or c["section"] not in sections for c in page["coverage"])
                 or len(page["matches"]) != meta["returned_count"]
                 or bool(cursor) != meta["has_more"] or cursor in seen
                 or summary["input_count"] != len(submitted)):
             raise QueryError(_INVALID)
         for item in page["matches"]:
             inputs = {(i["type"], i["id"]) for i in item["matched_inputs"]}
-            if (item["product"] != payload["product"] or item["section"] not in payload["sections"]
-                    or item["event_id"] in events or not inputs or not inputs <= submitted
+            event = item["product"], item["event_id"]
+            if (item["product"] not in products or item["section"] not in sections
+                    or event in events or not inputs or not inputs <= submitted
                     or item["source"] not in ("official", "replay", "clue")):
                 raise QueryError(_INVALID)
-            events.add(item["event_id"])
+            events.add(event)
             matches.append(item)
         if not cursor:
             break
@@ -95,12 +119,20 @@ def _collect(session: requests.Session, payload: dict) -> dict:
     }
 
 
-def query(product: str, ids: dict[str, list[str]], sections: list[str]) -> dict:
+def query(product: str | None, ids: dict[str, list[str]], sections: list[str],
+          modules: list[str] | None = None) -> dict:
     """Return an all-pages response, including explicit source coverage gaps."""
+    payload = {**ids, "limit": 200}
+    if product is not None:
+        payload["product"] = product
+    if sections:
+        payload["sections"] = sections
+    if modules:
+        payload["modules"] = modules
     try:
         with requests.Session() as session:
             session.trust_env = False
-            return _collect(session, {"product": product, "sections": sections, **ids, "limit": 200})
+            return _collect(session, payload)
     except requests.RequestException as exc:
         raise QueryError(_UNAVAILABLE) from exc
     except (KeyError, ValueError, TypeError, AttributeError) as exc:

@@ -37,7 +37,7 @@ try {
     if ($apiStatus.ready -ne $true -or $apiStatus.supervisor_alive -ne $true -or $apiStatus.listener_owned -ne $true) {
         throw 'API is not ready after restart. Check the host logs.'
     }
-    Write-Host ("API is ready (port {0}; {1})." -f $apiStatus.port, $apiStart.status)
+    Write-Host ("API is ready (port {0}; {1}). Routes: sheet anomalies, Yield traces, quality traces." -f $apiStatus.port, $apiStart.status)
     Write-Host ("Local health: http://127.0.0.1:{0}/health/live" -f $apiStatus.port)
     Write-Host 'The API runs in the background. Closing this window does not stop it.'
     exit 0

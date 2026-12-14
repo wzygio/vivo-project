@@ -145,7 +145,8 @@ def test_hidden_and_limited_scopes_do_not_load_workbooks(monkeypatch):
 
 def empty_quality(payload, *, complete=True):
     return dict(
-        meta=dict(product=payload['product'], sections=payload['sections'], version='v1', contract_version='1',
+        meta=dict(product=payload['product'], products=[payload['product']], modules=['AOI_TT', 'SPC'],
+                  sections=payload.get('sections', ['id_history', 'trend_history']), version='v1', contract_version='1',
                   query_id='q1', complete=complete, failed_sources=[] if complete else ['SPC-OOS'],
                   returned_count=0, has_more=False, next_cursor=None),
         summary=dict(input_count=1, event_count=0, matched_count=0, by_section={}, by_factor={}),
@@ -177,7 +178,7 @@ def test_desktop_projection_links_multiple_traces_and_keeps_full_lot(monkeypatch
     frame = pd.DataFrame([row(chart_kind='lot', point_id=LOT+'AA')])
     matches = history._matches(frame, 'AOI_TT', 'OOS', data['ids']['Z517'], ('ARRAY',))
     events = [public_event('Z517', 'id_history', 'AOI_TT-OOS', m) for m in matches]
-    coverage = [dict(section='id_history', factor='AOI_TT-OOS', status='hit')]
+    coverage = [dict(product='Z517', section='id_history', factor='AOI_TT-OOS', status='hit')]
 
     def request(self, route, payload, *, post=False):
         if route == 'yield-traces':

@@ -44,7 +44,7 @@ def main():
         shutil.copytree(
             ROOT / "skills/trace-id-history",
             cwd / "trace-id-history",
-            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".env"),
         )
         sample = _published_id()
         with _live_server(app, OUT / "api.json") as url:
@@ -53,7 +53,9 @@ def main():
                 for name in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATH")
                 if name in os.environ
             }
-            env.update(VIVO_TRACE_API_KEY=token, VIVO_TRACE_API_URL=url)
+            (cwd / "trace-id-history" / ".env").write_text(
+                f"API_URL={url}\nAPI_KEY={token}\n", encoding="utf-8"
+            )
 
             def run(*args):
                 calls.clear()
@@ -66,8 +68,6 @@ def main():
                         "-X",
                         "utf8",
                         "trace-id-history/scripts/query.py",
-                        "--product",
-                        "Z517",
                         *args,
                     ],
                     capture_output=True,
@@ -80,23 +80,40 @@ def main():
                     raise AssertionError("Isolated client failed")
                 return proc.stdout.decode("utf8")
 
-            text = run("--sheet-id", sample, "--section", "both")
+            text = run("--sheet-id", sample)
             assert calls and set(calls) == {ROUTE} and "SPC-CPK" in text and sample in text
+            assert "ID 超规" in text and "趋势与批次关联" in text and "Z517" in text
             result["direct"] = {"requests": len(calls), "report_length": len(text)}
+            filtered = json.loads(run("--sheet-id", sample, "--section", "trend_history",
+                                      "--module", "SPC", "--format", "json"))["queries"][0]
+            assert calls and set(calls) == {ROUTE}
+            assert filtered["meta"]["product"] is None and filtered["meta"]["products"] == ["Z517"]
+            assert filtered["meta"]["modules"] == ["SPC"] and filtered["meta"]["sections"] == ["trend_history"]
+            assert filtered["matches"] and all(
+                row["product"] == "Z517" and row["factor"].startswith("SPC-") and row["section"] == "trend_history"
+                for row in filtered["coverage"] + filtered["matches"]
+            )
+            result["filtered"] = {"requests": len(calls), "events": len(filtered["matches"])}
             packet = json.loads(
                 run(
                     "--from-yield",
+                    "--product",
+                    "Z517",
                     "--start-date",
                     "2026-11-16",
                     "--end-date",
                     "2026-12-13",
                     "--format",
                     "json",
-                    "--section",
-                    "both",
+                    "--module",
+                    "SPC",
+                    "--module",
+                    "AOI_TT",
                 )
             )
             assert calls[0] == "/api/v1/yield-traces" and ROUTE in calls and packet["queries"]
+            assert all(set(q["meta"]["modules"]) == {"SPC", "AOI_TT"} and q["meta"]["product"] == "Z517"
+                       for q in packet["queries"])
             assert all(event["source_refs"] for query in packet["queries"] for event in query["matches"])
             result["yield"] = {
                 "requests": len(calls),

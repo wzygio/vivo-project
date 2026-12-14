@@ -46,7 +46,7 @@ def test_batch_launcher_restarts_both_services_and_returns_failure(tmp_path, str
     (project / "tools").mkdir(parents=True)
     (project / "api/anomaly").mkdir(parents=True)
     shutil.copyfile(ROOT / "start_streamlit.bat", project / "start_streamlit.bat")
-    shutil.copyfile(ROOT / "start_anomaly_api.cmd", project / "start_anomaly_api.cmd")
+    shutil.copyfile(ROOT / "start_api.cmd", project / "start_api.cmd")
     for path, name, code in (
         ("tools/restart_streamlit.ps1", "Streamlit", streamlit_exit),
         ("api/anomaly/start_anomaly_api.ps1", "API", api_exit),
@@ -60,5 +60,5 @@ def test_batch_launcher_restarts_both_services_and_returns_failure(tmp_path, str
         cwd=tmp_path, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10,
     )
     assert result.returncode == expected, result.stdout + result.stderr
-    assert (tmp_path / "calls.txt").read_text().splitlines() == ["Streamlit", "API"]
+    assert (tmp_path / "calls.txt").read_text().splitlines() == ["API", "Streamlit"]
     assert "Press any key" not in result.stdout

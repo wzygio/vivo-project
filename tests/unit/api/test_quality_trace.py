@@ -132,3 +132,171 @@ def test_only_lot_requires_sheet_without_yield():
         data = response.json()
         assert [r["reason"] for r in data["coverage"]] == ["sheet_required"]
         assert not data["matches"]
+
+
+@pytest.fixture
+def scoped():
+    calls = []
+    bad = set()
+
+    def fetch(product, ids, sections, factories, domains, today, **options):
+        calls.append((product, sections, domains, options))
+        if product in bad:
+            raise OSError
+        section = sections[0]
+        factor = {
+            "SPC": "SPC-CPK" if section == "trend_history" else "SPC-OOS",
+            "Q-Time": "Q-Time-OLED",
+            "IQC_MATERIAL": "IQC-MATERIAL",
+        }[domains[0]]
+        return {
+            "matches": [
+                {
+                    "product": product,
+                    "section": section,
+                    "factor": factor,
+                    "event_id": product + "-event",
+                    "matched_inputs": [{"type": "sheet", "id": "001"}],
+                    "source": "official",
+                    "factory": "OLED",
+                }
+            ],
+            "coverage": [{"section": section, "factor": factor, "status": "hit"}],
+        }
+
+    principal = ApiClient(
+        "quality",
+        sha256(b"quality-fixture").hexdigest(),
+        ("A", "B", "disabled"),
+        ("OLED",),
+        ("SPC", "Q-Time", "IQC_MATERIAL", "Yield"),
+    )
+    app = create_app(
+        service=object(),
+        quality_service=fetch,
+        clients_provider=lambda: (principal,),
+        enabled_products=lambda: ["B", "C", "A", "B"],
+    )
+    with TestClient(app, headers=HEAD) as session:
+        yield session, calls, bad
+
+
+def test_default_scope_and_cross_product_page(scoped):
+    c, calls, _ = scoped
+    body = {"sheet_ids": ["001"], "limit": 1}
+    data = c.post(URL, json=body).json()
+    meta = data["meta"]
+    assert meta["product"] is None and meta["products"] == ["B", "A"]
+    assert meta["modules"] == ["SPC", "Q-Time", "IQC_MATERIAL"]
+    assert meta["sections"] == ["id_history", "trend_history"]
+    assert [v[0] for v in calls] == ["B", "A"]
+    assert [row["product"] for row in data["coverage"]] == ["B", "A"]
+    assert data["summary"]["event_count"] == 2
+    assert data["summary"]["matched_count"] == data["summary"]["input_count"] == 1
+    page = dict(body, cursor=meta["next_cursor"])
+    assert c.post(URL, json=page).json()["matches"][0]["product"] == "A"
+    assert c.post(URL, json=dict(page, modules=["SPC"])).status_code == 410
+
+
+@pytest.mark.parametrize("module,section", [("Q-Time", "id_history"), ("IQC_MATERIAL", "trend_history")])
+def test_module_only_infers_section(scoped, module, section):
+    c, calls, _ = scoped
+    data = c.post(URL, json={"sheet_ids": ["001"], "product": "A", "modules": [module, module]}).json()
+    assert data["meta"]["sections"] == [section]
+    assert data["meta"]["modules"] == [module]
+    assert calls == [("A", (section,), (module,), {})]
+
+
+def test_filter_options_and_partial_product(scoped):
+    c, calls, bad = scoped
+    bad.add("A")
+    body = {"sheet_ids": ["001"], "modules": [], "factors": ["SPC-CPK"], "history_start": "2026-12-01"}
+    data = c.post(URL, json=body).json()
+    assert calls[0] == (
+        "B",
+        ("trend_history",),
+        ("SPC",),
+        {"factors": ("SPC-CPK",), "history_start": date(2026, 12, 1)},
+    )
+    assert data["meta"]["complete"] is False
+    assert data["coverage"][-1]["status"] == "unavailable" and data["coverage"][-1]["product"] == "A"
+    assert data["matches"][0]["product"] == "B"
+    bad.add("B")
+    assert c.post(URL, json=body).status_code == 503
+
+
+@pytest.mark.parametrize(
+    "extra,code",
+    [
+        ({"modules": ["Yield"]}, 422),
+        ({"modules": ["SPC", "AOI_TT"]}, 403),
+        ({"modules": ["Q-Time"], "sections": ["trend_history"]}, 422),
+        ({"modules": ["SPC"], "factors": ["Q-Time-OLED"]}, 422),
+        ({"product": "C"}, 403),
+        ({"product": "disabled"}, 403),
+    ],
+)
+def test_bad_scope_rejected_before_read(scoped, extra, code):
+    c, calls, _ = scoped
+    assert c.post(URL, json=dict(sheet_ids=["001"], **extra)).status_code == code
+    assert not calls
+
+
+def test_unselected_modules_do_not_open_sources(monkeypatch):
+    from src.inline_domain import composition as inline
+    from src.quality_trace_domain import composition
+    from src.quality_trace_domain.application.history import id_history
+
+    opened = []
+
+    def read_id(product, domain, kind, *args):
+        opened.append((product, domain, kind))
+        return {"status": "no_match", "matches": []}
+
+    def read_aoi(product, domain, *args):
+        opened.append((product, domain, "trend"))
+        return {"status": "no_match", "matches": []}
+
+    monkeypatch.setattr(id_history, "_factor", read_id)
+    monkeypatch.setattr(composition, "hidden_row", lambda *args: False)
+    monkeypatch.setattr(inline, "query_aoi", read_aoi)
+    monkeypatch.setattr(
+        inline, "build_capability_alert_query", lambda *a, **kw: pytest.fail("unexpected SPC")
+    )
+    principal = ApiClient(
+        "fixture",
+        sha256(b"quality-fixture").hexdigest(),
+        ("Z517",),
+        ("OLED",),
+        ("SPC", "AOI_TT", "AOI_RS", "Q-Time"),
+    )
+    app = create_app(
+        service=object(), clients_provider=lambda: (principal,), enabled_products=lambda: ["Z517"]
+    )
+    with TestClient(app, headers=HEAD) as c:
+        response = c.post(
+            URL,
+            json={"lot_ids": ["L3Z66900T"], "sheet_ids": ["L3Z66900T19"], "modules": ["AOI_RS", "Q-Time"]},
+        )
+        assert response.status_code == 200
+        assert opened == [
+            ("Z517", "AOI_RS", "OOC"),
+            ("Z517", "AOI_RS", "OOS"),
+            ("Z517", "Q-Time", "OLED"),
+            ("Z517", "AOI_RS", "trend"),
+        ]
+        assert response.json()["meta"]["modules"] == ["AOI_RS", "Q-Time"]
+
+
+def test_default_does_not_require_both_permissions():
+    principal = ApiClient(
+        "fixture", sha256(b"quality-fixture").hexdigest(), ("Z517",), ("OLED",), ("Q-Time",)
+    )
+    app = create_app(
+        service=object(), clients_provider=lambda: (principal,), enabled_products=lambda: ["Z517"]
+    )
+    with TestClient(app, headers=HEAD) as c:
+        data = c.post(URL, json={"sheet_ids": ["001"]}).json()
+        assert data["meta"]["sections"] == ["id_history"]
+        assert data["meta"]["modules"] == ["Q-Time"]
+        assert [(r["factor"], r["status"]) for r in data["coverage"]] == [("Q-Time-OLED", "not_applicable")]

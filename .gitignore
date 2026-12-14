@@ -20,6 +20,7 @@ __pycache__/
 # 敏感信息
 .env
 .env.*
+!skills/trace-id-history/.env.example
 
 # 临时数据
 data/

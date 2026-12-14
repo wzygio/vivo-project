@@ -34,11 +34,11 @@ def _value(value: object) -> str:
     return str(value)
 
 
-def _event_row(event: dict, preview: Preview) -> dict:
+def _event_row(event: dict, preview: Preview, batch: str | None) -> dict:
     inputs = []
     for entry in event["matched_inputs"]:
         kind, code = entry["type"], entry["id"]
-        numbers = preview.lines[event["product"], kind, code]
+        numbers = preview.lines[batch, kind, code]
         lines = ", ".join(map(str, dict.fromkeys(numbers)))
         inputs.append(f"{kind.title()} {code}（第 {lines} 行）")
     evidence = []
@@ -47,7 +47,7 @@ def _event_row(event: dict, preview: Preview) -> dict:
         limit = f"{point.get('boundary', '')} {_value(point.get('limit'))}".strip()
         evidence.append(" / ".join(part for part in (observed, limit) if part))
     return {
-        "因子": event["factor"], "输入 ID 与行号": "、".join(inputs),
+        "产品": event["product"], "因子": event["factor"], "输入 ID 与行号": "、".join(inputs),
         "命中对象": _value(event.get("entity_id")), "Glass": ", ".join(event.get("glass_ids") or []),
         "厂别": _value(event.get("factory")), "站点": _value(event.get("step_id")),
         "参数": _value(event.get("parameter")), "时间或周期": _value(event.get("period") or event.get("occurred_at")),
@@ -63,7 +63,7 @@ def _coverage(result: dict) -> None:
         windows = entry.get("windows") or []
         gaps = entry.get("gaps") or []
         rows.append({
-            "查询项": SECTION[entry["section"]], "因子": entry["factor"],
+            "产品": entry["product"], "查询项": SECTION[entry["section"]], "因子": entry["factor"],
             "状态": STATUS.get(status, "待核实"),
             "说明": REASON.get(reason, "证据不足，需核实来源" if reason else ""),
             "覆盖区间": "、".join(" 至 ".join(map(str, w)) if isinstance(w, list) else _value(w)
@@ -78,7 +78,7 @@ def _coverage(result: dict) -> None:
 def _matches(result: dict, preview: Preview) -> None:
     meta = result["meta"]
     search = st.text_input(
-        "在明细中查找", placeholder="输入 ID、站点或参数，仅筛选下方明细",
+        "在明细中查找", placeholder="输入 ID、站点、产品或参数，仅筛选下方明细",
         key=f"quality_trace_find_{meta['product']}_{meta['query_id']}",
     ).strip().casefold()
     shown = 0
@@ -88,9 +88,9 @@ def _matches(result: dict, preview: Preview) -> None:
             for event in result["matches"]:
                 if event["section"] != step or event["source"] != source:
                     continue
-                row = _event_row(event, preview)
+                row = _event_row(event, preview, meta["product"])
                 if not search or any(search in row[k].casefold() for k in
-                                     ("输入 ID 与行号", "命中对象", "Glass", "站点", "参数")):
+                                     ("产品", "输入 ID 与行号", "命中对象", "Glass", "站点", "参数")):
                     rows.append(row)
             if rows:
                 shown += len(rows)
@@ -103,7 +103,11 @@ def _matches(result: dict, preview: Preview) -> None:
 def render(result: dict, preview: Preview) -> None:
     meta, summary = result["meta"], result["summary"]
     product = meta["product"]
-    st.subheader(f"{product} · 追溯结果")
+    title = product or "全部授权产品"
+    st.subheader(f"{title} · 追溯结果")
+    if not product:
+        st.caption("查询产品　" + "、".join(meta["products"]))
+    st.caption("追溯模块　" + "、".join(meta["modules"]))
     if not meta["complete"] or meta["failed_sources"]:
         st.warning("部分来源不可用或证据不完整。请核对各因子覆盖情况。")
     if "trend_history" in meta["sections"] and not preview.groups[product]["sheet_ids"]:
@@ -130,9 +134,14 @@ def render(result: dict, preview: Preview) -> None:
         st.info("暂无可展示的明细，请核对查询对象及覆盖情况。")
     st.caption(f"查询编号 {meta['query_id']}　版本 {meta['version']}　"
                f"共 {meta['pages']} 页　用时 {meta['elapsed_ms'] / 1000:.2f} 秒")
+    input_rows = [
+        {"type": kind, "id": value, "rows": list(dict.fromkeys(lines))}
+        for (batch, kind, value), lines in preview.lines.items() if batch == product
+    ]
     st.download_button(
-        "下载本次查询 JSON", data=json.dumps(result, ensure_ascii=False, indent=2).encode("utf-8"),
-        file_name=f"{product}_追溯结果.json", mime="application/json",
+        "下载本次查询 JSON",
+        data=json.dumps({**result, "input_rows": input_rows}, ensure_ascii=False, indent=2).encode("utf-8"),
+        file_name=f"{title}_追溯结果.json", mime="application/json",
         key=f"quality_trace_json_{product}_{meta['query_id']}", on_click="ignore",
-        help="包含本产品本次查询全部已返回的明细和覆盖说明，不受页面查找条件影响。",
+        help="包含本次查询的输入行号、全部明细和覆盖说明，不受页面查找条件影响。",
     )

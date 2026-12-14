@@ -29,7 +29,7 @@ def isolated_host(monkeypatch):
     shutil.copy2(Path(sys.executable).parents[1] / 'pyvenv.cfg', project / '.venv/pyvenv.cfg')
     for name in ('anomaly_api_service.py', 'start_anomaly_api.ps1'):
         shutil.copy2(ROOT / 'api/anomaly' / name, api / name)
-    shutil.copy2(ROOT / 'start_anomaly_api.cmd', project / 'start_anomaly_api.cmd')
+    shutil.copy2(ROOT / 'start_api.cmd', project / 'start_api.cmd')
     shutil.copy2(ROOT / 'api/anomaly/settings.py', api / 'settings.py')
     shutil.copy2(ROOT / 'tools/anomaly_api_service.py', tools / 'anomaly_api_service.py')
     (api.parent / '__init__.py').write_text('', encoding='utf-8')
@@ -89,7 +89,7 @@ def create_app():
 
     def run_launcher():
         # Record the command process immediately, before waiting for its children.
-        process = subprocess.Popen(['powershell.exe', '-NoProfile', '-File', str(api / 'start_anomaly_api.ps1')],
+        process = subprocess.Popen([os.environ['ComSpec'], '/d', '/c', str(project / 'start_api.cmd'), '--no-pause'],
                                    cwd=project, env=os.environ.copy(), stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, text=True, creationflags=subprocess.CREATE_NO_WINDOW)
         record([host.identity(psutil.Process(process.pid))])

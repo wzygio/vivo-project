@@ -10,6 +10,7 @@ import argparse
 from base64 import b64encode
 from datetime import date
 from hashlib import sha256
+from itertools import product as combinations
 from io import BytesIO
 import json
 from pathlib import Path
@@ -31,16 +32,17 @@ def _fixture(product, ids, sections, factories, domains, today):
     if code == "ERROR":
         raise ValueError("synthetic source detail")
     matches, coverage = [], []
-    for section in sections:
+    for section, module in combinations(sections, domains):
         trend = section == "trend_history"
-        factor = "SPC-CPK" if trend else "SPC-OOS"
+        suffix = ("CPK" if module == "SPC" else "TREND") if trend else "OOS"
+        factor = f"{module}-{suffix}"
         status = "no_match" if code == "EMPTY" else "partial" if code == "PARTIAL" else "hit"
         if trend and kind != "sheet":
             status = "not_applicable"
         coverage.append(dict(section=section, factor=factor, status=status,
                              reason="sheet_required" if status == "not_applicable" else ""))
         if status in {"hit", "partial"}:
-            matches.append(dict(product=product, section=section, event_id=factor, factor=factor,
+            matches.append(dict(product=product, section=section, event_id=f"{product}-{factor}", factor=factor,
                                 source="replay" if trend else "official",
                                 matched_inputs=[{"type": kind, "id": code}], entity_type=kind,
                                 entity_id=code, step_id="ABC", parameter="Measure", factory="ARRAY",
@@ -93,7 +95,8 @@ def main() -> None:
     counts.write_text("", encoding="ascii")
     token = secrets.token_urlsafe()
     allowed = ApiClient("trace-browser", sha256(token.encode()).hexdigest(),
-                        ("Z517", "M678"), ("ARRAY", "OLED", "TP"), ("SPC",))
+                        ("Z517",) if published else ("Z517", "M678"), ("ARRAY", "OLED", "TP"),
+                        ("SPC",) if published else ("SPC", "AOI_TT", "AOI_RS"))
     app = create_app(quality_service=None if published else _fixture,
                      clients_provider=lambda: [allowed])
     calls = []
@@ -109,7 +112,7 @@ def main() -> None:
     with BytesIO() as temporary:
         workbook = Workbook()
         workbook.active.append(["product", "lot_id", "sheet_id"])
-        workbook.active.append(["Z517", "001", "00000000002"])
+        workbook.active.append([None, "001", "00000000002"])
         workbook.save(temporary)
         key = _published_id() if published else "00000000002"
         with _live_server(app, output / "api.json") as url:

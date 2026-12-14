@@ -35,9 +35,9 @@ API 与 Streamlit 报表独立运行。关闭报表页面不等于关闭 API；�
 
 ### 3.1 已完成首次配置：双击启动／重启
 
-异常查询服务及部署脚本集中在 `api/anomaly/`。已有计划任务和登录快捷方式可通过 `tools/` 中的兼容入口调用迁移后的服务。
+异常明细、入库追溯和[不良追溯](../quality_trace/interaction-quality-trace.md)共用一个 API 进程。三项服务随同一入口重启，不需要逐个启动。托管服务及部署脚本集中在 `api/anomaly/`。已有计划任务和登录快捷方式可通过 `tools/` 中的兼容入口调用迁移后的服务。
 
-在项目根目录双击 [start_anomaly_api.cmd](../../../../start_anomaly_api.cmd)。它会调用 [PowerShell 启动脚本](../../../../api/anomaly/start_anomaly_api.ps1)，自动定位项目虚拟环境，并复用 [后台托管工具](../../../../api/anomaly/anomaly_api_service.py)。不需要先激活环境，也不需要管理员权限。
+在项目根目录双击 [start_api.cmd](../../../../start_api.cmd)。它会调用 [PowerShell 启动脚本](../../../../api/anomaly/start_anomaly_api.ps1)，自动定位项目虚拟环境，并复用 [后台托管工具](../../../../api/anomaly/anomaly_api_service.py)。不需要先激活环境，也不需要管理员权限。
 
 启动脚本执行以下操作：
 
@@ -47,7 +47,7 @@ API 与 Streamlit 报表独立运行。关闭报表页面不等于关闭 API；�
 
 **每次双击都会重启已有 API，并加载当前磁盘上的代码和部署授权。** 重启会短暂中断调用，旧分页游标会失效。成功后 API 在后台运行，关闭启动窗口不会停止服务；脚本保留已有密钥和监听配置，不安装依赖。
 
-本机计划任务 `3.天柱北极星专项报表` 每天 07:00 和 13:00 通过 `run_hidden.vbs` 调用 `start_streamlit.bat`，先重启 Streamlit，再调用 `start_anomaly_api.cmd --no-pause`。定时重启和手动重启使用相同的[运行状态自动恢复机制](#36-运行状态自动恢复)。详见[任务动作与运行条件](../../../design/shared_kernel/data-flow-infrastructure-refresh.md)。
+本机计划任务 `3.天柱北极星专项报表` 每天 07:00 和 13:00 通过 `run_hidden.vbs` 调用 `start_streamlit.bat`，先调用 `start_api.cmd --no-pause`，再重启 Streamlit。定时重启和手动重启使用相同的[运行状态自动恢复机制](#36-运行状态自动恢复)。详见[任务动作与运行条件](../../../design/shared_kernel/data-flow-infrastructure-refresh.md)。
 
 缺少或无效配置、部署身份不一致时，在停止旧实例前报错；旧进程无法清理时，不启动第二套服务。端口被其它程序占用时不会结束对方进程。旧实例已经停止而新实例启动失败时，API 可能暂时不可用，按第 7 节检查日志后重试。
 
@@ -147,7 +147,7 @@ uv run --no-sync python api/anomaly/anomaly_api_service.py start --install-start
 | 检查 | 地址／方式 | 说明 |
 |---|---|---|
 | 本机存活 | `http://127.0.0.1:8890/health/live` | 预期 `{"status":"ok"}`，不访问数据库 |
-| 本机就绪 | `http://127.0.0.1:8890/health/ready` | 检查凭证和启用产品配置 |
+| 本机就绪 | `http://127.0.0.1:8890/health/ready` | 检查凭证、启用产品配置和三条业务查询路由的路径及请求方法 |
 | 其它设备访问 | `http://10.72.26.31:8890/health/live` | 必须在另一台设备验证，不能用本机结果代替 |
 | 业务取数 | 按 [调用说明](interaction-sheet-anomaly-api-client.md) 执行 | 带密钥，并核对来源完整性与一条真实记录 |
 
@@ -155,7 +155,7 @@ uv run --no-sync python api/anomaly/anomaly_api_service.py start --install-start
 
 ### 3.5 在本机完成一次取数测试
 
-以下操作在**部署 API 的这台电脑**上完成，用已有查询窗口测试正式服务。无需另开 Uvicorn 或停止现有服务；如果服务尚未启动，先双击项目根目录的 `start_anomaly_api.cmd`。
+以下操作在**部署 API 的这台电脑**上完成，用已有查询窗口测试正式服务。无需另开 Uvicorn 或停止现有服务；如果服务尚未启动，先双击项目根目录的 `start_api.cmd`。
 
 **第一步：确认服务能响应。** 在本机浏览器打开 `http://127.0.0.1:8890/health/live`，应显示 `{"status":"ok"}`。这一步不需要密钥，只证明服务存活，后面还要实际取数。
 
@@ -206,7 +206,7 @@ uv run --no-sync python tools/fetch_sheet_anomalies.py
 
 ### 3.6 运行状态自动恢复
 
-**先判断哪个进程还在运行。** 工作进程退出且监督进程仍在时，监督进程会等待一段时间再拉起工作进程。监督进程也已退出时，需要等到下次登录启动或计划重启。急需恢复 API 时，可直接在项目根目录运行 `.\start_anomaly_api.cmd --no-pause`，无需重启 Streamlit。
+**先判断哪个进程还在运行。** 工作进程退出且监督进程仍在时，监督进程会等待一段时间再拉起工作进程。监督进程也已退出时，需要等到下次登录启动或计划重启。急需恢复 API 时，可直接在项目根目录运行 `.\start_api.cmd --no-pause`，无需重启 Streamlit。
 
 登录启动（`start`）和一键重启（`restart`）都能重建损坏的 `output/logs/anomaly-api/service.json`。这个文件记录进程身份和运行状态。当前用户的 `deployment.json` 保存部署配置和授权摘要，必须先通过校验，恢复过程不会修改它。
 
