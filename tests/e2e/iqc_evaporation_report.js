@@ -42,7 +42,7 @@ async page => {
   if (headers[firstMeasurement - 2] !== 'IQC结果' || headers[firstMeasurement - 1] !== 'COA结果') throw new Error('Result columns should precede IQC-1');
   const results = lines.slice(1).map(line => line.match(/,(OK|NG),(OK|NG),/));
   if (results.some(result => !result)) throw new Error('Missing computed IQC/COA results in export');
-  await page.getByText('IQC／COA结果按测点判定：任一测点为NG则为NG，否则为OK；缺失测点按OK处理。', { exact: true }).waitFor();
+  await page.getByRole('heading', {name:'IQC／COA 测点趋势', exact:true}).waitFor();
   if (lines.length < 102) throw new Error('Export truncated to former page size');
   if (/ticketno|flag|catalog_match|measurement_match|admin=true/i.test(csv)) throw new Error('Export leaks internal fields');
   if (await page.getByTestId('stException').count() || errors.length) throw new Error('Browser exception');

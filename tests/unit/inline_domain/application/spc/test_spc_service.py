@@ -15,8 +15,8 @@ from src.inline_domain.application.spc.spc_service import (
     exclude_cpm_cpk_parameters,
     resolve_period_capability_end_date,
 )
-from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
-    SheetOosDecorationReadError,
+from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
+    AlertLedgerReadError,
 )
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from tests.unit.inline_domain.application.resource_fixtures import write_inline_resource_config
@@ -163,7 +163,7 @@ def test_spc_service_surfaces_decoration_read_failure_without_caching_it(
     def fail_decoration(**_kwargs):
         nonlocal calls
         calls += 1
-        raise SheetOosDecorationReadError("unreadable decoration file")
+        raise AlertLedgerReadError("unreadable decoration file")
 
     # 段2 改造后服务走共享缓存管线；在共享函数注入点模拟修饰工作簿读取失败。
     monkeypatch.setattr(spc_service, "fetch_decorated_features", fail_decoration)
@@ -226,7 +226,7 @@ def test_spc_service_requests_spc_only_and_returns_distribution_report(monkeypat
     assert set(report.raw_measurements_df["data_type"]) == {"SPC"}
     assert set(report.raw_measurements_df["main_process_unit_id"]) == {"MAIN-EQP-01"}
     assert set(report.raw_measurements_df["main_process_trace_source"]) == {"array_sht"}
-    assert report.sheet_oos_decoration_result is not None
+    assert report.oos_decoration_result is not None
     assert report.cpk_decoration_result is not None
     assert report.cpm_decoration_result is not None
 
@@ -417,7 +417,7 @@ def test_spc_service_threads_gate_params_to_shared_pipeline(monkeypatch) -> None
             "sheet_features_df": pd.DataFrame(),
             "raw_measurements_df": pd.DataFrame(),
             "spec_empty": True,
-            "sheet_oos_decoration": None,
+            "oos_decoration": None,
         }
 
     monkeypatch.setattr(spc_service, "fetch_decorated_features", spy_fetch)
@@ -578,7 +578,7 @@ def test_same_week_recalculation_removes_resolved_alert(monkeypatch, tmp_path):
 def _decoration_payload_with_decisions() -> dict:
     return {
         "decoration_df": pd.DataFrame(),
-        "decoration_path": "resources/spc_sheet_oos_decoration.xlsx",
+        "decoration_path": "resources/spc_oos_decoration.xlsx",
         "decoration_sheet": "M626",
         "decision_sheet": "M626__flags",
         "decision_df": pd.DataFrame(
@@ -598,11 +598,11 @@ def _decoration_payload_with_decisions() -> dict:
 
 def test_view_model_from_payload_preserves_decision_ledger() -> None:
     """缓存 payload 往返后 decision_df/decision_sheet/refresh_reason 不得丢失。"""
-    payload = {"sheet_oos_decoration": _decoration_payload_with_decisions()}
+    payload = {"oos_decoration": _decoration_payload_with_decisions()}
 
     report = SpcReportService._view_model_from_payload(payload)
 
-    result = report.sheet_oos_decoration_result
+    result = report.oos_decoration_result
     assert result is not None
     assert result.decision_sheet == "M626__flags"
     assert result.decision_df is not None
@@ -613,16 +613,16 @@ def test_view_model_from_payload_preserves_decision_ledger() -> None:
 def test_view_model_from_payload_tolerates_legacy_decoration_payload() -> None:
     """旧缓存条目（无决策字段）重建时退化为默认空值，不抛错。"""
     payload = {
-        "sheet_oos_decoration": {
+        "oos_decoration": {
             "decoration_df": pd.DataFrame(),
-            "decoration_path": "resources/spc_sheet_oos_decoration.xlsx",
+            "decoration_path": "resources/spc_oos_decoration.xlsx",
             "decoration_sheet": "M626",
         },
     }
 
     report = SpcReportService._view_model_from_payload(payload)
 
-    result = report.sheet_oos_decoration_result
+    result = report.oos_decoration_result
     assert result is not None
     assert result.decision_df is None
     assert result.decision_sheet == ""

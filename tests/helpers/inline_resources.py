@@ -7,7 +7,7 @@ import yaml
 def write_inline_resource_registry(project_root: Path) -> None:
     """Register the fixture workbooks without falling back to maintained files."""
     files = {
-        f"{scope}_sheet_{event}_decoration": f"resources/inline_domain/{scope}_sheet_{event}_decoration.xlsx"
+        f"{scope}_{event}_decoration": f"resources/inline_domain/{scope}_{event}_decoration.xlsx"
         for scope in ("spc", "ctq") for event in ("oos", "ooc")
     }
     files["spc_outlier_filters"] = "resources/inline_domain/spc_outlier_filters.xlsx"

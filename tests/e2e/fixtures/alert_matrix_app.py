@@ -43,11 +43,11 @@ PRODUCTS = ["M678", "Z571"]
 
 ALERT_CELLS = [
     ("qtime_sheet_oos", "M678"),
-    ("spc_sheet_oos", "M678"),
+    ("spc_oos", "M678"),
     ("spc_cpk_trend", "M678"),
     ("yield_trend_fluctuation", "M678"),
 ]
-NO_DATA_CELL = ("ctq_sheet_oos", "M678")
+NO_DATA_CELL = ("ctq_oos", "M678")
 ERROR_CELL = ("yield_lot_oos", "Z571")
 ERROR_MESSAGE = "修饰工作簿读取失败，请确认文件可正常打开且未被锁定"
 NO_DATA_MESSAGE = "修饰工作簿不存在"
@@ -142,9 +142,9 @@ if st.query_params.get("mode") == "cache":
         _context_factory=_context_factory,
         _signature_provider=lambda *args: "fixture-e2e-cache-sig",
         _revision_provider=lambda row, product: str(st.session_state.get("fixture_revision", 0))
-        if (row, product) == ("aoi_rs_sheet_oos", "M678") else "0",
+        if (row, product) == ("aoi_rs_oos", "M678") else "0",
     )
-    st.caption(f"matrix-build-token: {payload['cells'][('aoi_rs_sheet_oos', 'M678')]['computed_at']}")
+    st.caption(f"matrix-build-token: {payload['cells'][('aoi_rs_oos', 'M678')]['computed_at']}")
     render_alert_matrix_section(payload)
 
     def _clear_matrix_cache() -> None:

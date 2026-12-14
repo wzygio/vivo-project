@@ -73,7 +73,10 @@ def create_app():
         if host.STATE.exists():
             paths.append(host.STATE)
         for path in paths:
-            state = json.loads(path.read_text(encoding='utf-8'))
+            raw = path.read_bytes()
+            if path == host.STATE and raw == bytes(572):
+                continue  # Deliberately damaged pre-launch fixture, no process identities.
+            state = json.loads(raw)
             if state.get('supervisor'):
                 record([state['supervisor']])
                 process = host.same_process(state['supervisor'])
@@ -108,7 +111,7 @@ def create_app():
     finally:
         try:
             remember()
-            if host.STATE.exists():
+            if host.STATE.exists() and host.STATE.read_bytes() != bytes(572):
                 host.stop()
         finally:
             try:
@@ -144,15 +147,37 @@ def test_one_click_replaces_old_process_family_and_keeps_profile(isolated_host):
     assert fixture.profile.read_bytes() == before
 
 
-def test_foreign_listener_is_preserved_without_starting_service(isolated_host):
+@pytest.mark.parametrize('action', ['start', 'restart'])
+def test_zero_filled_state_is_rebuilt_by_next_launch(isolated_host, action):
     fixture = isolated_host
+    fixture.host.LOGS.mkdir(parents=True)
+    fixture.host.STATE.write_bytes(bytes(572))
+    if action == 'restart':
+        fixture.run_launcher()
+    else:
+        assert fixture.host.start(fixture.profile, False)['status'] == 'ready'
+    fixture.remember()
+    current = json.loads(fixture.host.STATE.read_text(encoding='utf-8'))
+    assert fixture.host.listener_owned(current['owned'], fixture.port)
+    assert fixture.host.health(fixture.port)
+
+
+@pytest.mark.parametrize('corrupt', [False, True])
+def test_foreign_listener_is_preserved_without_starting_service(isolated_host, corrupt):
+    fixture = isolated_host
+    if corrupt:
+        fixture.host.LOGS.mkdir(parents=True)
+        fixture.host.STATE.write_bytes(bytes(572))
     with socket.socket() as listener:
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         listener.bind(('127.0.0.1', fixture.port))
         listener.listen()
         with pytest.raises(OSError):
             fixture.host.restart(fixture.profile)
-        assert not fixture.host.STATE.exists()
+        if corrupt:
+            assert fixture.host.STATE.read_bytes() == bytes(572)
+        else:
+            assert not fixture.host.STATE.exists()
         with socket.socket() as check:
             check.settimeout(.2)
             assert check.connect_ex(('127.0.0.1', fixture.port)) == 0

@@ -9,10 +9,10 @@ from app.sections.inline_domain.shared import alert_decision_admin
 from src.inline_domain.application.monitor.trend_alert_results import TrendAlertResults
 from src.inline_domain.core.shared.density_trend_alerts import EVALUATION_VALUE_COLUMNS
 from src.inline_domain.infrastructure.monitor.excel_alarm_store import ExcelAlarmStore
-from src.inline_domain.infrastructure.monitor.trend_alert_workbook import TrendAlertWorkbook, trend_decision_keys
+from src.inline_domain.infrastructure.monitor.trend_alert_workbook import TrendAlertWorkbook
 from src.inline_domain.infrastructure.shared.alert_decisions import AlertDecisionWorkbook
 from src.inline_domain.infrastructure.shared.oos_history_store import OosHistoryStore
-from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import persist_sheet_oos_decoration_outcome
+from src.inline_domain.infrastructure.shared.alert_ledger_repository import persist_alert_ledger_outcome
 from src.shared_kernel.core.decoration_revision import VERSION_SHEET, decision_revision, upload_revision
 from src.shared_kernel.utils.excel_tools import replace_workbook_sheets
 
@@ -27,7 +27,7 @@ def test_sheet_decisions_survive_reinspection_and_manual_edits(tmp_path, scope, 
     source = pd.DataFrame([{**{key: row[key] for key in keys}, "sheet_start_time": "2026-10-26",
                             "start_time": "2026-10-26", "factory": "ARRAY"}])
     def refresh(facts):
-        return persist_sheet_oos_decoration_outcome(tmp_path, facts, path.name, "M", keys,
+        return persist_alert_ledger_outcome(tmp_path, facts, path.name, "M", keys,
             scope=scope, alarm_type=kind.upper(), force=True)
     refresh(source)
     reader = ExcelAlarmStore({scope: path})
@@ -63,19 +63,18 @@ def test_trend_decision_survives_empty_result_and_excel_dates(tmp_path, scope):
     row[parameter] = "RS" if scope == "aoi_rs" else "TDSUM"
     facts = pd.DataFrame([row])
     trend.publish("M", day, facts)
-    keys = trend_decision_keys(facts)
-    admin = AlertDecisionWorkbook(path, keys, default=False)
+    admin = TrendAlertWorkbook(path)
     assert trend.read("M", day)["state"] == "alert"
     def decide(flag):
         download = admin.download("M")
-        admin.update("M", download["决策台账"].assign(flag=flag), revision=upload_revision(download[VERSION_SHEET]))
+        admin.update("M", download["预警台账"].assign(flag=flag), revision=upload_revision(download[VERSION_SHEET]))
     decide(True)
     assert trend.read("M", day)["state"] == "ok"
     decide("Delete")
     assert pd.read_excel(path, sheet_name="M")["flag"].tolist() == ["Delete"]
     assert trend.read("M", day)["evaluation"].empty
     trend.publish("M", day, pd.DataFrame())
-    assert admin.download("M")["决策台账"].flag.tolist() == ["Delete"]
+    assert admin.download("M")["预警台账"].flag.tolist() == ["Delete"]
     trend.publish("M", day, facts.assign(target_date="2026-10-26"))
     assert pd.read_excel(path, sheet_name="M")["flag"].tolist() == ["Delete"]
     assert trend.read("M", day)["evaluation"].empty
@@ -134,3 +133,61 @@ def test_capability_admin_version_covers_saved_replacement_and_delete(tmp_path, 
     assert displayed.decoration_df.step_id.tolist() == ["0100"]
     update_capability_decisions(path, sheet, metric, manual.assign(flag=False))
     assert publish(rows).period_capability_df[metric].tolist() == [.8]
+
+
+@pytest.mark.parametrize("scope,indicator", [("aoi_rs", "rs_code"), ("aoi_tt", "tt_name")])
+def test_trend_admin_download_and_flag_upload_on_same_history(tmp_path, monkeypatch, scope, indicator):
+    from src.inline_domain.composition import build_alert_decision_workbook
+    from src.shared_kernel.config import ConfigLoader
+    from src.shared_kernel.utils.excel_tools import read_uploaded_excel_sheet, read_workbook_sheets
+
+    path = tmp_path / f"{scope}.xlsx"
+    monkeypatch.setattr(ConfigLoader, "get_domain_resource_path", lambda *args: path)
+    admin = build_alert_decision_workbook(scope, "trend")
+    service = TrendAlertResults(admin, scope=scope, ttl_seconds=3600, policy="test")
+    day = date(2026, 10, 27)
+    data = dict.fromkeys(EVALUATION_VALUE_COLUMNS, 1)
+    data.update(prod_code="M", factory="ARRAY", step_id="0100", target_date="2026-10-26",
+                daily_evaluable=True, daily_alert=True, is_alert=True)
+    data[indicator] = "A"
+    service.publish("M", day, pd.DataFrame([data, {**data, indicator: "B", "is_alert": False, "daily_alert": False}]))
+    exported = admin.download("M")
+    assert set(exported) == {"预警台账", VERSION_SHEET}
+    blob = alert_decision_admin.excel_bytes(exported)
+    edited = read_uploaded_excel_sheet(blob, sheet_name="预警台账")
+    revision = upload_revision(read_uploaded_excel_sheet(blob, sheet_name=VERSION_SHEET))
+    assert edited[indicator].tolist() == ["A"]
+    assert edited.step_id.tolist() == ["0100"]
+    assert admin.update("M", edited.assign(flag="Delete", target_density=100), revision=revision)
+    assert service.read("M", day)["records"].empty
+    with pytest.raises(ValueError, match="重新下载"):
+        admin.update("M", edited, revision=revision)
+    sheets = read_workbook_sheets(path)
+    assert set(sheets) == {"M", "__meta__"}
+    assert sheets["M"].target_density.tolist() == [1]
+
+    monkeypatch.setattr(alert_decision_admin, "build_alert_decision_workbook", lambda *_: admin)
+    app = AppTest.from_string(
+        "from app.sections.inline_domain.shared.alert_decision_admin import render_inline_alert_decisions\n"
+        f"render_inline_alert_decisions({scope!r}, 'M')"
+    )
+    app.query_params["admin"] = "true"
+    app.run()
+    app.selectbox[0].select("trend").run()
+    assert not app.exception and len(app.get("download_button")) == 1
+    assert "按日保留" in app.caption[0].value
+
+
+@pytest.mark.parametrize("total,valid,message", [
+    (0, 0, "暂无趋势数据。"), (3, 0, "数据不足。"), (3, 1, "可评估项暂无预警。"),
+])
+def test_published_trend_summary_without_non_alert_rows(total, valid, message):
+    app = AppTest.from_string(
+        "from datetime import date\nimport pandas as pd\n"
+        "from app.sections.inline_domain.shared.trend_alert_center import render_density_trend_alert_center\n"
+        "render_density_trend_alert_center(pd.DataFrame(), reference_date=date(2026,10,27), "
+        f"indicator_columns={{}}, summary={{'evaluation_count': {total}, 'evaluable_count': {valid}}})"
+    )
+    app.run()
+    assert not app.exception and not app.dataframe
+    assert (app.success if valid else app.info)[0].value == message

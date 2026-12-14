@@ -45,7 +45,7 @@ class AsgiOpener:
 
 
 def _two_spc_rows(files):
-    path = files.paths[('inline_domain', 'spc_sheet_oos_decoration')]
+    path = files.paths[('inline_domain', 'spc_oos_decoration')]
     frame = _inline_rows('spc')
     another = frame.iloc[[0]].assign(sheet_id='00000000002')
     _write(path, {'P1': pd.concat([frame, another], ignore_index=True)})
@@ -84,7 +84,7 @@ def test_client_reports_complete_empty_query_without_calling_it_a_failure(publis
 
 
 def test_client_marks_partial_source_failure_while_retaining_available_data(published_files):
-    published_files.paths[('inline_domain', 'ctq_sheet_oos_decoration')].unlink()
+    published_files.paths[('inline_domain', 'ctq_oos_decoration')].unlink()
     with TestClient(published_files.app()) as http:
         result = fetch_anomalies('http://api.test', FIXTURE_KEY, {'product': 'P1'}, opener=AsgiOpener(http))
     assert result['data']

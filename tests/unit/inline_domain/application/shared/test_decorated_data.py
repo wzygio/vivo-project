@@ -11,7 +11,7 @@ import pytest
 
 from src.inline_domain.application.shared import decorated_data
 from src.inline_domain.application.shared.decorated_data import prepare_decorated_data
-from src.inline_domain.core.shared.sheet_oos_decoration import OOS_DECORATION_FILE_NAME
+from src.inline_domain.core.shared.oos_decoration import OOS_DECORATION_FILE_NAME
 
 
 def _raw_measurements() -> pd.DataFrame:
@@ -90,9 +90,9 @@ def test_prepare_decorated_data_clips_points_and_recomputes_sheet_features(tmp_p
         spc_decoration_exemptions=(),
     )
 
-    assert not (product_dir / "spc_sheet_oos_detail.xlsx").exists()
-    assert result.sheet_oos_decoration_result.decoration_path.exists()
-    assert result.sheet_oos_decoration_result.decoration_sheet == "Z571"
+    assert not (product_dir / "spc_oos_detail.xlsx").exists()
+    assert result.oos_decoration_result.decoration_path.exists()
+    assert result.oos_decoration_result.decoration_sheet == "Z571"
     assert result.raw_measurements_df["param_value"].max() < 6.0
     assert result.sheet_features_df["sheet_max"].iloc[0] < 6.0
 
@@ -105,8 +105,8 @@ def test_default_spc_exemption_preserves_ppa_values_and_oos_detail(tmp_path: Pat
     )
 
     assert result.raw_measurements_df.param_value.tolist() == [8.0, 0.0]
-    assert result.sheet_oos_decoration_result.decoration_df.flag.tolist() == [False]
-    assert result.sheet_oos_decoration_result.decision_df.flag.tolist() == [True]
+    assert result.oos_decoration_result.decoration_df.flag.tolist() == [False]
+    assert result.oos_decoration_result.decision_df.flag.tolist() == [True]
 
 
 def test_prepare_decorated_data_respects_flag_false_for_real_values(tmp_path: Path) -> None:
@@ -139,8 +139,8 @@ def test_prepare_decorated_data_preserves_spc_legacy_delete_values(tmp_path: Pat
 
     assert result.raw_measurements_df.empty
     assert result.sheet_features_df.empty
-    assert result.sheet_oos_decoration_result.decoration_df["flag"].tolist() == ["Delete"]
-    assert result.sheet_oos_decoration_result.decoration_sheet == "Z571"
+    assert result.oos_decoration_result.decoration_df["flag"].tolist() == ["Delete"]
+    assert result.oos_decoration_result.decoration_sheet == "Z571"
     persisted = pd.read_excel(product_dir / OOS_DECORATION_FILE_NAME, sheet_name="Z571")
     assert persisted["flag"].tolist() == ["Delete"]
     decisions = pd.read_excel(product_dir / OOS_DECORATION_FILE_NAME, sheet_name="Z571__flags")
@@ -150,7 +150,7 @@ def test_prepare_decorated_data_preserves_spc_legacy_delete_values(tmp_path: Pat
 def test_ctq_scope_uses_ctq_workbook(tmp_path: Path) -> None:
     product_dir = tmp_path / "resources"
     # CTQ 工作簿释放真实值；同名 SPC 工作簿若被误用会删除该片
-    _write_flag_workbook(product_dir, "ctq_sheet_oos_decoration.xlsx", False)
+    _write_flag_workbook(product_dir, "ctq_oos_decoration.xlsx", False)
     _write_flag_workbook(product_dir, OOS_DECORATION_FILE_NAME, "Delete")
 
     result = prepare_decorated_data(
@@ -162,8 +162,8 @@ def test_ctq_scope_uses_ctq_workbook(tmp_path: Path) -> None:
     )
 
     assert result.raw_measurements_df["param_value"].max() == 8.0
-    assert result.sheet_oos_decoration_result.decoration_path.name == (
-        "ctq_sheet_oos_decoration.xlsx"
+    assert result.oos_decoration_result.decoration_path.name == (
+        "ctq_oos_decoration.xlsx"
     )
 
 
@@ -182,9 +182,9 @@ def test_prepare_decorated_data_threads_gate_params_to_core(
     monkeypatch, tmp_path: Path
 ) -> None:
     """prepare_decorated_data 把 scope/prod_code/product_revision/decision_signature
-    透传到 application prepare_sheet_oos_decoration（启用刷新门控）。"""
-    from src.inline_domain.application.shared.sheet_oos_decoration_service import (
-        SheetOosDecorationResult,
+    透传到 application prepare_oos_decoration（启用刷新门控）。"""
+    from src.inline_domain.application.shared.oos_decoration_service import (
+        OosDecorationResult,
     )
 
     recorded: dict[str, object] = {}
@@ -192,14 +192,14 @@ def test_prepare_decorated_data_threads_gate_params_to_core(
     def fake_core(**kwargs):
         recorded.update(kwargs)
         raw_df = kwargs["raw_measurements_df"]
-        return SheetOosDecorationResult(
+        return OosDecorationResult(
             raw_measurements_df=raw_df,
             decoration_df=pd.DataFrame(),
-            decoration_path=tmp_path / "spc_sheet_oos_decoration.xlsx",
+            decoration_path=tmp_path / "spc_oos_decoration.xlsx",
             decoration_sheet=str(kwargs.get("decoration_sheet_name") or "Sheet1"),
         )
 
-    monkeypatch.setattr(decorated_data, "prepare_sheet_oos_decoration", fake_core)
+    monkeypatch.setattr(decorated_data, "prepare_oos_decoration", fake_core)
 
     prepare_decorated_data(
         raw_measurements_df=_raw_measurements(),

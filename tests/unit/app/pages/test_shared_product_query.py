@@ -50,9 +50,22 @@ def test_report_reads_and_refreshes_only_its_submitted_product(monkeypatch, page
     config.assert_not_called()
     db.assert_not_called()
     assert not app.exception
-    assert [button.label for button in app.button if not button.disabled] == ["查询"]
+    independent_exports = {"SPC监控报表": ["生成点位明细"], "AOI_TT监控报表": ["生成报告"]}
+    expected = ["查询", *independent_exports.get(page, [])]
+    assert [button.label for button in app.button if not button.disabled] == expected
     assert len([button for button in app.button if button.disabled]) == 2
     assert reads == []
+
+    if page == "AOI_TT监控报表":
+        # AOI TT resolves station labels and report inputs before its cache lookup.
+        from app.utils import step_labels
+        from src.inline_domain.application.shared import decision_signature
+
+        db.side_effect = None
+        db.return_value = object()
+        monkeypatch.setattr(step_labels, "get_cached_step_description_map", lambda _: {})
+        monkeypatch.setattr(decision_signature, "get_scope_decision_signature", lambda *_: "fixture")
+        monkeypatch.setattr(composition, "build_aoi_tt_repository", lambda *_: object())
 
     monkeypatch.setattr(ConfigLoader, "load_config", lambda product: SimpleNamespace(
         data_source=SimpleNamespace(product_code=product),

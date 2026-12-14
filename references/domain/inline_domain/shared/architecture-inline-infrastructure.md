@@ -130,7 +130,7 @@ monitor 的量测类型 `AOI` 与 AOI_TT 共享站点归类。两者继续维护
 
 ## 5. 应用层共享缓存（application/shared/decorated_features.py）
 
-修饰规则（`core/shared/sheet_oos_decoration.py`）与特征计算是共享领域逻辑；
+修饰规则（`core/shared/oos_decoration.py`）与特征计算是共享领域逻辑；
 模块间唯一差异是**修饰口径（scope）**。应用层统一入口为
 `application/shared/decorated_data.py::prepare_decorated_data(scope=...)`
 （scope → 工作簿文件名映射；spc/ctq 的独立 wrapper 已删除）：
@@ -143,8 +143,8 @@ def fetch_decorated_features(_features_source, prod_code, scope,
                              start_date, end_date, snapshot_signature="") -> dict
 ```
 
-- scope：`spc` → `resources/inline_domain/spc_sheet_oos_decoration.xlsx`；`ctq` →
-  `resources/inline_domain/ctq_sheet_oos_decoration.xlsx`；`none` → 免修饰（monitor 的 AOI 行）。
+- scope：`spc` → `resources/inline_domain/spc/spc_oos_decoration.xlsx`；`ctq` →
+  `resources/inline_domain/ctq/ctq_oos_decoration.xlsx`；`none` → 免修饰（monitor 的 AOI 行）。
 - 缓存 key 含时间窗口：窗口一致时跨模块命中同一条目（一致性由此保证）。
 - 审计文件落盘语义：缓存 miss 时写一次，命中不重写；
   **操作契约：手工编辑修饰工作簿后须在页面点「刷新缓存」生效**。
@@ -154,10 +154,10 @@ def fetch_decorated_features(_features_source, prod_code, scope,
 - 强刷链路：三个页面的 `funcs_to_clear` 均登记该函数。
 
 修饰算法在 `core/shared/` 单一来源，工作簿读写则由
-`infrastructure/shared/sheet_oos_decoration_repository.py` 负责，
-`application/shared/sheet_oos_decoration_service.py` 编排两者：
+`infrastructure/shared/alert_ledger_repository.py` 负责，
+`application/shared/oos_decoration_service.py` 编排两者：
 
-- `sheet_oos_decoration.py`：纯三态引擎（Delete 删除 / True 截断 / False 释放），
+- `oos_decoration.py`：纯三态引擎（Delete 删除 / True 截断 / False 释放），
   键列可参数化（`key_columns`，默认为 SPC/CTQ 的
   `[prod_code, step_id, param_name, sheet_id]`）；
 - `auto_decoration.py`：无工作簿截断（`auto_clip_over_spec` /
@@ -165,8 +165,8 @@ def fetch_decorated_features(_features_source, prod_code, scope,
   margin 与稳定哈希复用引擎常量。
 
 aoi 模块的对齐（2026-08-14 起）：aoi_tt / aoi_rs 各有修饰工作簿
-（`resources/inline_domain/aoi_tt_sheet_oos_decoration.xlsx` /
-`aoi_rs_sheet_oos_decoration.xlsx`，每产品一个 sheet），默认行为 = 自动截断
+（`resources/inline_domain/aoi_tt/aoi_tt_oos_decoration.xlsx` /
+`resources/inline_domain/aoi_rs/aoi_rs_oos_decoration.xlsx`，每产品一个 sheet），默认行为 = 自动截断
 （向后兼容），用户可置 flag=False 释放真实值或 Delete 删除；
 aoi_rs 工作簿以 `chart_kind`（lot/sheet）+ `point_id` 区分两张图的图点。
 修饰均在 service 层完成，section 层只消费修饰后数据渲染。

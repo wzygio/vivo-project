@@ -16,12 +16,12 @@
 
 | Domain | 指标键／显示名称 | 状态灯 | 红灯详情 |
 |---|---|---|---|
-| inline_domain | aoi_rs_sheet_oos／AOI_RS 单片异常 | A：AOI_RS OOS Excel | A：预警表；B：报表图像 |
-| inline_domain | aoi_tt_sheet_oos／AOI_TT 单片异常 | A：AOI_TT OOS Excel | A：预警表；B：报表图像 |
-| inline_domain | spc_sheet_oos／SPC 单片异常 | A：SPC OOS Excel | A：预警表；B：报表图像 |
+| inline_domain | aoi_rs_oos／AOI_RS Sheet/Lot 超规 | A：AOI_RS OOS Excel | A：预警表；B：报表图像 |
+| inline_domain | aoi_tt_oos／AOI_TT Sheet/Lot 超规 | A：AOI_TT OOS Excel | A：预警表；B：报表图像 |
+| inline_domain | spc_oos／SPC 单片异常 | A：SPC OOS Excel | A：预警表；B：报表图像 |
 | inline_domain | spc_cpk_trend／SPC 趋势波动（CPK） | A：CPK Excel | A：预警表；B：SPC 报表图像 |
 | inline_domain | spc_cpm_trend／SPC 趋势波动（CPM） | A：CPM Excel | A：预警表；B：同一 SPC 报表图像缓存 |
-| inline_domain | ctq_sheet_oos／CTQ 单片异常 | A：CTQ OOS Excel | A：预警表；B：报表图像 |
+| inline_domain | ctq_oos／CTQ 单片异常 | A：CTQ OOS Excel | A：预警表；B：报表图像 |
 | yield_domain | yield_lot_oos／Yield 单片异常（Lot 超规） | A：已发布 Lot 超规工作簿 | B：Yield 详情 |
 | yield_domain | yield_trend_fluctuation／Yield 趋势波动 | A：已发布趋势报警工作簿 | B：Yield 详情 |
 | indicator_domain | qtime_sheet_oos／Q-Time 单片异常 | A：Q-Time各厂别已发布结果，按产品与上周筛选 | A：同一结果明细；B：点击加载原站点图像 |
@@ -35,17 +35,19 @@ Domain 仅用于文档分类和界面分组，**不参与刷新标识维度**。
 
 ## inline_domain
 
-### AOI_RS、AOI_TT、SPC、CTQ：单片异常
+### AOI_RS、AOI_TT、SPC、CTQ 超规预警
 
-读取 resources/inline_domain/<scope>/<scope>_sheet_oos_decoration.xlsx 的产品同名 sheet，实际路径服从全局资源注册。共同展示服务使用 ExcelAlarmReader.read_detail / ExcelAlarmStore，先按路径、mtime_ns、大小缓存整本工作簿，再读取保留原指标键的已验证明细。四个报表、矩阵状态和详情共用这条入口；不再分别读ViewModel明细或为详情另开读取器。缺明细不会回退运行原始分析。
+矩阵行键为 `<scope>_oos`。两个 AOI 模块分别展示为“AOI_RS Sheet/Lot 超规”和“AOI_TT Sheet/Lot 超规”。矩阵和异常 API 将旧配置中的“AOI_RS 单片异常”和“AOI_TT 单片异常”映射至各自的新名称，保留原有决定。新旧行并存时按重复行报错。
+
+读取 resources/inline_domain/<scope>/<scope>_oos_decoration.xlsx 的产品同名 sheet，实际路径服从全局资源注册。共同展示服务使用 ExcelAlarmReader.read_detail / ExcelAlarmStore，先按路径、mtime_ns、大小缓存整本工作簿，再读取保留原指标键的已验证明细。四个报表、矩阵状态和详情共用这条入口；不再分别读ViewModel明细或为详情另开读取器。缺明细不会回退运行原始分析。
 
 | scope | 时间字段 | 项目／指标 |
 |---|---|---|
-| aoi_rs | sheet_start_time | point_id／rs_code |
-| aoi_tt | start_time | sheet_id／tt_name |
+| aoi_rs | sheet_start_time | chart_kind + point_id（Sheet 或 Lot）／rs_code |
+| aoi_tt | start_time | chart_kind + point_id（Sheet 或 Lot）／tt_name |
 | spc、ctq | sheet_start_time | sheet_id／param_name |
 
-统一规范化后，以 [上周一 00:00, 本周一 00:00) 内 flag=False 的 OOS 记录判断是否预警。SPC额外使用 `spc.sheet_oos_alerts.excluded_param_name_contains`，参数名不区分大小写的普通文本匹配；当前排除PPA。报表、矩阵状态、详情与自动出图键均消费这份共同筛选，配置也参与缓存签名。参数预警排除不修改人工flag或点位，不等同于自动修饰豁免。aoi_tt_sheet_ooc_decoration.xlsx 等 **OOC** 文件不是这四行输入；IJP 使用下述独立快照行，不使用 Inline OOS/OOC 工作簿。
+统一规范化后，以 [上周一 00:00, 本周一 00:00) 内 flag=False 的 OOS 记录判断是否预警。SPC额外使用 `spc.sheet_oos_alerts.excluded_param_name_contains`，参数名不区分大小写的普通文本匹配；当前排除PPA。报表、矩阵状态、详情与自动出图键均消费这份共同筛选，配置也参与缓存签名。参数预警排除不修改人工flag或点位，不等同于自动修饰豁免。aoi_tt_ooc_decoration.xlsx 等 **OOC** 文件不是这四行输入；IJP 使用下述独立快照行，不使用 Inline OOS/OOC 工作簿。
 
 TT 结果读取遵守 [SPC 参数分类规则](../spc/data-flow-spc.md#23-匹配参数白名单与-spc-分类)：旧 AOI_TT Excel 中误收的 PPA 参数在 OOS/OOC 读取副本中排除，不修改工作簿或人工决策，不将 TT 数值拼装成 SPC 特征。SPC 预警仍读取自身结果文件。分类规则版本参与 Inline 单元格、跨进程矩阵快照及运行时计算的输入签名，避免复用修复前的结果。
 

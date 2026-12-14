@@ -16,7 +16,7 @@ def main(params=None, api_key=None):
         api_url += "?" + urlencode(params)
 
     # ③ Headers：密钥放在请求头，不放在 params 中
-    api_key = "TIANZHUBEIJIXINGZHUANXIANG@20261102"
+    api_key = api_key or os.environ.get("API_KEY") or getpass("API Key: ")
     request = Request(api_url, method="GET", headers={"Accept": "application/json"})
     request.add_unredirected_header("X-API-Key", api_key)  # 密钥不随重定向转发
 

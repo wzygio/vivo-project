@@ -1,8 +1,8 @@
-"""AOI_TT 超规片修饰：工作簿三态 flag + 默认自动截断。
+"""AOI_TT Sheet/Lot 超规预警与单片修饰：工作簿三态 flag + 默认自动截断。
 
-与 SPC/CTQ 对齐（见 references/domain/inline_domain/shared/rules-sheet-oos-decoration.md）：
+与 SPC/CTQ 对齐（见 references/domain/inline_domain/shared/rules-inline-alert-decoration.md）：
 
-- 工作簿 `resources/inline_domain/aoi_tt_sheet_oos_decoration.xlsx`，每产品一个 sheet，
+- 工作簿 `resources/inline_domain/aoi_tt/aoi_tt_oos_decoration.xlsx`，每产品一个 sheet，
   复用共享引擎的三态语义：flag=Delete 删除该行、False 释放真实值、True（默认）自动截断；
 - 无工作簿 / 缺产品 sheet 时按空修饰语义处理，超过 UCL 的行默认截断到 UCL 内；
 - OOS 工作簿明细仍按 USL 判定；自动截断使用 UCL，缺失时不回退到 USL；
@@ -19,6 +19,11 @@ from collections.abc import Iterable
 
 import pandas as pd
 
+from src.inline_domain.core.aoi_tt.alert_points import (
+    TT_POINT_COLUMNS, TT_POINT_KEYS, TT_SHEET_KEYS, build_tt_alert_points, normalize_tt_identity,
+)
+from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
+
 from src.inline_domain.core.shared.auto_decoration import apply_tri_state_decoration
 from src.inline_domain.core.shared.decoration_window import DecorationWindow, decoration_window_mask
 from src.inline_domain.core.aoi_tt.aoi_tt_special_decoration import (
@@ -26,19 +31,9 @@ from src.inline_domain.core.aoi_tt.aoi_tt_special_decoration import (
     apply_aoi_tt_special_decoration,
 )
 
-AOI_TT_OOS_DECORATION_FILE_NAME = "aoi_tt_sheet_oos_decoration.xlsx"
-AOI_TT_OOS_KEY_COLUMNS = ["prod_code", "step_id", "tt_name", "sheet_id"]
-AOI_TT_OOS_DETAIL_COLUMNS = [
-    "factory",
-    "prod_code",
-    "step_id",
-    "tt_name",
-    "sheet_id",
-    "lot_id",
-    "start_time",
-    "tt_qty",
-    "usl",
-]
+AOI_TT_OOS_DECORATION_FILE_NAME = OOS_WORKBOOK_NAMES["aoi_tt"]
+AOI_TT_OOS_KEY_COLUMNS = TT_POINT_KEYS
+AOI_TT_OOS_DETAIL_COLUMNS = [*TT_POINT_COLUMNS, "usl"]
 
 
 def _spec_map(spec_df: pd.DataFrame, upper_col: str) -> pd.DataFrame:
@@ -50,20 +45,20 @@ def _spec_map(spec_df: pd.DataFrame, upper_col: str) -> pd.DataFrame:
 
 
 def build_aoi_tt_oos_detail(tt_details_df: pd.DataFrame, spec_df: pd.DataFrame) -> pd.DataFrame:
-    """列出 tt_qty 超过 USL 的超规片行（工作簿明细）。"""
+    """列出单片 TT 数量或批次平均每片 TT 数量超过 USL 的点。"""
     if tt_details_df.empty:
         return pd.DataFrame(columns=AOI_TT_OOS_DETAIL_COLUMNS)
     specs = _spec_map(spec_df, "usl")
     if specs.empty:
         return pd.DataFrame(columns=AOI_TT_OOS_DETAIL_COLUMNS)
 
-    merged = tt_details_df.merge(specs, on=["step_id", "tt_name"], how="inner")
+    merged = build_tt_alert_points(tt_details_df).merge(specs, on=["step_id", "tt_name"], how="inner")
     detail = merged[pd.to_numeric(merged["tt_qty"], errors="coerce") > merged["usl"]]
     if detail.empty:
         return pd.DataFrame(columns=AOI_TT_OOS_DETAIL_COLUMNS)
     return (
         detail.reindex(columns=AOI_TT_OOS_DETAIL_COLUMNS)
-        .sort_values(["factory", "step_id", "tt_name", "start_time", "sheet_id"], kind="stable")
+        .sort_values(["factory", "step_id", "tt_name", "start_time", "chart_kind", "point_id"], kind="stable")
         .reset_index(drop=True)
     )
 
@@ -79,6 +74,11 @@ def apply_aoi_tt_decoration(
     sheet_spec_ratios: tuple[float, float] = DEFAULT_SHEET_SPEC_RATIOS,
 ) -> pd.DataFrame:
     """Apply factory/date-scoped or standard tri-state UCL decoration."""
+    # A Lot release or deletion applies only to its alert, never to its members.
+    decoration_df = normalize_tt_identity(decoration_df)
+    if "chart_kind" in decoration_df:
+        decoration_df = decoration_df.loc[decoration_df["chart_kind"].eq("sheet")].copy()
+        decoration_df["sheet_id"] = decoration_df["point_id"]
     decorated_df = tt_details_df.copy()
     exemptions = tuple(exempt_param_name_contains or ())
     factories = {name.strip().upper() for name in special_factories}
@@ -100,7 +100,7 @@ def apply_aoi_tt_decoration(
             standard = apply_tri_state_decoration(
                 attached.loc[~active],
                 decoration_df,
-                key_columns=AOI_TT_OOS_KEY_COLUMNS,
+                key_columns=TT_SHEET_KEYS,
                 value_col="tt_qty",
                 spec_col="_ooc_ucl",
                 parameter_col="tt_name",
@@ -108,7 +108,7 @@ def apply_aoi_tt_decoration(
             )
             special = apply_aoi_tt_special_decoration(
                 attached.loc[active], decoration_df,
-                key_columns=AOI_TT_OOS_KEY_COLUMNS,
+                key_columns=TT_SHEET_KEYS,
                 exempt_param_name_contains=exemptions,
                 sheet_spec_ratios=sheet_spec_ratios,
             )

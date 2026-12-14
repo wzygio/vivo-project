@@ -14,10 +14,10 @@
 
 | 页面 | 当前产品负责的指标 | application 缓存实参 |
 |---|---|---|
-| AOI_RS监控报表 | `aoi_rs_sheet_oos` | 产品查询配置 + 指标签名 + 显式 revision |
-| AOI_TT监控报表 | `aoi_tt_sheet_oos` | 产品查询配置 + 指标签名 + 显式 revision |
-| CTQ监控报表 | `ctq_sheet_oos` | 产品查询配置 + 指标签名 + 显式 revision |
-| SPC监控报表 | `spc_sheet_oos`、`spc_cpk_trend` | SPC 报表本身共同计算两项，使用两版本组合签名，仍按产品隔离 |
+| AOI_RS监控报表 | `aoi_rs_oos` | 产品查询配置 + 指标签名 + 显式 revision |
+| AOI_TT监控报表 | `aoi_tt_oos` | 产品查询配置 + 指标签名 + 显式 revision |
+| CTQ监控报表 | `ctq_oos` | 产品查询配置 + 指标签名 + 显式 revision |
+| SPC监控报表 | `spc_oos`、`spc_cpk_trend` | SPC 报表本身共同计算两项，使用两版本组合签名，仍按产品隔离 |
 | 入库不良率分析看板 | `yield_trend_fluctuation`、`yield_lot_oos`、`yield_sheet_oos` | 趋势、Lot、Sheet 分别使用自身指标签名，不用三者组合签名 |
 | 入库不良率ByLot明细表 | `yield_lot_oos` | 产品配置 + Lot 指标签名 |
 | 入库不良率BySheet明细表 | `yield_sheet_oos` | 产品配置 + Sheet 指标签名 |

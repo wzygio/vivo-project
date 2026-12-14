@@ -9,6 +9,7 @@ import pandas as pd
 from src.inline_domain.core.monitor.period_summary import (
     MONITOR_SUMMARY_COLUMNS,
     current_period_windows,
+    sheet_alerts,
 )
 
 WEEK_MARKER = "已计入周"
@@ -86,8 +87,7 @@ def _count(frame: pd.DataFrame, kind: str, start: pd.Timestamp, end: pd.Timestam
         return 0
     times = pd.to_datetime(frame["event_time"], errors="raise")
     selected = frame[times.ge(start) & times.lt(end)]
-    if "chart_kind" in selected and "scope" in selected:
-        selected = selected.loc[~selected["scope"].eq("aoi_rs") | selected["chart_kind"].eq("sheet")]
+    selected = sheet_alerts(selected)
     if kind != "Total":
         selected = selected[selected["alarm_type"].eq(kind)]
     return len(selected.drop_duplicates(["factory", "prod_code", "item_id"]))

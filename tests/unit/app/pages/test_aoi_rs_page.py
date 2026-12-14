@@ -31,7 +31,7 @@ def test_aoi_rs_page_loads_with_fixed_window_and_renders_filters_then_charts(mon
     })
     from src.inline_domain.application.shared import decision_signature
     monkeypatch.setattr(decision_signature, "get_scope_decision_signature", lambda *_args: "test-decisions")
-    monkeypatch.setattr(aoi_rs_dashboard, "load_cached_aoi_rs_sheet_oos_decoration", lambda *_args: None)
+    monkeypatch.setattr(aoi_rs_dashboard, "load_cached_aoi_rs_oos_decoration", lambda *_args: None)
     events: list[str] = []
     loaded_queries: list[AoiRsQueryConfig] = []
     loaded_signatures: list[str] = []

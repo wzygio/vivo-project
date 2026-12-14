@@ -10,12 +10,19 @@ from src.inline_domain.infrastructure.shared import resource_paths
 
 
 def test_all_alarm_workbooks_resolve_to_module_subdirectories() -> None:
+    from src.inline_domain.application.shared.decorated_data import resolve_scope_decoration_path
+    from src.inline_domain.infrastructure.shared.resource_paths import SCOPE_RESOURCE_KEYS
+
     root = ConfigLoader.get_project_root()
     for scope in ("spc", "ctq", "aoi_tt", "aoi_rs"):
         for alarm_type in ("oos", "ooc"):
             path = scope_decoration_path(scope, alarm_type)
+            key = f"{scope}_{alarm_type}_decoration"
+            assert SCOPE_RESOURCE_KEYS[scope][alarm_type] == key
+            assert path == ConfigLoader.get_domain_resource_path("inline_domain", key)
+            assert path == resolve_scope_decoration_path(scope, alarm_type=alarm_type)
             assert path.parent == root / "resources" / "inline_domain" / scope
-            assert path.name == f"{scope}_sheet_{alarm_type}_decoration.xlsx"
+            assert path.name == f"{scope}_{alarm_type}_decoration.xlsx"
 
 
 def test_non_alarm_inline_resources_resolve_to_owned_subdirectories() -> None:
@@ -37,7 +44,7 @@ def test_non_alarm_inline_resources_resolve_to_owned_subdirectories() -> None:
 def test_custom_resources_configuration_is_not_forced_back_to_flat_layout(
     monkeypatch, tmp_path
 ) -> None:
-    configured = tmp_path / "custom" / "spc" / "spc_sheet_oos_decoration.xlsx"
+    configured = tmp_path / "custom" / "spc" / "spc_oos_decoration.xlsx"
     monkeypatch.setattr(
         resource_paths.ConfigLoader,
         "get_domain_resource_path",

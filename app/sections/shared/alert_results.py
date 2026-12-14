@@ -13,17 +13,17 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from src.inline_domain.core.shared.alert_ledger_names import INLINE_SCOPES, ledger_key
 from src.shared_kernel.config import ConfigLoader
 from app.components.indicator_cache import get_indicator_product_revision
 from app.sections.shared import published_alert_snapshots as snapshots
 
 logger = logging.getLogger(__name__)
 UNAVAILABLE = "预警结果暂不可用，请更新对应报表后重试。"
-INLINE_SCOPES = ("spc", "ctq", "aoi_rs", "aoi_tt")
-SHEET_ROWS = tuple(f"{scope}_sheet_oos" for scope in INLINE_SCOPES)
+INLINE_OOS_ROWS = tuple(ledger_key(scope, "oos") for scope in INLINE_SCOPES)
 CAPABILITY_ROWS = ("spc_cpk_trend", "spc_cpm_trend")
 TREND_ROWS = ("aoi_rs_trend", "aoi_tt_trend")
-ALL_ROWS = (*SHEET_ROWS, *CAPABILITY_ROWS, *TREND_ROWS,
+ALL_ROWS = (*INLINE_OOS_ROWS, *CAPABILITY_ROWS, *TREND_ROWS,
             "yield_lot_oos", "yield_trend_fluctuation", "qtime_sheet_oos",
             *snapshots.PUBLISHED_ALERT_ROWS)
 
@@ -47,12 +47,15 @@ def _file_version(path: Path) -> str:
 
 def alert_result_signature(row_key: str, product: str, reference_date: date, **selection) -> str:
     """Policy/file/time validity is checked before consulting cached selection."""
-    if row_key in SHEET_ROWS:
+    if row_key in INLINE_OOS_ROWS:
         from src.inline_domain.infrastructure.shared.resource_paths import scope_decoration_path
         from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE
-        scope = row_key.removesuffix("_sheet_oos")
+        scope = row_key.removesuffix("_oos")
         parts = [_file_version(scope_decoration_path(scope)), PARAM_CLASSIFICATION_SIGNATURE,
                  repr(ConfigLoader.get_inline_data_exclusion())]
+        if scope == "aoi_tt":
+            from src.inline_domain.core.aoi_tt.alert_points import TT_ALERT_POLICY_VERSION
+            parts.append(TT_ALERT_POLICY_VERSION)
         if scope != "aoi_rs":
             parts.append(repr(ConfigLoader.get_aoi_tt_station_suffixes()))
         if scope == "spc":
@@ -81,17 +84,17 @@ def alert_result_signature(row_key: str, product: str, reference_date: date, **s
 
 
 def _read_inline(row_key: str, product: str, reference_date: date) -> dict:
-    from src.inline_domain.composition import build_sheet_alert_query
+    from src.inline_domain.composition import build_limit_alert_query
 
-    scope = row_key.removesuffix("_sheet_oos")
-    return build_sheet_alert_query(scope).read(scope, product, reference_date)
+    scope = row_key.removesuffix("_oos")
+    return build_limit_alert_query(scope).read(scope, product, reference_date)
 
 
 def _read_capability(row_key: str, product: str, reference_date: date) -> dict:
     from src.inline_domain.composition import build_capability_latest_reader
     from src.inline_domain.core.monitor.cpk_latest import latest_capability_alerts
     from src.inline_domain.core.shared.date_exclusion import exclude_inline_period_records
-    from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
+    from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
 
     metric = row_key.split("_")[1]
     frame = build_capability_latest_reader(metric).read_product(product)
@@ -110,7 +113,7 @@ def _read_capability(row_key: str, product: str, reference_date: date) -> dict:
 
 
 def _read_uncached(row_key: str, product: str, reference_date: date, selection: dict) -> dict:
-    if row_key in SHEET_ROWS:
+    if row_key in INLINE_OOS_ROWS:
         return _read_inline(row_key, product, reference_date)
     if row_key in CAPABILITY_ROWS:
         return _read_capability(row_key, product, reference_date)

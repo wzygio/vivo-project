@@ -12,12 +12,13 @@ from src.inline_domain.application.shared.decorated_data import prepare_decorate
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
 from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
+from src.inline_domain.core.aoi_tt.alert_points import TT_ALERT_POLICY_VERSION
 from src.inline_domain.core.aoi_tt.aoi_tt_decoration import build_aoi_tt_oos_detail
 from src.inline_domain.core.aoi_rs.aoi_rs_calculator import (
     build_lot_point_df, build_sheet_point_df,
 )
 from src.inline_domain.core.aoi_rs.aoi_rs_decoration import build_aoi_rs_oos_detail
-from src.inline_domain.core.shared.sheet_ooc_decoration import (
+from src.inline_domain.core.shared.ooc_decoration import (
     build_sheet_ooc_detail, build_aoi_tt_ooc_detail, build_aoi_rs_ooc_detail,
 )
 from src.inline_domain.core.shared.throughput_facts import build_daily_throughput_facts
@@ -61,8 +62,9 @@ class LiveMonitorSource:
         point_policy = ConfigLoader.get_spc_point_decoration_policy() if "spc" in scopes else None
         exemptions = ConfigLoader.get_spc_decoration_param_exemptions() if "spc" in scopes else ()
         station_suffixes = ConfigLoader.get_aoi_tt_station_suffixes()
+        tt_policy = f"{TT_ALERT_POLICY_VERSION}:" if "aoi_tt" in scopes else ""
         return (
-            f"live-v6-single-sided-point-band:{SPC_POINT_DECORATION_SIGNATURE}:"
+            f"live-v6-single-sided-point-band:{SPC_POINT_DECORATION_SIGNATURE}:{tt_policy}"
             f"{PARAM_CLASSIFICATION_SIGNATURE}:{station_suffixes!r}:{','.join(sorted(scopes))}:"
             f"{self._signature_provider(products)}:{policy!r}:{point_policy!r}:{exemptions!r}"
         )
@@ -102,7 +104,7 @@ class LiveMonitorSource:
             original = decorated.original_sheet_features_df
             original = original if original is not None else pd.DataFrame()
             return {
-                "oos": decorated.sheet_oos_decoration_result.decoration_df,
+                "oos": decorated.oos_decoration_result.decoration_df,
                 "ooc": build_sheet_ooc_detail(original),
                 "throughput": self._throughput(original, scope, product, "sheet_start_time"),
                 "sheet_features_df": decorated.sheet_features_df,

@@ -1,14 +1,14 @@
 """两阶段决策签名入口（PRD §5.4）。
 
 阶段 1：``file_stat_signature = (mtime_ns, size)``，每次页面运行廉价读取；
-阶段 2：决策内容签名 = ``compute_decision_signature(load_sheet_oos_decisions(...))``，
+阶段 2：决策内容签名 = ``compute_decision_signature(load_alert_decisions(...))``，
 由 ``st.cache_data`` 以 (workbook 路径, sheet, mtime_ns, size) 为键缓存——
 file_stat 未变不重读 ``__flags``（避免普通 rerun 反复启动 Excel COM），
 file_stat 变化才重读。系统重写产品明细 sheet 只改变 mtime，不改变决策内容 hash，
 因此不会触发自触发刷新循环。
 
 失败语义：工作簿不存在返回确定性空签名（``EMPTY_DECISION_SIGNATURE``）；
-``__flags`` 存在但读取失败必须把 ``SheetOosDecorationReadError`` 向上抛，
+``__flags`` 存在但读取失败必须把 ``AlertLedgerReadError`` 向上抛，
 不得降级为空签名（否则历史用户决策会被解释为默认 True 而丢失）。
 """
 
@@ -19,16 +19,15 @@ from pathlib import Path
 
 import streamlit as st
 
-from src.inline_domain.application.shared.decorated_data import (
-    SCOPE_DECORATION_FILE_NAME,
-    resolve_scope_decoration_path,
-)
-from src.inline_domain.core.shared.sheet_oos_decoration import (
+from src.inline_domain.core.aoi_tt.alert_points import TT_POINT_KEYS
+from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
+from src.inline_domain.application.shared.decorated_data import resolve_scope_decoration_path
+from src.inline_domain.core.shared.oos_decoration import (
     EMPTY_DECISION_SIGNATURE,
     compute_decision_signature,
 )
 from src.inline_domain.application.shared.decoration_defaults import (
-    load_sheet_oos_decisions,
+    load_alert_decisions,
     get_decision_file_stat,
 )
 from src.inline_domain.application.shared.decoration_ports import DecisionSignaturePort, DecorationResourcePort
@@ -47,24 +46,26 @@ def _cached_decision_signature(
     sheet_name: str,
     mtime_ns: int,
     size: int,
+    key_columns: tuple[str, ...] | None = None,
 ) -> str:
     """阶段 2：决策内容签名缓存。键全部转 str/int，规避 Path 哈希差异。"""
-    decisions_df = load_sheet_oos_decisions(
+    decisions_df = load_alert_decisions(
         product_dir=Path(workbook_path).parent,
         file_name=Path(workbook_path).name,
-        sheet_name=sheet_name,
+        sheet_name=sheet_name, key_columns=key_columns,
     )
-    return compute_decision_signature(decisions_df)
+    return compute_decision_signature(decisions_df, key_columns)
 
 
 def get_decision_signature(
     workbook_path: Path | str, sheet_name: str, *,
     signature_port: DecisionSignaturePort | None = None,
+    key_columns: tuple[str, ...] | None = None,
 ) -> str:
     """返回指定工作簿中 ``<sheet_name>__flags`` 决策台账的内容签名。
 
     工作簿不存在 -> 确定性空签名；``__flags`` 存在但读取失败 ->
-    ``SheetOosDecorationReadError`` 上抛（页面现有 except 路径处理）。
+    ``AlertLedgerReadError`` 上抛（页面现有 except 路径处理）。
     """
     path = Path(workbook_path)
     file_stat = (
@@ -77,11 +78,11 @@ def get_decision_signature(
     if signature_port is not None:
         # Explicit adapters bypass the process-wide workbook cache. An injected
         # memory store must never collide with another store at the same path.
-        return compute_decision_signature(signature_port.load_sheet_oos_decisions(
-            product_dir=path.parent, file_name=path.name, sheet_name=sheet_name,
-        ))
+        return compute_decision_signature(signature_port.load_alert_decisions(
+            product_dir=path.parent, file_name=path.name, sheet_name=sheet_name, key_columns=key_columns,
+        ), key_columns)
     mtime_ns, size = file_stat
-    return _cached_decision_signature(str(path), str(sheet_name), mtime_ns, size)
+    return _cached_decision_signature(str(path), str(sheet_name), mtime_ns, size, key_columns)
 
 
 def get_scope_decision_signature(
@@ -100,12 +101,15 @@ def get_scope_decision_signature(
     ``resolve_product_resource_dir`` 工作簿定位保持一致）。
     """
     normalized_scope = (scope or "").strip().lower()
-    if normalized_scope not in SCOPE_DECORATION_FILE_NAME:
+    if normalized_scope not in OOS_WORKBOOK_NAMES:
         raise ValueError(f"unknown decoration scope: {scope!r}")
     workbook_path = resolve_scope_decoration_path(
         normalized_scope, product_dir, resource_port=resource_port,
     )
-    signature = get_decision_signature(workbook_path, prod_code, signature_port=signature_port)
+    signature = get_decision_signature(
+        workbook_path, prod_code, signature_port=signature_port,
+        key_columns=tuple(TT_POINT_KEYS) if normalized_scope == "aoi_tt" else None,
+    )
     oos = ConfigLoader.get_default_decoration_flag(f"{normalized_scope}_oos")
     ooc = ConfigLoader.get_default_decoration_flag(f"{normalized_scope}_ooc")
     if oos and ooc:

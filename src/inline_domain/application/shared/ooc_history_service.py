@@ -7,14 +7,13 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_identity
 from src.inline_domain.application.shared.oos_history_service import (
     COMMON_COLUMNS,
     OosHistoryService,
 )
-from src.inline_domain.core.shared.sheet_ooc_decoration import (
-    SCOPE_OOC_DECORATION_FILE_NAME,
-)
-from src.inline_domain.core.shared.sheet_oos_decoration import (
+from src.inline_domain.core.shared.alert_ledger_names import OOC_WORKBOOK_NAMES
+from src.inline_domain.core.shared.oos_decoration import (
     get_decision_sheet_name,
     merge_detail_with_decoration_flags,
 )
@@ -37,14 +36,14 @@ class OocHistoryService(OosHistoryService):
     alarm_type = "ooc"
 
     def _file_name(self, scope: str) -> str:
-        return SCOPE_OOC_DECORATION_FILE_NAME[scope]
+        return OOC_WORKBOOK_NAMES[scope]
 
     def read_product(self, scope: str, prod_code: str):
         return self._read_product_with_file(scope, prod_code, self._file_name(scope))
 
     def source_signature(self, products: list[str], scopes: list[str]) -> str:
         return self._source_signature_with_files(
-            products, scopes, SCOPE_OOC_DECORATION_FILE_NAME
+            products, scopes, OOC_WORKBOOK_NAMES
         )
 
     def build_decision_admin_view(
@@ -95,8 +94,9 @@ class OocHistoryService(OosHistoryService):
             projected["lsl"] = projected["lcl"]
             projected["oos_type"] = projected["ooc_type"]
         elif scope == "aoi_tt":
+            projected = normalize_tt_identity(projected)
             projected["metric_name"] = projected["tt_name"]
-            projected["item_id"] = projected["sheet_id"]
+            projected["item_id"] = projected["point_id"]
             projected["event_time"] = projected["start_time"]
             projected["observed_value"] = projected["tt_qty"]
             projected["usl"] = projected["ucl"]
@@ -118,6 +118,8 @@ class OocHistoryService(OosHistoryService):
         for column in columns:
             if column not in projected.columns:
                 projected[column] = pd.NA
+        if "chart_kind" in projected:
+            columns.append("chart_kind")
         return projected[columns].copy()
 
 

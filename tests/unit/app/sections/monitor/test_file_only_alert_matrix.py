@@ -44,16 +44,24 @@ def test_default_yield_cells_never_call_report_analysis(tmp_path, monkeypatch):
     # New facts remain withheld until the operator explicitly releases them;
     # matrix reads still must not run analysis or write this decision itself.
     assert matrix.MATRIX_ROW_MAP["yield_lot_oos"].evaluator("M678", context)["state"] == "ok"
-    from src.shared_kernel.utils.excel_tools import replace_workbook_sheets
-    lot_path = tmp_path / "lot_oos_results.xlsx"
-    decisions = pd.read_excel(lot_path, sheet_name="M678__flags").assign(flag=False)
-    assert replace_workbook_sheets(lot_path, {"M678__flags": decisions}).written
+    from io import BytesIO
+    from openpyxl import load_workbook
+
+    # Edit the exported ledger independently of the publication's storage format.
+    workbook = load_workbook(BytesIO(publisher.store.decision_workbook("M678", "lot")))
+    sheet = workbook["M678__flags"]
+    flag = next(cell.column for cell in sheet[1] if cell.value == "flag")
+    sheet.cell(2, flag).value = False
+    edited = BytesIO()
+    workbook.save(edited)
+    workbook.close()
+    publisher.store.update_decisions("M678", "lot", edited.getvalue())
     assert matrix.MATRIX_ROW_MAP["yield_lot_oos"].evaluator("M678", context)["state"] == "alert"
 
 
 def test_default_inline_reads_each_workbook_once_for_all_products(tmp_path, monkeypatch):
     from src.inline_domain.infrastructure.monitor import excel_alarm_store as workbooks
-    from src.inline_domain.infrastructure.shared import sheet_oos_decoration_repository as legacy
+    from src.inline_domain.infrastructure.shared import alert_ledger_repository as legacy
     from src.inline_domain.composition import _build_oos_history_service
     products = [f"P{index}" for index in range(7)]
     paths = {scope: tmp_path / f"{scope}.xlsx" for scope in ("aoi_rs", "aoi_tt", "spc", "ctq")}
@@ -62,7 +70,7 @@ def test_default_inline_reads_each_workbook_once_for_all_products(tmp_path, monk
     monkeypatch.setattr(cache, "scope_decoration_path", lambda scope: paths[scope])
     monkeypatch.setattr("src.inline_domain.infrastructure.shared.resource_paths.scope_decoration_path", lambda scope, alarm_type="oos": paths[scope])
     monkeypatch.setattr("src.inline_domain.infrastructure.shared.resource_paths.decision_workbook_paths", lambda alarm_type: paths)
-    monkeypatch.setattr(matrix, "load_sheet_oos_decoration", lambda *a, **k: pytest.fail("per-product Excel read"))
+    monkeypatch.setattr(matrix, "load_alert_ledger", lambda *a, **k: pytest.fail("per-product Excel read"))
     calls = []
     def read(path, *args, **kwargs):
         assert kwargs.get("sheet_name") is None
@@ -77,14 +85,14 @@ def test_default_inline_reads_each_workbook_once_for_all_products(tmp_path, monk
         for scope in paths:
             for product in products:
                 # A successfully read empty product result is an explicit zero.
-                assert matrix.MATRIX_ROW_MAP[f"{scope}_sheet_oos"].evaluator(product, context)["state"] == "ok"
+                assert matrix.MATRIX_ROW_MAP[f"{scope}_oos"].evaluator(product, context)["state"] == "ok"
         assert len(calls) == 4
         import os
         target = paths["spc"]
         stat = target.stat()
         os.utime(target, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))
         for product in products:
-            matrix.MATRIX_ROW_MAP["spc_sheet_oos"].evaluator(product, context)
+            matrix.MATRIX_ROW_MAP["spc_oos"].evaluator(product, context)
         assert len(calls) == 5
     finally:
         workbooks.read_cached_alarm_workbook.clear()

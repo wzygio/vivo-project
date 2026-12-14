@@ -480,7 +480,7 @@ def _over_spec_port() -> type:
 
 def _write_aoi_tt_workbook(resources: Path, rows: list[dict]) -> Path:
     """把人工决策写入决策台账 sheet（AOI 的决策唯一来源是 <产品>__flags）。"""
-    path = resources / "aoi_tt_sheet_oos_decoration.xlsx"
+    path = resources / "aoi_tt_oos_decoration.xlsx"
     pd.DataFrame(rows).to_excel(path, sheet_name="M678__flags", index=False, engine="openpyxl")
     return path
 
@@ -521,11 +521,12 @@ def test_service_persists_aoi_tt_decoration_workbook(_tmp_project_root: Path) ->
     )
 
     assert (view_model.tt_details_df["tt_qty"] < 3.0).all()
-    workbook = _tmp_project_root / "resources" / "inline_domain" / "aoi_tt_sheet_oos_decoration.xlsx"
+    workbook = _tmp_project_root / "resources" / "inline_domain" / "aoi_tt_oos_decoration.xlsx"
     assert workbook.exists()
     persisted = pd.read_excel(workbook, sheet_name="M678")
-    assert set(persisted["sheet_id"]) == {"SHT-A01", "SHT-A02"}
-    assert persisted["flag"].tolist() == [True, True]
+    assert set(persisted.loc[persisted.chart_kind.eq("sheet"), "point_id"]) == {"SHT-A01", "SHT-A02"}
+    assert set(persisted.loc[persisted.chart_kind.eq("lot"), "point_id"]) == {"LOT-A1", "LOT-A2"}
+    assert persisted["flag"].tolist() == [True] * 4
 
 
 def test_service_respects_flag_false_and_delete(_tmp_project_root: Path) -> None:

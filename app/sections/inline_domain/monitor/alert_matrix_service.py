@@ -7,7 +7,7 @@
   ``supports_factory_filter=False`` 标记；
 - 时间窗统一为上一 ISO 周（半开 [上周一, 本周一)）；yield 趋势波动为例外
   （period 制口径，探测记录非空即 alert，与既有看板一致）；
-- 只读：sheet OOS 行经 ``load_sheet_oos_decoration`` 只读加载，绝不调用
+- 只读：Inline OOS 行经 ``load_alert_ledger`` 只读加载，绝不调用
   prepare_* 写盘路径；yield 侧经 read_only 入口（见 yield_service）；
 - 任一 (行, 产品) 异常被捕获并降级为 error 态，不阻断其他单元格。
 
@@ -28,19 +28,18 @@ from typing import Any
 import pandas as pd
 
 from app.components.alert_center import compute_lot_oos_records
+from src.shared_kernel.core.alert_visibility import AOI_RS_ALERT_NAME, AOI_TT_ALERT_NAME
 from src.inline_domain.core.monitor.cpk_latest import latest_capability_alerts, normalize_latest_cpk
-from src.inline_domain.application.shared.decorated_data import (
-    SCOPE_DECORATION_FILE_NAME,
-)
+from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
 from src.inline_domain.core.aoi_rs.aoi_rs_decoration import AOI_RS_OOS_KEY_COLUMNS
 from src.inline_domain.core.aoi_tt.aoi_tt_decoration import AOI_TT_OOS_KEY_COLUMNS
-from src.inline_domain.core.shared.sheet_oos_alerts import (
-    build_sheet_oos_alerts,
+from src.inline_domain.core.shared.limit_alerts import (
+    build_limit_alerts,
     previous_iso_week_range,
 )
-from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
-    SheetOosDecorationReadError,
-    load_sheet_oos_decoration,
+from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
+    AlertLedgerReadError,
+    load_alert_ledger,
 )
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.core.shared.date_exclusion import exclude_inline_period_records
@@ -67,7 +66,7 @@ _UNSET = object()
 class AlertMatrixContext:
     """矩阵计算的依赖注入容器（测试可全部替换为 fake）。
 
-    - ``inline_resource_dir``：4 个 sheet OOS 修饰工作簿所在目录；
+    - ``inline_resource_dir``：4 个 Inline OOS 修饰工作簿所在目录；
       None 时按 ``ConfigLoader.get_domain_resource_dir("inline_domain")`` 解析；
     - ``spc_cpk_loader`` / ``spc_cpm_loader``：读取各自已保存的能力明细；
     - ``yield_lot_loader``：(prod_code) -> (lot_data, warning_lines) | None；
@@ -146,7 +145,7 @@ def _extract_factories(frame: pd.DataFrame | None, column: str) -> tuple[str, ..
 
 def _error_message(exc: Exception) -> str:
     """用户可读的简短原因：不泄露堆栈，已知读取失败给固定文案。"""
-    if isinstance(exc, SheetOosDecorationReadError):
+    if isinstance(exc, AlertLedgerReadError):
         return "修饰工作簿读取失败，请确认文件可正常打开且未被锁定"
     text = str(exc).strip()
     if text:
@@ -169,9 +168,9 @@ def _alerts_cell(
 
 
 # ---------------------------------------------------------------------------
-# sheet OOS 行（aoi_rs / aoi_tt / spc / ctq）：flag=FALSE 且时间 ∈ 上一 ISO 周
+# Inline OOS 行（aoi_rs / aoi_tt / spc / ctq）：flag=FALSE 且时间 ∈ 上一 ISO 周
 # ---------------------------------------------------------------------------
-def _sheet_oos_evaluator(
+def _oos_evaluator(
     *,
     row_key: str,
     scope: str,
@@ -195,10 +194,10 @@ def _sheet_oos_evaluator(
             decoration_df = result.decorated_df
             projected_time_column = "event_time"
         else:
-            file_name = SCOPE_DECORATION_FILE_NAME[scope] if explicit_override else scope_decoration_path(scope).name
+            file_name = OOS_WORKBOOK_NAMES[scope] if explicit_override else scope_decoration_path(scope).name
             if not (resource_dir / file_name).exists():
                 return _cell(row_key, prod_code, CELL_STATE_NO_DATA, "修饰工作簿不存在")
-            decoration_df = load_sheet_oos_decoration(
+            decoration_df = load_alert_ledger(
                 resource_dir,
                 file_name=file_name,
                 sheet_name=prod_code,
@@ -212,7 +211,7 @@ def _sheet_oos_evaluator(
             )
         if decoration_df.empty:
             return _cell(row_key, prod_code, CELL_STATE_NO_DATA, "无可用监控数据")
-        alerts_df = build_sheet_oos_alerts(
+        alerts_df = build_limit_alerts(
             decoration_df,
             time_column=projected_time_column,
             reference_date=context.reference_date,
@@ -453,14 +452,14 @@ def _published_evaluator(row_key: str) -> Callable:
 
 MATRIX_ROWS: tuple[AlertMatrixRow, ...] = (
     AlertMatrixRow(
-        row_key="aoi_rs_sheet_oos",
-        display_name="AOI_RS 单片异常",
+        row_key="aoi_rs_oos",
+        display_name=AOI_RS_ALERT_NAME,
         module_group="aoi_rs",
         time_scope=_PREVIOUS_WEEK_SCOPE,
         evaluator=_guarded_evaluator(
-            "aoi_rs_sheet_oos",
-            _sheet_oos_evaluator(
-                row_key="aoi_rs_sheet_oos",
+            "aoi_rs_oos",
+            _oos_evaluator(
+                row_key="aoi_rs_oos",
                 scope="aoi_rs",
                 time_column="sheet_start_time",
                 key_columns=AOI_RS_OOS_KEY_COLUMNS,
@@ -468,14 +467,14 @@ MATRIX_ROWS: tuple[AlertMatrixRow, ...] = (
         ),
     ),
     AlertMatrixRow(
-        row_key="aoi_tt_sheet_oos",
-        display_name="AOI_TT 单片异常",
+        row_key="aoi_tt_oos",
+        display_name=AOI_TT_ALERT_NAME,
         module_group="aoi_tt",
         time_scope=_PREVIOUS_WEEK_SCOPE,
         evaluator=_guarded_evaluator(
-            "aoi_tt_sheet_oos",
-            _sheet_oos_evaluator(
-                row_key="aoi_tt_sheet_oos",
+            "aoi_tt_oos",
+            _oos_evaluator(
+                row_key="aoi_tt_oos",
                 scope="aoi_tt",
                 time_column="start_time",
                 key_columns=AOI_TT_OOS_KEY_COLUMNS,
@@ -483,14 +482,14 @@ MATRIX_ROWS: tuple[AlertMatrixRow, ...] = (
         ),
     ),
     AlertMatrixRow(
-        row_key="spc_sheet_oos",
+        row_key="spc_oos",
         display_name="SPC 单片异常",
         module_group="spc",
         time_scope=_PREVIOUS_WEEK_SCOPE,
         evaluator=_guarded_evaluator(
-            "spc_sheet_oos",
-            _sheet_oos_evaluator(
-                row_key="spc_sheet_oos",
+            "spc_oos",
+            _oos_evaluator(
+                row_key="spc_oos",
                 scope="spc",
                 time_column="sheet_start_time",
             ),
@@ -511,14 +510,14 @@ MATRIX_ROWS: tuple[AlertMatrixRow, ...] = (
         evaluator=_guarded_evaluator("spc_cpm_trend", _evaluate_spc_cpm_trend),
     ),
     AlertMatrixRow(
-        row_key="ctq_sheet_oos",
+        row_key="ctq_oos",
         display_name="CTQ 单片异常",
         module_group="ctq",
         time_scope=_PREVIOUS_WEEK_SCOPE,
         evaluator=_guarded_evaluator(
-            "ctq_sheet_oos",
-            _sheet_oos_evaluator(
-                row_key="ctq_sheet_oos",
+            "ctq_oos",
+            _oos_evaluator(
+                row_key="ctq_oos",
                 scope="ctq",
                 time_column="sheet_start_time",
             ),
@@ -587,7 +586,7 @@ def build_alert_matrix_payload(
     """构建矩阵 payload（PRD §4.1 schema）。纯计算，无 st.* 调用。
 
     ``context`` 提供全部外部依赖；缺省时仅按 ``reference_date`` 构造空上下文
-    （sheet OOS 行走默认资源目录，其余行无数据源 → no_data）。
+    （Inline OOS 行走默认资源目录，其余行无数据源 → no_data）。
     context 提供时以其 reference_date 为准。
     """
     if context is None:

@@ -108,13 +108,13 @@ def test_ctq_service_loads_ctq_distributions_without_capability_fields(
         "SE_L1T_UNI": "line",
         "THK": "box",
     }
-    assert report.sheet_oos_decoration_result is not None
-    assert report.sheet_oos_decoration_result.decoration_path.parent == tmp_path / "resources" / "inline_domain"
-    assert report.sheet_oos_decoration_result.decoration_sheet == "M678"
-    assert not (tmp_path / "resources" / "inline_domain" / "ctq_sheet_oos_detail.xlsx").exists()
+    assert report.oos_decoration_result is not None
+    assert report.oos_decoration_result.decoration_path.parent == tmp_path / "resources" / "inline_domain"
+    assert report.oos_decoration_result.decoration_sheet == "M678"
+    assert not (tmp_path / "resources" / "inline_domain" / "ctq_oos_detail.xlsx").exists()
     assert [
         path.name for path in (tmp_path / "resources" / "inline_domain").glob("*.xlsx")
-    ] == ["ctq_sheet_ooc_decoration.xlsx", "ctq_sheet_oos_decoration.xlsx"]
+    ] == ["ctq_ooc_decoration.xlsx", "ctq_oos_decoration.xlsx"]
     assert not hasattr(report, "period_capability_df")
     assert not hasattr(report, "cpk_decoration_result")
 
@@ -218,7 +218,7 @@ def test_ctq_service_returns_an_empty_view_model_when_physical_data_is_unavailab
     assert report.sheet_features_df.empty
     assert report.raw_measurements_df.empty
     assert report.indicators_df.empty
-    assert report.sheet_oos_decoration_result is None
+    assert report.oos_decoration_result is None
 
 
 def test_ctq_service_threads_gate_params_to_shared_pipeline(monkeypatch) -> None:
@@ -232,7 +232,7 @@ def test_ctq_service_threads_gate_params_to_shared_pipeline(monkeypatch) -> None
             "sheet_features_df": pd.DataFrame(),
             "raw_measurements_df": pd.DataFrame(),
             "spec_empty": True,
-            "sheet_oos_decoration": None,
+            "oos_decoration": None,
         }
 
     monkeypatch.setattr(ctq_service, "fetch_decorated_features", spy_fetch)
@@ -260,9 +260,9 @@ def test_ctq_service_threads_gate_params_to_shared_pipeline(monkeypatch) -> None
 def test_view_model_from_payload_preserves_decision_ledger() -> None:
     """缓存 payload 往返后 decision_df/decision_sheet/refresh_reason 不得丢失。"""
     payload = {
-        "sheet_oos_decoration": {
+        "oos_decoration": {
             "decoration_df": pd.DataFrame(),
-            "decoration_path": "resources/ctq_sheet_oos_decoration.xlsx",
+            "decoration_path": "resources/ctq_oos_decoration.xlsx",
             "decoration_sheet": "M678",
             "decision_sheet": "M678__flags",
             "decision_df": pd.DataFrame(
@@ -282,7 +282,7 @@ def test_view_model_from_payload_preserves_decision_ledger() -> None:
 
     report = CtqReportService._view_model_from_payload(payload)
 
-    result = report.sheet_oos_decoration_result
+    result = report.oos_decoration_result
     assert result is not None
     assert result.decision_sheet == "M678__flags"
     assert result.decision_df is not None
@@ -293,16 +293,16 @@ def test_view_model_from_payload_preserves_decision_ledger() -> None:
 def test_view_model_from_payload_tolerates_legacy_decoration_payload() -> None:
     """旧缓存条目（无决策字段）重建时退化为默认空值，不抛错。"""
     payload = {
-        "sheet_oos_decoration": {
+        "oos_decoration": {
             "decoration_df": pd.DataFrame(),
-            "decoration_path": "resources/ctq_sheet_oos_decoration.xlsx",
+            "decoration_path": "resources/ctq_oos_decoration.xlsx",
             "decoration_sheet": "M678",
         },
     }
 
     report = CtqReportService._view_model_from_payload(payload)
 
-    result = report.sheet_oos_decoration_result
+    result = report.oos_decoration_result
     assert result is not None
     assert result.decision_df is None
     assert result.decision_sheet == ""

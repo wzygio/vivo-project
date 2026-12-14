@@ -47,3 +47,16 @@ def load_lifetime_specs() -> dict[tuple[str, str], float]:
 
 def build_lifetime_alert_store() -> LifetimeAlertWorkbook:
     return LifetimeAlertWorkbook(ConfigLoader.get_domain_resource_path('iqc_domain', 'lifetime_alerts'))
+
+
+def query_iqc(product, kind, sheets, reader):
+    """Only the existing public ledger and a verified offline join can supply matches."""
+    from src.iqc_domain.core.trace.evidence import correlate
+    from src.iqc_domain.infrastructure.trace.index import index_path, public_alerts, read_index
+
+    try:
+        index = read_index(index_path(product), product)
+    except FileNotFoundError:
+        return dict(status='partial', reason='no_batch_evidence', matches=[])
+    rows, windows = public_alerts(product, kind, reader)
+    return dict(correlate(index, kind, sheets, rows), windows=windows)

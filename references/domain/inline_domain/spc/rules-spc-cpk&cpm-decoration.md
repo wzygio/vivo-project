@@ -1,6 +1,20 @@
 # SPC CPK/CPM 明细工作簿维护与预警规则
 
-本文维护 `spc_cpk_cpm_decoration.xlsx` 的字段语义、上周重算后的维护、人工维护及预警筛选规则。核验日期为 2026-11-24。能力计算公式及缺失值准入见 [SPC 能力计算规则](rules-spc-cpk&cpm.md)，服务调用路径见 [SPC 数据流](data-flow-spc.md)。
+本文维护 `spc_cpk_cpm_decoration.xlsx` 的字段语义、上周重算后的维护、人工维护及预警筛选规则。2026-12-14 核验预警范围及资源命名。能力计算公式及缺失值准入见 [SPC 能力计算规则](rules-spc-cpk&cpm.md)，服务调用路径见 [SPC 数据流](data-flow-spc.md)。
+
+## 预警对象与台账分工
+
+**SPC 的 OOS/OOC 按 Sheet 判定，CPK/CPM 按周度能力项目判定。** 本次 Inline 公共程序和资源名称去掉了 `sheet_` 前缀。AOI_TT 与 AOI_RS 支持 Lot 预警，SPC 沿用原有统计粒度，没有新增 Lot 聚合或 Lot 台账。
+
+| 预警 | 判定依据 | [全局资源注册键](../../../../config/global.yaml) | 工作簿 |
+|---|---|---|---|
+| OOS 超规 | Sheet 的最大值超过 USL，或最小值低于 LSL | `spc_oos_decoration` | `spc_oos_decoration.xlsx` |
+| OOC 超控 | Sheet 均值超过 UCL 或低于 LCL，且该片同一参数未超规 | `spc_ooc_decoration` | `spc_ooc_decoration.xlsx` |
+| CPK / CPM 能力预警 | 分别检查周度 corrected、跨度和人工决定，详见第 3 节 | `spc_cpk_cpm_decoration` | `spc_cpk_cpm_decoration.xlsx` |
+
+OOS 与 OOC 各自按 `prod_code + step_id + param_name + sheet_id` 匹配决定。两类预警共用 [Excel 台账读写](../../../../src/inline_domain/infrastructure/shared/alert_ledger_repository.py) 和 [已发布记录筛选](../../../../src/inline_domain/core/shared/limit_alerts.py)。SPC 报表及矩阵的单片异常行 `spc_oos` 只读 OOS，巡检分别为 API 发布 OOS 与 OOC。详见 [Inline 预警与修饰规则](../shared/rules-inline-alert-decoration.md)。
+
+CPK 和 CPM 共用独立的能力工作簿，矩阵分别读取 `spc_cpk_trend` 和 `spc_cpm_trend`。一个周度项目可关联多片 Sheet。能力值替换只影响对应指标的展示，不回写单片测量值，也不改变 OOS/OOC 决策。下文的 `1.33` 门槛和 replacement 规则仅适用于能力项目。
 
 ## 1. 工作簿用途与字段
 
@@ -60,9 +74,9 @@ SPC 按 ISO 周选择各 Sheet 点位的最新测量，再截取上一完整周�
 
 业务键匹配、`flag=True` 且保存的 replacement 是严格介于 `1.33` 和 `1.40` 之间的有限数时，报表采用该目标。比如台账中的 corrected 为 `1.10`、replacement 为 `1.37` 且 flag 为 `True`，最终展示 `1.37`，台账继续保存 `1.10`。`1.33` 阈值用于新增异常和预警筛选，应用替换时按已保存的决策和目标。replacement 缺失或无效时，报表显示本次计算值，修饰标记为 `False`。
 
-### 管理员手动上传
+### 管理员台账下载
 
-原始用户规格 [feat-SPC_CPM.md](../../../../docs/dev_docs/dev_spec/inline_domain/spc/feat-SPC_CPM.md) 中“Task2：制作cpk自动修正逻辑”要求提供与既有 uploader 相同的管理员维护入口。用户在本次澄清中确认继续保留该入口。管理员在 SPC 预警中心下载对应产品及指标的台账，再提交 flag 和 replacement 修改。写入时核对下载版本。系统保留当前事实和上传中省略的记录。用户维护后的 flag 和有效 replacement 从工作簿重新读取并应用。
+SPC 报表管理员可在查询前打开「控制台 → 预警中心 · 台账维护」，选择 CPK/CPM 下载所有产品和两个指标共用的完整工作簿。此页签仅提供下载，原单产品上传组件不再由该页面调用。台账中已维护的 flag 和有效 replacement 继续按原规则读取和应用。
 
 ### 页面与监控预警
 
@@ -101,7 +115,7 @@ SPC 页面和矩阵通过 `read_alert_result()` 读取预警。读取器用 `nor
 
 能力结果缓存及矩阵源签名包含跨度策略，SPC 结果签名额外标识统一明细来源及异常专用台账规则。Excel 原始内容按文件版本缓存，规范化及页面读取发生在能力计算缓存之外，保证保存后的明细或人工 flag 变化可被读取。
 
-2026-11-17用户此前明确授权对当时工作簿执行一次严格 `> 1.33` 的 corrected 清理，共删除292条（CPK148、CPM144）；等于1.33、空值及其他记录在该次清理中不动。完整备份后，在副本中用 Excel 原生删行并逐表验证后替换，未依据 replacement 删除记录。2026-11-24 起，后续自动刷新保留已有决策行。
+2026-11-17用户此前明确授权对当时工作簿执行一次严格 `> 1.33` 的 corrected 清理，共删除292条（CPK148、CPM144）；等于1.33、空值及其他记录在该次清理中不动。完整备份后，在副本中用 Excel 原生删行并逐表验证后替换，未依据 replacement 删除记录。2026-11-24 起，后续自动刷新保留已有决策行，依据见 [ADR-0049](../../../../docs/ADR/0049-alert-ledger-decisions.md)。
 
 ## 4. 不达标风险台账的筛选口径
 
@@ -116,7 +130,7 @@ SPC 页面和矩阵通过 `read_alert_result()` 读取预警。读取器用 `nor
 
 能力记录的发生日期使用 `period_label` 周度。总台账与型号分页是相同记录的两种视图，统计时只计总台账。同一项目跨周分别列示；删去不符合条件的风险台账行不回写或删除源明细工作簿的历史决策。
 
-此处规定的是风险台账导出口径，不自动改变监控汇总工作簿的维护和日期排除策略；后者见 [CPK/CPM 汇总工作簿规则](../monitor/rules-cpk-summary-workbook.md)。
+此处规定的是风险台账导出口径，不自动改变监控汇总工作簿的维护和日期排除策略；汇总计算见 [周期能力汇总](../../../../src/inline_domain/core/monitor/capability_trend.py)，历史存储见 [能力汇总工作簿适配器](../../../../src/inline_domain/infrastructure/monitor/capability_summary_store.py)。
 
 ## 5. 读写失败及实现依据
 
@@ -133,7 +147,7 @@ SPC 主服务启用 `strict_persistence=True`：已有工作簿或 sheet 清单�
 | 服务器日期与上一完整 ISO 周范围 | [spc_service.py](../../../../src/inline_domain/application/spc/spc_service.py)：`SpcReportService.fetch_spc_report_payload()`。 |
 | 统一明细读取、筛选及页面接入 | [cpk_latest.py](../../../../src/inline_domain/core/monitor/cpk_latest.py)：`normalize_latest_cpk()`、`latest_capability_alerts()`；[composition.py](../../../../src/inline_domain/composition.py)：`build_capability_latest_reader()`；[SPC监控报表.py](../../../../app/pages/SPC监控报表.py)。 |
 | 同周保存/读取生命周期、写入失败、正常/空/失败页面验证 | [test_spc_capability_ledger.py](../../../../tests/unit/inline_domain/application/spc/test_spc_capability_ledger.py)、[test_spc_page_alerts.py](../../../../tests/unit/app/pages/test_spc_page_alerts.py)。 |
-| 人工上传维护例外 | [spc_dashboard.py](../../../../app/sections/inline_domain/spc/spc_dashboard.py)：`render_capability_decoration_admin()`。 |
+| 管理员下载完整台账 | [spc_console.py](../../../../app/sections/inline_domain/spc/spc_console.py) 的 `_render_ledger()` 按所选预警类型解析工作簿。 |
 | 缺省 48 小时门槛、页面与监控读取一致性、上周样本边界刷新 | [test_capability_alert_span.py](../../../../tests/unit/inline_domain/core/spc/test_capability_alert_span.py)。 |
 | 跨周复测时上周点位及两种波动口径的能力结果保持一致 | [test_weekly_point_stability.py](../../../../tests/unit/inline_domain/core/spc/test_weekly_point_stability.py)。 |
 | 追加新键、保护已有记录、读取目标时的替换规则 | [test_capability_ledger_append_only.py](../../../../tests/unit/inline_domain/core/spc/test_capability_ledger_append_only.py)、[test_cpk_decoration.py](../../../../tests/unit/inline_domain/core/spc/test_cpk_decoration.py)。 |

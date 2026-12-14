@@ -1,0 +1,115 @@
+"""Session isolation, failure projection and ID-only submission checks."""
+from streamlit.testing.v1 import AppTest
+
+from app.sections.quality_trace_domain.history import client, dashboard
+
+
+APP = """
+from app.sections.quality_trace_domain.history.dashboard import render_report
+render_report()
+"""
+
+
+def _submit(monkeypatch):
+    def query(product, ids, sections):
+        assert ids == {"lot_ids": ["009"], "sheet_ids": []}
+        return {
+            "meta": {"product": product, "query_id": "T1", "sections": sections, "version": "V1",
+                     "complete": False, "failed_sources": ["SPC-CPK"], "elapsed_ms": 1, "pages": 1},
+            "matches": [], "coverage": [
+                {"section": "trend_history", "status": "partial", "factor": "SPC-CPK",
+                 "reason": "membership_unverified", "gaps": [["2026-01-01", "2026-01-07"]]},
+                {"section": "trend_history", "status": "unavailable", "factor": "SPC-CPM",
+                 "reason": "internal error details", "windows": [["2026-02-01", "2026-02-07"]]},
+            ],
+            "summary": {"input_count": 1, "event_count": 0, "matched_count": 0,
+                        "by_section": {"trend_history": {"matched_count": 0, "official": 0,
+                                                         "replay": 0, "clue": 0}}},
+        }
+
+    monkeypatch.setattr(client, "query", query)
+    monkeypatch.setattr(dashboard.ConfigLoader, "get_enabled_products", lambda **_: ["Z517", "M678"])
+    monkeypatch.setattr(dashboard, "get_product_label_formatter", lambda: str)
+    page = AppTest.from_string(APP).run()
+    page.text_area(key="quality_trace_lots").set_value("009").run()
+    page.button(key="quality_trace_submit").click().run()
+    assert not page.exception
+    assert len(page.get("download_button")) == 1
+    return page
+
+
+def test_coverage_gaps_and_hidden_error_details(monkeypatch):
+    page = _submit(monkeypatch)
+    coverage = page.dataframe[-1].value
+    assert list(coverage["说明"]) == ["周期成员未能核实", "证据不足，需核实来源"]
+    assert list(coverage["覆盖缺口"])[0] == "2026-01-01 至 2026-01-07"
+    assert any("补充" in note.value for note in page.info)
+    page.selectbox(key="quality_trace_product").select("M678").run()
+    assert not page.get("download_button")
+
+
+def test_changed_access_or_expired_result_clears_old_data(monkeypatch):
+    page = _submit(monkeypatch)
+    monkeypatch.setenv("VIVO_TRACE_API_KEY", "rotated-test-identity")
+    page.run()
+    assert not page.get("download_button")
+    page = _submit(monkeypatch)
+    monkeypatch.setattr(dashboard, "monotonic", lambda: 10 ** 12)
+    page.run()
+    assert not page.get("download_button")
+
+
+def test_query_failure_or_config_unavailable_drops_previous_result(monkeypatch):
+    page = _submit(monkeypatch)
+
+    def denied(*args):
+        raise client.QueryError("查询范围未获授权。")
+
+    monkeypatch.setattr(client, "query", denied)
+    page.button(key="quality_trace_submit").click().run()
+    assert "未获授权" in page.error[0].value
+    assert not page.get("download_button")
+    monkeypatch.setattr(dashboard.ConfigLoader, "get_enabled_products", lambda **_: [])
+    page.run()
+    assert "产品清单" in page.error[0].value
+    assert not page.get("download_button")
+
+
+def test_upload_maps_selected_columns_and_links_events_to_every_row(monkeypatch):
+    calls = []
+
+    def query(product, ids, sections):
+        calls.append((product, ids, sections))
+        return {
+            "meta": {"product": product, "query_id": "T2", "sections": sections, "version": "V2",
+                     "complete": True, "failed_sources": [], "elapsed_ms": 1, "pages": 1},
+            "matches": [{"product": product, "section": "trend_history", "source": "replay",
+                         "factor": "AOI_RS-TREND", "event_id": "public-event", "step_id": "site",
+                         "matched_inputs": [{"type": "sheet", "id": "00000000001"}],
+                         "glass_ids": ["000000000012"], "parameter": "code",
+                         "evidence": [{"measure": "x", "value": 2, "boundary": "upper", "limit": 1}]}],
+            "coverage": [{"section": "trend_history", "status": "hit", "factor": "AOI_RS-TREND"}],
+            "summary": {"input_count": 1, "event_count": 1, "matched_count": 1,
+                        "by_section": {"trend_history": {"matched_count": 1, "official": 0,
+                                                         "replay": 1, "clue": 0}}},
+        }
+
+    monkeypatch.setattr(client, "query", query)
+    monkeypatch.setattr(dashboard.ConfigLoader, "get_enabled_products", lambda **_: ["Z517"])
+    monkeypatch.setattr(dashboard, "get_product_label_formatter", lambda: str)
+    page = AppTest.from_string(APP).run()
+    page.radio(key="quality_trace_mode").set_value("上传文件").run()
+    page.radio(key="quality_trace_steps").set_value("趋势关联").run()
+    data = b"product,sheet_id,note\nZ517,00000000001,hidden\nZ517,00000000001,other"
+    page.file_uploader[0].set_value(("batch.csv", data, "text/csv")).run()
+    assert not calls
+    page.button(key="quality_trace_submit").click().run()
+    assert not page.exception
+    assert calls == [("Z517", {"lot_ids": [], "sheet_ids": ["00000000001"]}, ["trend_history"])]
+    record = page.dataframe[-1].value.iloc[0]
+    assert "2, 3" in record["输入 ID 与行号"]
+    assert record["Glass"] == "000000000012"
+    assert record["判定依据"] == "x 2 / upper 1"
+    page.text_input[0].set_value("no-match").run()
+    assert page.info[0].value == "当前筛选未找到匹配明细。"
+    assert len(calls) == 1

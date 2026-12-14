@@ -3,7 +3,7 @@
 import pandas as pd
 
 from app.sections.inline_domain.shared.alert_center import (
-    build_sheet_oos_alert_display,
+    build_oos_alert_display,
     filter_report_by_alert_keys,
 )
 
@@ -66,7 +66,7 @@ def test_build_display_renames_and_orders_columns() -> None:
             }
         ]
     )
-    display = build_sheet_oos_alert_display(
+    display = build_oos_alert_display(
         raw,
         column_map={
             "factory": "厂别",
@@ -85,7 +85,7 @@ def test_build_display_renames_and_orders_columns() -> None:
 
 def test_build_display_skips_missing_columns() -> None:
     raw = pd.DataFrame([{"factory": "ARRAY", "step_id": "11629"}])
-    display = build_sheet_oos_alert_display(
+    display = build_oos_alert_display(
         raw,
         column_map={"factory": "厂别", "step_id": "站点", "param_name": "参数名称"},
         output_columns=["厂别", "站点", "参数名称"],
@@ -94,7 +94,7 @@ def test_build_display_skips_missing_columns() -> None:
 
 
 def test_build_display_empty_input() -> None:
-    display = build_sheet_oos_alert_display(
+    display = build_oos_alert_display(
         pd.DataFrame(),
         column_map={"factory": "厂别"},
         output_columns=["厂别"],

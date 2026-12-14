@@ -139,7 +139,7 @@ class SnapshotCapabilitySource:
                  root / "config/global.yaml",
                  *ConfigLoader.get_domain_config_paths("inline_domain", "shared", "spc")]
         paths.append(ConfigLoader.get_domain_resource_path(
-            "inline_domain", "spc_sheet_oos_decoration", "spc_sheet_oos_decoration.xlsx",
+            "inline_domain", "spc_oos_decoration", "spc_oos_decoration.xlsx",
         ))
         paths.append(outlier_filter_workbook_path())
         signatures = []

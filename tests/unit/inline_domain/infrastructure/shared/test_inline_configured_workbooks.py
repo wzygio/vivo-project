@@ -69,8 +69,8 @@ def test_preparation_reads_renamed_oos_decisions_and_reports_same_path(monkeypat
                                usl=6.0, lsl=0.0, ucl=5.0, lcl=1.0, target=3.0)])
     result = prepare_decorated_data(raw, specs, "M", scope, persist=False)
     assert result.raw_measurements_df["param_value"].tolist() == [8.0]
-    assert result.sheet_oos_decoration_result.decoration_path == workbook
-    assert not (workbook.parent / f"{scope}_sheet_oos_decoration.xlsx").exists()
+    assert result.oos_decoration_result.decoration_path == workbook
+    assert not (workbook.parent / f"{scope}_oos_decoration.xlsx").exists()
 
 
 def test_ooc_write_uses_independent_full_path_and_explicit_directory_stays_isolated(tmp_path):
@@ -80,7 +80,7 @@ def test_ooc_write_uses_independent_full_path_and_explicit_directory_stays_isola
     calls = []
 
     class Port:
-        def persist_sheet_oos_decoration_outcome(self, directory, detail, **kwargs):
+        def persist_alert_ledger_outcome(self, directory, detail, **kwargs):
             calls.append(directory / kwargs["file_name"])
             return SimpleNamespace(decoration_df=detail)
 
@@ -90,7 +90,7 @@ def test_ooc_write_uses_independent_full_path_and_explicit_directory_stays_isola
     external = tmp_path / "independent-ooc" / "manual-ooc.xlsx"
     persist_ooc_facts(**kwargs, workbook_path=external)
     persist_ooc_facts(**kwargs)
-    assert calls == [external, tmp_path / "injected" / "spc_sheet_ooc_decoration.xlsx"]
+    assert calls == [external, tmp_path / "injected" / "spc_ooc_decoration.xlsx"]
     assert not list(tmp_path.iterdir())
 
 
@@ -133,8 +133,8 @@ def test_aoi_rs_preparation_reads_renamed_decision_file(tmp_path):
 def test_renamed_spc_oos_persistence_preserves_delete(monkeypatch, tmp_path):
     from datetime import date
     from src.inline_domain.application.shared.decorated_data import prepare_decorated_data
-    from src.inline_domain.core.shared.sheet_oos_alerts import build_sheet_oos_alerts
-    from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import load_sheet_oos_decoration
+    from src.inline_domain.core.shared.limit_alerts import build_limit_alerts
+    from src.inline_domain.infrastructure.shared.alert_ledger_repository import load_alert_ledger
 
     workbook = tmp_path / "outside" / "manual-oos.xlsx"
     workbook.parent.mkdir()
@@ -146,19 +146,19 @@ def test_renamed_spc_oos_persistence_preserves_delete(monkeypatch, tmp_path):
     specs = pd.DataFrame([dict(prod_code="M", step_id="100", param_name="THK",
                                usl=6.0, lsl=0.0, ucl=5.0, lcl=1.0, target=3.0)])
     result = prepare_decorated_data(raw, specs, "M", "spc", persist=True)
-    generated = load_sheet_oos_decoration(workbook.parent, workbook.name, "M")
+    generated = load_alert_ledger(workbook.parent, workbook.name, "M")
     assert result.raw_measurements_df.empty
     assert generated["flag"].tolist() == ["Delete"]
-    alerts = build_sheet_oos_alerts(generated, time_column="sheet_start_time", reference_date=date(2026, 9, 7))
+    alerts = build_limit_alerts(generated, time_column="sheet_start_time", reference_date=date(2026, 9, 7))
     assert alerts.empty
     decisions = pd.read_excel(workbook, sheet_name="M__flags")
     assert decisions["flag"].tolist() == ["Delete"]
 
 
-@pytest.mark.parametrize("filename", ["manual-ooc.xlsx", "spc_sheet_oos_decoration.xlsx"])
+@pytest.mark.parametrize("filename", ["manual-ooc.xlsx", "spc_oos_decoration.xlsx"])
 def test_renamed_spc_ooc_persistence_keeps_tristate_delete(tmp_path, filename):
     from src.inline_domain.application.shared.ooc_decoration_service import persist_ooc_facts
-    from src.inline_domain.core.shared.sheet_ooc_decoration import OOC_KEY_COLUMNS
+    from src.inline_domain.core.shared.ooc_decoration import OOC_KEY_COLUMNS
 
     workbook = tmp_path / filename
     key = dict(prod_code="M", step_id="100", param_name="THK", sheet_id="S1")

@@ -8,16 +8,12 @@ from pathlib import Path
 from typing import Iterable, Protocol
 
 import pandas as pd
+
+from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_identity
 from src.shared_kernel.config import ConfigLoader
 
-from src.inline_domain.core.aoi_rs.aoi_rs_decoration import (
-    AOI_RS_OOS_DECORATION_FILE_NAME,
-)
-from src.inline_domain.core.aoi_tt.aoi_tt_decoration import (
-    AOI_TT_OOS_DECORATION_FILE_NAME,
-)
-from src.inline_domain.core.shared.sheet_oos_decoration import (
-    OOS_DECORATION_FILE_NAME,
+from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
+from src.inline_domain.core.shared.oos_decoration import (
     merge_detail_with_decoration_flags,
 )
 from src.inline_domain.core.shared.oos_history import (
@@ -44,14 +40,6 @@ COMMON_COLUMNS = [
     "lower_limit",
     "limit_type",
 ]
-
-SCOPE_DECORATION_FILE_NAME = {
-    "spc": OOS_DECORATION_FILE_NAME,
-    "ctq": "ctq_sheet_oos_decoration.xlsx",
-    "aoi_tt": AOI_TT_OOS_DECORATION_FILE_NAME,
-    "aoi_rs": AOI_RS_OOS_DECORATION_FILE_NAME,
-}
-
 
 @dataclass(frozen=True)
 class OosProductRead:
@@ -117,7 +105,7 @@ class OosHistoryService:
 
     def read_product(self, scope: str, prod_code: str) -> OosProductRead:
         return self._read_product_with_file(
-            scope, prod_code, SCOPE_DECORATION_FILE_NAME[scope]
+            scope, prod_code, OOS_WORKBOOK_NAMES[scope]
         )
 
     def _read_product_with_file(
@@ -167,7 +155,7 @@ class OosHistoryService:
 
     def source_signature(self, products: list[str], scopes: list[str]) -> str:
         """Cheap cache key covering history and mutable decision workbooks."""
-        return self._source_signature_with_files(products, scopes, SCOPE_DECORATION_FILE_NAME)
+        return self._source_signature_with_files(products, scopes, OOS_WORKBOOK_NAMES)
 
     def _source_signature_with_files(
         self, products: list[str], scopes: list[str], file_names: dict[str, str]
@@ -212,8 +200,9 @@ class OosHistoryService:
             projected["observed_value"] = projected["sheet_max"]
             projected.loc[lower_only, "observed_value"] = projected.loc[lower_only, "sheet_min"]
         elif scope == "aoi_tt":
+            projected = normalize_tt_identity(projected)
             projected["metric_name"] = projected["tt_name"]
-            projected["item_id"] = projected["sheet_id"]
+            projected["item_id"] = projected["point_id"]
             projected["event_time"] = projected["start_time"]
             projected["observed_value"] = projected["tt_qty"]
             projected["lsl"] = pd.NA
@@ -233,4 +222,7 @@ class OosHistoryService:
         for column in COMMON_COLUMNS:
             if column not in projected.columns:
                 projected[column] = pd.NA
-        return projected[[*COMMON_COLUMNS, "alarm_type"]].copy()
+        columns = [*COMMON_COLUMNS, "alarm_type"]
+        if "chart_kind" in projected:
+            columns.append("chart_kind")
+        return projected[columns].copy()

@@ -32,6 +32,7 @@ from app.sections.inline_domain.spc.spc_dashboard import (
     get_default_spc_start_date,
     render_spc_report_interaction,
 )
+from app.sections.inline_domain.spc.spc_console import render_spc_console
 from app.sections.inline_domain.spc.spc_export import render_spc_export_interaction as render_spc_export
 from app.sections.inline_domain.spc.scroll_layout import render_spc_page_scroll_layout
 from app.utils.app_setup import AppSetup
@@ -46,8 +47,8 @@ from src.inline_domain.composition import (
     build_spc_repository, refresh_raw_measurements,
     build_spc_input_signature,
 )
-from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
-    SheetOosDecorationReadError,
+from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
+    AlertLedgerReadError,
 )
 
 SpcReportService = spc_service.SpcReportService
@@ -89,7 +90,14 @@ current_product = render_page_header(
     cached_funcs=extract_cached_funcs(SpcReportService) + [fetch_decorated_features, get_cached_step_description_map],
     product_cache_indicators=PRODUCT_CACHE_INDICATORS,
     product_refresh_handler=_refresh_product_measurements,
+    stop_if_no_product=False,
 )
+
+pdf_tab = render_spc_console(current_product)
+if not current_product:
+    if ConfigLoader.get_enabled_products():
+        st.info("请选择产品并点击「查询」。")
+    st.stop()
 
 product_cache_signature = build_indicator_product_cache_signature(
     SPC_PAGE_CACHE_SIGNATURE,
@@ -103,6 +111,8 @@ try:
     step_desc_map = get_cached_step_description_map(db_manager)
 except Exception:
     logging.getLogger(__name__).exception("SPC report setup failed")
+    if pdf_tab is not None:
+        pdf_tab.warning("报告导出暂不可用，请稍后重试。")
     _render_saved_page_alerts()
     st.error("SPC 报表数据加载失败，请稍后重试。")
     st.stop()
@@ -116,13 +126,15 @@ query_config = SpcQueryConfig(
     data_type_filter="SPC",
 )
 
-render_spc_export(
-    start_date=default_start_dt,
-    end_date=default_end_dt.date(),
-    db_manager=db_manager,
-    step_desc_map=step_desc_map,
-    current_product=current_product,
-)
+if pdf_tab is not None:
+    with pdf_tab:
+        render_spc_export(
+            start_date=default_start_dt,
+            end_date=default_end_dt.date(),
+            db_manager=db_manager,
+            step_desc_map=step_desc_map,
+            current_product=current_product,
+        )
 
 try:
     # Phase 4 门控：共享产品 revision + 两阶段决策签名进入 L2 缓存键；
@@ -139,7 +151,7 @@ try:
             product_revision=product_revision,
             decision_signature=decision_signature,
         )
-except SPC_DECORATION_FILE_ERRORS + (SheetOosDecorationReadError,):
+except SPC_DECORATION_FILE_ERRORS + (AlertLedgerReadError,):
     logging.getLogger(__name__).exception("SPC report inputs could not be read")
     st.error(
         "SPC 数据读取失败，请稍后重试。"

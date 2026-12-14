@@ -27,6 +27,9 @@ def test_period_summary_builds_overlapping_year_quarter_month_week_columns() -> 
              "event_time": "2026-04-15", "alarm_type": "OOC"},
             {"factory": "ARRAY", "prod_code": "M626", "item_id": "S3",
              "event_time": "2026-09-07", "alarm_type": "OOS"},
+            # 批次预警只列入明细，不计入报警片数。
+            {"factory": "ARRAY", "prod_code": "M626", "item_id": "L3", "scope": "aoi_tt",
+             "chart_kind": "lot", "event_time": "2026-09-07", "alarm_type": "OOS"},
             # 同一片的另一参数事实，不应重复计为报警片数。
             {"factory": "ARRAY", "prod_code": "M626", "item_id": "S3",
              "event_time": "2026-09-07 01:00", "alarm_type": "OOS"},

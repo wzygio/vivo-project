@@ -33,12 +33,12 @@ def test_spc_chart_memo_tracks_selected_indicator_product(tmp_path, monkeypatch)
     def signature(key):
         return spc_dashboard._alert_charts_signature(alerts, features, indicator_key=key)
     cpk_before = signature("spc_cpk_trend")
-    oos_before = signature("spc_sheet_oos")
+    oos_before = signature("spc_oos")
     indicator_cache.bump_indicator_product_revision("spc_cpk_trend", "M626", revision_dir=tmp_path)
     assert signature("spc_cpk_trend") != cpk_before
-    assert signature("spc_sheet_oos") == oos_before
-    indicator_cache.bump_indicator_product_revision("spc_sheet_oos", "M673", revision_dir=tmp_path)
-    assert signature("spc_sheet_oos") == oos_before
+    assert signature("spc_oos") == oos_before
+    indicator_cache.bump_indicator_product_revision("spc_oos", "M673", revision_dir=tmp_path)
+    assert signature("spc_oos") == oos_before
 
 
 def test_same_yield_alert_codes_rebuild_plot_payload_after_scoped_refresh(tmp_path, monkeypatch):

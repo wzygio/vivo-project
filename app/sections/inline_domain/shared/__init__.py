@@ -7,7 +7,7 @@ section 是组装层（对齐后端 application 层）：这里只保留筛选�
 from app.sections.inline_domain.shared.constants import INLINE_FACTORY_OPTIONS
 from app.sections.inline_domain.shared.decoration_admin import (
     excel_bytes,
-    render_sheet_oos_decoration_admin,
+    render_oos_decoration_admin,
 )
 from app.sections.inline_domain.shared.filters import (
     apply_report_filter,
@@ -30,6 +30,6 @@ __all__ = [
     "get_steps_for_factory",
     "normalise_selection",
     "render_cascade_filters",
-    "render_sheet_oos_decoration_admin",
+    "render_oos_decoration_admin",
     "unique_sorted",
 ]

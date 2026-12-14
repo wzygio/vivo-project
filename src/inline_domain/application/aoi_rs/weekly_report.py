@@ -16,7 +16,7 @@ import pandas as pd
 
 from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportViewModel
 from src.inline_domain.application.aoi_rs.decoration_service import build_aoi_rs_period_trend
-from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
+from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
 from src.inline_domain.application.shared.weekly_summary import (
     WeeklySummaryRow as WeeklyRsRow,
     WeeklySummaryTable as WeeklyRsTable,

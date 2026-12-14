@@ -9,13 +9,13 @@ def test_policy_projects_public_state_without_mutating_source():
 
     rules = parse_matrix_config(pd.DataFrame({"监控参数": ["SPC 单片异常"], "P1": ["True"]}))
     original = {
-        "rows": [{"row_key": "spc_sheet_oos", "display_name": "SPC 单片异常"}],
-        "cells": {("spc_sheet_oos", "P1"): {"state": "alert", "message": "internal"}},
+        "rows": [{"row_key": "spc_oos", "display_name": "SPC 单片异常"}],
+        "cells": {("spc_oos", "P1"): {"state": "alert", "message": "internal"}},
     }
     projected = apply_matrix_compliance(original, rules)
 
-    assert projected["cells"][("spc_sheet_oos", "P1")] == {"state": "ok", "message": ""}
-    assert original["cells"][("spc_sheet_oos", "P1")] == {"state": "alert", "message": "internal"}
+    assert projected["cells"][("spc_oos", "P1")] == {"state": "ok", "message": ""}
+    assert original["cells"][("spc_oos", "P1")] == {"state": "alert", "message": "internal"}
 
 
 @pytest.mark.parametrize("cell, expected", [(True, True), (False, False), ("TRUE", True), (" false ", False)])
@@ -47,10 +47,10 @@ def test_unconfigured_cell_keeps_current_page_compatibility_without_source_mutat
     from src.shared_kernel.core.alert_visibility import apply_matrix_compliance
 
     original = {
-        "rows": [{"row_key": "spc_sheet_oos", "display_name": "SPC 单片异常"}],
-        "cells": {("spc_sheet_oos", "P1"): {"state": "error", "message": "unavailable"}},
+        "rows": [{"row_key": "spc_oos", "display_name": "SPC 单片异常"}],
+        "cells": {("spc_oos", "P1"): {"state": "error", "message": "unavailable"}},
     }
     projected = apply_matrix_compliance(original, {})
     assert projected == original
-    projected["cells"][("spc_sheet_oos", "P1")]["state"] = "ok"
-    assert original["cells"][("spc_sheet_oos", "P1")]["state"] == "error"
+    projected["cells"][("spc_oos", "P1")]["state"] = "ok"
+    assert original["cells"][("spc_oos", "P1")]["state"] == "error"

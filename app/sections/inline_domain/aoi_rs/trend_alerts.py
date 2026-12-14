@@ -40,12 +40,14 @@ def render_aoi_rs_trend_alerts(
     reference_date: date,
     step_desc_map: dict[str, str] | None = None,
     evaluation_df: pd.DataFrame | None = None,
+    evaluation_summary: dict | None = None,
 ) -> None:
     """Show fixed-yesterday status and exact matching indicator charts."""
     alerts = render_density_trend_alert_center(
         evaluation_df if evaluation_df is not None else getattr(report, "trend_evaluation_df", pd.DataFrame()),
         reference_date=reference_date,
         indicator_columns=_INDICATOR_COLUMNS, step_desc_map=step_desc_map,
+        summary=evaluation_summary,
     )
     if alerts.empty or report is None:
         return

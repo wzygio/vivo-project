@@ -50,7 +50,7 @@ SPC 报表使用三个范围。第一幅月周日分布图可使用完整查询�
    5.7 生成月周日分布图
    5.8 生成两类 Sheet 点位图
    5.9 叠加规格线与确定纵轴范围
-   5.10 渲染结果、复用图表与回传人工决策
+   5.10 渲染结果、复用图表与使用控制台
 ```
 
 SPC 接收查询后读取历史点位与规格，转换显示时间并排除配置日期，清洗数据、按 ISO 周保留最新点位并过滤异常点。随后生成近期修饰前 Sheet 特征，再读取 Sheet 决策并修饰完整查询窗口内的点位。修饰后的数据分两路使用。
@@ -159,11 +159,11 @@ Z622 使用同一个三厂量测适配器完成首次加载、增量刷新和页
 
 ### 2.8 读取并保存 Sheet 异常台账
 
-Sheet OOS 决策工作簿为 `resources/inline_domain/spc/spc_sheet_oos_decoration.xlsx`，当前异常明细按产品分表，独立人工决策表名为“产品编码＋__flags”。本层读取决策，接收上层生成的明细，并保存合并后的结果。
+Sheet OOS 决策工作簿为 `resources/inline_domain/spc/spc_oos_decoration.xlsx`，当前异常明细按产品分表，独立人工决策表名为“产品编码＋__flags”。本层读取决策，接收上层生成的明细，并保存合并后的结果。
 
 当前明细和人工决策分开维护，重建明细时保留决策。首次生成、产品刷新、决策变更或达到 4 小时明细刷新间隔时允许重写；是否需要更新由共享规则判断，本层负责实际读写。
 
-OOC 工作簿为 `resources/inline_domain/spc/spc_sheet_ooc_decoration.xlsx`，保存修饰前特征生成的 OOC 明细及其独立决策。SPC 主链路不会读取 OOC 决策去修改能力计算点位。
+OOC 工作簿为 `resources/inline_domain/spc/spc_ooc_decoration.xlsx`，保存修饰前特征生成的 OOC 明细及其独立决策。SPC 主链路不会读取 OOC 决策去修改能力计算点位。
 
 Sheet OOS 决策读取失败会向应用层报告错误，不当作空决策继续。
 
@@ -349,9 +349,9 @@ SPC 服务通过数据端口获取测量与规格，组合根 `composition.py` �
 
 ### 5.1 确定产品、查询窗口与刷新入口
 
-首次进入页面只显示页头产品选择；点击页头「查询」后，已提交的产品才进入 SPC 本页会话状态，并决定报表、预警及台账、图表和 PDF 的产品范围。选择其他候选时保留上一份已提交结果。页面使用服务器今天作为结束日期，按 SPC 周期窗口规则推导开始日期。厂别、站点和参数用于筛选已加载的产品数据；切换已提交产品后，手动图表需要重新查询，上一产品已生成的 PDF 停止提供下载。
+页头「查询」提交的产品决定主报表、预警展示、图表和 PDF 的产品范围。选择其他候选时保留上一份已提交结果。页面使用服务器今天作为结束日期，按 SPC 周期窗口规则推导开始日期。厂别、站点和参数用于筛选已加载的产品数据。切换已提交产品后，手动图表需要重新查询，上一产品已生成的 PDF 停止提供下载。管理员在首次查询前即可使用控制台下载台账或独立导出点位，详见 5.10。
 
-页头在首次查询前禁用两个刷新按钮。查询后，「刷新数据」仅调用已提交产品的共享原始测量刷新；两个刷新按钮的缓存失效均指向该产品的 `spc_sheet_oos` 和 `spc_cpk_trend`。指标缓存版本与产品编码共同进入页面签名，并作为产品刷新标识传给后端。SPC 的查询和刷新使用本页产品状态。
+页头在首次查询前禁用两个刷新按钮。查询后，「刷新数据」仅调用已提交产品的共享原始测量刷新；两个刷新按钮的缓存失效均指向该产品的 `spc_oos` 和 `spc_cpk_trend`。指标缓存版本与产品编码共同进入页面签名，并作为产品刷新标识传给后端。SPC 的查询和刷新使用本页产品状态。
 
 同时加载站点描述映射。站点选择器、预警表和指标标题可显示“站点编号＋描述”，筛选和数据匹配仍使用原站点编号，不用显示名称作为业务键。
 
@@ -456,13 +456,19 @@ By 过货时间图的标签仅显示日期，不显示小时；点线模式的�
 
 这只是绘图策略，不改写后端规格和能力公式。尤其 LSL=0 时，图上不画下限不代表后端忽略这个数值下限。
 
-### 5.10 渲染结果、复用图表与回传人工决策
+### 5.10 渲染结果、复用图表与使用控制台
 
 指标组装先交由 RenderGate 构建图表、能力表与摘要，再统一渲染为每个指标独立的折叠区域。能力摘要和表格位于上方，三张图并排位于下方；图表键包含区域和指标信息，区分预警图与手动查询图。
 
 自动预警图可按签名复用会话中的构建结果，签名涵盖产品/指标缓存版本、预警内容、图表配置和能力结果指纹。能力替换值变化时，即使异常指标集合没有改变，也会重建相关能力展示。当前手动结果区未传入该 memo 签名，不能将两条分支描述为相同的图表复用策略。
 
-管理员 URL 入口额外显示 Sheet OOS、CPK、CPM 三类维护页签。Sheet OOS 下载包含当前明细和独立决策台账，上传只更新决策表；能力页签下载对应产品与指标的能力台账，上传覆盖对应能力 Sheet。保存后的重载重新进入后端修饰链路，而不是直接在图上改数值。能力工作簿的版本参与应用层缓存，后续页面运行可重新读取已保存的 flag 与替换值。
+管理员模式在页头下显示「控制台」。三个页签分别使用独立的局部交互，操作时无需重新加载主报表。
+
+| 页签 | 范围与操作 |
+|---|---|
+| SPC 报告导出 | 页头查询后，按已提交产品和导出厂别生成主报表 PDF。 |
+| 预警中心 · 台账维护 | 选择 OOS、OOC 或 CPK/CPM，下载配置指定的整本工作簿，保留全部产品工作表。CPK 与 CPM 共用一本。此入口只提供下载。 |
+| 点位明细导出 | 独立多选产品，留空表示全部已启用产品。上海时间默认从上一自然周周二 12:00 到当天 12:00，包含两个端点。点击生成后在独立进程中运行[点位导出工具](../../../../tools/spc_point_export/SKILL.md)，按最终点位的 `sheet_start_time` 裁剪。超出报表截止时刻时沿用前推快照校验。每个产品分别生成 Excel，单份最多 50,000 条，空产品保留表头。全部成功后提供只含 Excel 的 ZIP，改变产品范围或时间后重新生成。 |
 
 参考分析提供了图表类型、规格线和时间轴的阅读线索；以上以前端当前实现为准，未沿用其旧配置路径、连续时间轴或 CL 显示等已变化的结论。
 
@@ -472,22 +478,22 @@ By 过货时间图的标签仅显示日期，不显示小时；点线模式的�
 |---|---|---|
 | infrastructure | 2.1 | [measurement_snapshot_repository.py](../../../../src/inline_domain/infrastructure/shared/measurement_snapshot_repository.py)、[measurement_data_loader.py](../../../../src/inline_domain/infrastructure/shared/measurement_data_loader.py) |
 | infrastructure | 2.2～2.7 | [measurement_preparation.py](../../../../src/inline_domain/infrastructure/shared/measurement_preparation.py)、[main_process_trace.py](../../../../src/inline_domain/infrastructure/shared/main_process_trace.py)、[measurement_metadata_loader.py](../../../../src/inline_domain/infrastructure/shared/measurement_metadata_loader.py) |
-| infrastructure | 2.8 | [sheet_oos_decoration_repository.py](../../../../src/inline_domain/infrastructure/shared/sheet_oos_decoration_repository.py) |
+| infrastructure | 2.8 | [alert_ledger_repository.py](../../../../src/inline_domain/infrastructure/shared/alert_ledger_repository.py) |
 | infrastructure | 2.9 | [capability_decoration_repository.py](../../../../src/inline_domain/infrastructure/spc/capability_decoration_repository.py)、[capability_workbook_writer.py](../../../../src/inline_domain/infrastructure/spc/capability_workbook_writer.py) |
 | core | 3.1 | [measurement_correction.py](../../../../src/inline_domain/core/shared/measurement_correction.py) |
 | core | 3.2 | [monitor_calculator.py](../../../../src/inline_domain/core/monitor/monitor_calculator.py) |
-| core | 3.3～3.4 | [spc_point_decoration.py](../../../../src/inline_domain/core/spc/spc_point_decoration.py)、[sheet_oos_decoration.py](../../../../src/inline_domain/core/shared/sheet_oos_decoration.py)、[sheet_ooc_decoration.py](../../../../src/inline_domain/core/shared/sheet_ooc_decoration.py) |
+| core | 3.3～3.4 | [spc_point_decoration.py](../../../../src/inline_domain/core/spc/spc_point_decoration.py)、[oos_decoration.py](../../../../src/inline_domain/core/shared/oos_decoration.py)、[ooc_decoration.py](../../../../src/inline_domain/core/shared/ooc_decoration.py) |
 | core | 3.5～3.6 | [spc_calculator.py](../../../../src/inline_domain/core/spc/spc_calculator.py) |
 | core | 3.7～3.8 | [cpk_decoration.py](../../../../src/inline_domain/core/spc/cpk_decoration.py) |
 | application | 4.1、4.4～4.6 | [spc_service.py](../../../../src/inline_domain/application/spc/spc_service.py)、[capability_decoration_service.py](../../../../src/inline_domain/application/spc/capability_decoration_service.py) |
-| application | 4.2～4.3 | [decorated_features.py](../../../../src/inline_domain/application/shared/decorated_features.py)、[decorated_data.py](../../../../src/inline_domain/application/shared/decorated_data.py)、[sheet_oos_decoration_service.py](../../../../src/inline_domain/application/shared/sheet_oos_decoration_service.py) |
+| application | 4.2～4.3 | [decorated_features.py](../../../../src/inline_domain/application/shared/decorated_features.py)、[decorated_data.py](../../../../src/inline_domain/application/shared/decorated_data.py)、[oos_decoration_service.py](../../../../src/inline_domain/application/shared/oos_decoration_service.py) |
 | 组合与配置 | 依赖接入、资源路径和参数 | [composition.py](../../../../src/inline_domain/composition.py)、[spc.yaml](../../../../config/domain/inline_domain/spc.yaml) |
 | app | 5.1～5.2、5.4～5.6 | [SPC监控报表.py](../../../../app/pages/SPC监控报表.py)、[spc_dashboard.py](../../../../app/sections/inline_domain/spc/spc_dashboard.py) |
 | app | 5.3 | [filters.py](../../../../app/sections/inline_domain/shared/filters.py) |
-| app | 5.4 | [alert_results.py](../../../../app/sections/shared/alert_results.py)、[alert_center.py](../../../../app/sections/inline_domain/shared/alert_center.py)、[sheet_oos_alerts.py](../../../../src/inline_domain/core/shared/sheet_oos_alerts.py) |
+| app | 5.4 | [alert_results.py](../../../../app/sections/shared/alert_results.py)、[alert_center.py](../../../../app/sections/inline_domain/shared/alert_center.py)、[limit_alerts.py](../../../../src/inline_domain/core/shared/limit_alerts.py) |
 | app | 5.7～5.8 | [sheet_charts.py](../../../../app/charts/inline_domain/sheet_charts.py)、[sheet_axis.py](../../../../app/charts/inline_domain/sheet_axis.py)、[chart_type.py](../../../../app/charts/inline_domain/chart_type.py)、[constants.py](../../../../app/charts/inline_domain/constants.py) |
 | app | 5.9 | [spec_lines.py](../../../../app/charts/inline_domain/spec_lines.py) |
-| app | 5.10 | [render_gate.py](../../../../app/manager/render_gate.py)、[indicator_cache.py](../../../../app/components/indicator_cache.py)、[decoration_admin.py](../../../../app/sections/inline_domain/shared/decoration_admin.py)、[sheet_oos_admin.py](../../../../app/sections/inline_domain/shared/sheet_oos_admin.py) |
+| app | 5.10 | [render_gate.py](../../../../app/manager/render_gate.py)、[indicator_cache.py](../../../../app/components/indicator_cache.py)、[spc_console.py](../../../../app/sections/inline_domain/spc/spc_console.py)、[spc_export.py](../../../../app/sections/inline_domain/spc/spc_export.py)、[point_download.py](../../../../app/sections/inline_domain/spc/point_download.py) |
 
 前端参考分析：[spc-monitor-page-logic-analysis.md](data-flow-spc.md)。该文状态日期早于本次核验，用于定位历史设计线索，当前行为以上述实现依据为准。
 

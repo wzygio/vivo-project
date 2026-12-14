@@ -55,7 +55,7 @@ def write_snapshots(paths, *, empty=False, updated=None):
         pd.DataFrame([dict(start_date=str(start), end_date=str(end), products='M678、M626', updated_at=now,
             alert_count=len(iqc), status='success')]).to_excel(writer, sheet_name='__meta__', index=False)
     lifetime = pd.DataFrame([] if empty else [{
-        '产品型号': 'M678', '批次号': '00042', '测试画面': 'W', '样品编号': 1, '指标': '亮度衰减',
+        '产品型号': 'M678', '蒸镀批次': '00042', '测试画面': 'W', '样品编号': 1, '指标': '亮度衰减',
         '规格时间(H)': 660, '规格点数值': .92, '取值方式': '预测', '判定阈值': .95,
     }], columns=LIFETIME_ALERT_COLUMNS)
     with pd.ExcelWriter(paths['lifetime_alerts']) as writer:
@@ -80,7 +80,7 @@ def test_product_matching_global_parts_and_public_projection(snapshots):
     assert saved.read_published_alerts('iqc_evaporation_ng', 'M67', date.today())['alerts'].empty
     lifetime = saved.read_published_alerts('iqc_lifetime_oos', 'M678', date.today())
     assert lifetime['state'] == 'alert' and lifetime['alerts']['规格点数值'].tolist() == [.92]
-    assert lifetime['alerts']['批次号'].tolist() == ['00042']
+    assert lifetime['alerts']['蒸镀批次'].tolist() == ['00042']
     assert saved.read_published_alerts('iqc_lifetime_oos', 'M626', date.today())['state'] == 'ok'
 
 
@@ -371,8 +371,15 @@ def write_empty_templates(paths):
             pd.DataFrame(columns=metadata_columns).to_excel(writer, sheet_name='__meta__', index=False)
 
 
-def test_header_only_templates_are_no_data_without_fabricating_success(snapshots):
+@pytest.mark.parametrize('legacy_header', [False, True])
+def test_header_only_templates_are_no_data_without_fabricating_success(snapshots, legacy_header):
     write_empty_templates(snapshots)
+    if legacy_header:
+        from openpyxl import load_workbook
+        workbook = load_workbook(snapshots['lifetime_alerts'])
+        workbook['寿命预警']['B1'] = '批次号'
+        workbook.save(snapshots['lifetime_alerts'])
+        workbook.close()
     for row in saved.PUBLISHED_ALERT_ROWS:
         for reference in (date.today(), date.today() + timedelta(days=8)):
             result = saved.read_published_alerts(row, 'M678', reference)

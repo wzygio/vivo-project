@@ -216,7 +216,7 @@ CPK／CPM 的片号取自 SPC 报表 By Sheet 绘图使用的制备点位，按�
 | `SPC` | `OOS`／`OOC` | `sheet` |
 | `SPC` | `CPK`／`CPM` | `capability`，周统计项目 |
 | `CTQ` | `OOS`／`OOC` | `sheet` |
-| `AOI_TT` | `OOS`／`OOC` | `sheet` |
+| `AOI_TT` | `OOS`／`OOC` | `sheet`／`lot`，批次以首次检测时间归期 |
 | `AOI_RS` | `OOS`／`OOC` | `sheet`／`lot`，保留原 By Sheet／By Lot |
 | `Yield` | `OOS` | `lot` |
 | `Q-Time` | `OOS` | `lot` |

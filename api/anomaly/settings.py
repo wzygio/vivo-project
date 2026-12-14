@@ -8,6 +8,7 @@ import os
 import re
 
 SUB_DOMAINS = ('SPC', 'CTQ', 'AOI_TT', 'AOI_RS', 'Yield', 'Q-Time')
+TRACE_ONLY = ('IQC_LIFETIME', 'IQC_MATERIAL')
 
 
 @dataclass(frozen=True)
@@ -25,7 +26,7 @@ class ApiClient:
         for scope in (self.products, self.factories, self.sub_domains):
             if not isinstance(scope, tuple) or not scope or any(not isinstance(item, str) or not item.strip() for item in scope):
                 raise ValueError('Empty API authorization scope')
-        if set(self.sub_domains) - set(SUB_DOMAINS):
+        if set(self.sub_domains) - set(SUB_DOMAINS + TRACE_ONLY):
             raise ValueError('Unknown API authorization scope')
 
 

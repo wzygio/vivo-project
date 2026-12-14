@@ -42,7 +42,7 @@ def test_spc_file_to_http_shares_existing_filters_and_never_writes(tmp_path, mon
     from api.anomaly.service import PublishedAnomalyService
     from api.anomaly.settings import ApiClient
     from src.inline_domain.application.monitor.excel_alarm_reader import ExcelAlarmReader
-    from src.inline_domain.application.monitor.sheet_alert_query import SheetAlertQuery
+    from src.inline_domain.application.monitor.limit_alert_query import LimitAlertQuery
     from src.inline_domain.infrastructure.monitor.excel_alarm_store import ExcelAlarmStore
     from src.shared_kernel.config import ConfigLoader
     from src.shared_kernel.infrastructure.api_alert_metadata import ApiAlertMetadata
@@ -60,7 +60,7 @@ def test_spc_file_to_http_shares_existing_filters_and_never_writes(tmp_path, mon
     pd.DataFrame([{'step_id':'0100','description':'PI2_CURE_THK'}]).to_excel(metadata, sheet_name='站点字典', index=False)
     before = path.read_bytes(), metadata.read_bytes()
     read = lambda path, *args: pd.read_excel(path, sheet_name=None, dtype=object)
-    query_service = SheetAlertQuery(ExcelAlarmReader(ExcelAlarmStore({'spc':path}, workbook_reader=read)), excluded_param_name_contains=['PPA'])
+    query_service = LimitAlertQuery(ExcelAlarmReader(ExcelAlarmStore({'spc':path}, workbook_reader=read)), excluded_param_name_contains=['PPA'])
     service = PublishedAnomalyService(
         source_reader=lambda query, day, factories: query_service.read('spc',query.product,day),
         hidden=lambda domain, product: False, metadata=ApiAlertMetadata(metadata,workbook_reader=read),

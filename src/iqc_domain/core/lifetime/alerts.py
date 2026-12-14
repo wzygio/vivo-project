@@ -8,7 +8,9 @@ import numpy as np
 import pandas as pd
 
 from src.shared_kernel.core.decoration_flags import parse_decoration_flag
-from src.iqc_domain.core.lifetime.lifetime import FORECAST_ANCHOR_HOURS, GROUP_COLUMNS, predict_lifetime_value
+from src.iqc_domain.core.lifetime.lifetime import (
+    BATCH_COLUMN, FORECAST_ANCHOR_HOURS, GROUP_COLUMNS, normalize_batch_header, predict_lifetime_value,
+)
 
 LIFETIME_THRESHOLD = 0.95
 LIFETIME_ALERT_COLUMNS = (
@@ -25,14 +27,15 @@ class LifetimeLedgerInvalid(ValueError):
 
 def normalize_lifetime_ledger(frame: pd.DataFrame) -> pd.DataFrame:
     """Validate saved/uploaded cells and expand a nine-column legacy workbook."""
+    frame = normalize_batch_header(frame)
     legacy = set(frame) == set(LIFETIME_ALERT_COLUMNS)
     if not frame.columns.is_unique or (not legacy and set(frame) != set(LIFETIME_LEDGER_COLUMNS)):
         raise LifetimeLedgerInvalid('请保留“寿命预警”工作表及下载台账的全部原始列。')
     rows = frame.reindex(columns=LIFETIME_LEDGER_COLUMNS).copy()
-    rows['批次号'] = rows['批次号'].map(
+    rows[BATCH_COLUMN] = rows[BATCH_COLUMN].map(
         lambda v: f'{v.year}/{v.month}/{v.day}' if isinstance(v, date) and pd.notna(v) else v
     )
-    for col in ('产品型号', '批次号', '测试画面', '指标', '取值方式'):
+    for col in (*GROUP_COLUMNS, '指标', '取值方式'):
         rows[col] = rows[col].astype('string').str.strip()
         if rows[col].isna().any() or rows[col].eq('').any():
             raise LifetimeLedgerInvalid(f'“{col}”不能为空。')

@@ -8,8 +8,8 @@ from src.inline_domain.application.monitor.live_source import LiveMonitorSource,
 from src.inline_domain.core.shared.oos_history import (
     OosHistorySnapshot, OosHistoryMetadata, OosScopeContract,
 )
-from src.inline_domain.core.shared.sheet_oos_decoration import OOS_KEY_COLUMNS, OOS_DETAIL_COLUMNS
-from src.inline_domain.core.shared.sheet_ooc_decoration import (
+from src.inline_domain.core.shared.oos_decoration import OOS_KEY_COLUMNS, OOS_DETAIL_COLUMNS
+from src.inline_domain.core.shared.ooc_decoration import (
     OOC_KEY_COLUMNS, OOC_DETAIL_COLUMNS, AOI_TT_OOC_KEY_COLUMNS,
     AOI_TT_OOC_DETAIL_COLUMNS, build_aoi_rs_ooc_detail,
 )

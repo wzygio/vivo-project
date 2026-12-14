@@ -20,7 +20,7 @@ async page => {
   await page.getByRole('button', { name: '查询', exact: true }).click();
   const table = page.locator('.st-key-iqc_evap_manual_results').getByTestId('stDataFrame');
   await table.waitFor();
-  await page.getByText('共 205 条记录 · 左右滚动查看全部测点和检验结果', { exact: true }).waitFor();
+  await page.getByRole('heading', {name:'IQC／COA 测点趋势', exact:true}).waitFor();
   if (await page.getByRole('spinbutton', { name: '页码', exact: true }).count()) throw new Error('Manual pagination remains');
   await page.screenshot({ path: 'output/test-results/iqc_evaporation/native-controlled-full-result.png', fullPage: true });
   const exportCsv = async () => {
@@ -44,7 +44,7 @@ async page => {
   await table.waitFor({state: 'hidden'});
   if (await table.count()) throw new Error('Product change shows stale table');
   await page.getByRole('button', {name:'查询', exact:true}).click();
-  await page.getByText('共 65 条记录 · 左右滚动查看全部测点和检验结果', {exact:true}).waitFor();
+  await table.waitFor();
   const selectedCsv = await exportCsv();
   if (selectedCsv.trim().split(/\r?\n/).length !== 66 || selectedCsv.includes('100024720')) throw new Error('Export not product-scoped');
   if (!selectedCsv.includes('SHARED-MATERIAL')) throw new Error('Lost shared material');

@@ -4,7 +4,7 @@ import pytest
 
 from src.inline_domain.application.shared import decorated_data
 from src.inline_domain.core.monitor.monitor_calculator import preprocess_sheet_features
-from src.inline_domain.core.shared import sheet_oos_decoration as rules
+from src.inline_domain.core.shared import oos_decoration as rules
 from src.inline_domain.core.spc.spc_calculator import build_period_capability_report
 from src.inline_domain.core.spc.spc_point_decoration import apply_spc_point_decoration
 from tests.unit.inline_domain.application.resource_fixtures import write_inline_resource_config
@@ -39,7 +39,7 @@ def test_database_target_reaches_charts_but_cpm_uses_spec_midpoint(
     from src.inline_domain.infrastructure.shared import measurement_metadata_loader as metadata
 
     class Decisions:
-        def load_sheet_oos_decisions(self, *args):
+        def load_alert_decisions(self, *args):
             return pd.DataFrame(columns=[*rules.OOS_KEY_COLUMNS, "flag"])
 
     database_specs = pd.DataFrame([dict(
@@ -88,7 +88,7 @@ def test_database_target_reaches_charts_but_cpm_uses_spec_midpoint(
 def test_spc_point_decoration_needs_no_sheet_statistics(flag):
     points = measurements()
     decisions = points[rules.OOS_KEY_COLUMNS].drop_duplicates().assign(flag=flag)
-    expected = rules.apply_sheet_oos_decoration(
+    expected = rules.apply_oos_decoration(
         points, preprocess_sheet_features(points, specs()), decisions,
     )
     actual = apply_spc_point_decoration(points, specs(), decisions)
@@ -98,7 +98,7 @@ def test_spc_point_decoration_needs_no_sheet_statistics(flag):
 
 def test_spc_builds_features_only_for_recent_points(monkeypatch, tmp_path):
     class Decisions:
-        def load_sheet_oos_decisions(self, *args):
+        def load_alert_decisions(self, *args):
             return pd.DataFrame(columns=[*rules.OOS_KEY_COLUMNS, "flag"])
 
     seen = []
@@ -164,7 +164,7 @@ def test_spc_charts_keep_historical_overview_and_recent_detail(monkeypatch):
 
 
 def test_spc_upload_rejects_delete_but_ctq_still_accepts_it():
-    from app.sections.inline_domain.shared.sheet_oos_admin import validate_decision_upload
+    from app.sections.inline_domain.shared.oos_admin import validate_decision_upload
 
     decisions = measurements()[rules.OOS_KEY_COLUMNS].drop_duplicates().assign(flag="Delete")
     assert not validate_decision_upload(decisions, allow_delete=False)[0]

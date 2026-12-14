@@ -18,12 +18,12 @@ async page => {
   // 行区在标题/图例之后渲染，等待最后一行出现再断言
   await page.getByText("Q-Time 单片异常", { exact: true }).waitFor({ timeout: 60_000 });
   const rowKeys = [
-    "aoi_rs_sheet_oos",
-    "aoi_tt_sheet_oos",
-    "spc_sheet_oos",
+    "aoi_rs_oos",
+    "aoi_tt_oos",
+    "spc_oos",
     "spc_cpk_trend",
     "spc_cpm_trend",
-    "ctq_sheet_oos",
+    "ctq_oos",
     "yield_lot_oos",
     "yield_trend_fluctuation",
     "qtime_sheet_oos",
@@ -31,7 +31,7 @@ async page => {
   ];
   const products = ["M678", "Z571"];
   const rowLabels = [
-    "AOI_RS 单片异常",
+    "AOI_RS Sheet/Lot 超规",
     "AOI_TT 单片异常",
     "SPC 单片异常",
     "SPC 趋势波动（CPK）",
@@ -118,11 +118,11 @@ async page => {
   });
 
   // ---- 4. 点击 🟢 → 达标说明，无详情 ----
-  await clickCell("aoi_rs_sheet_oos", "M678");
+  await clickCell("aoi_rs_oos", "M678");
   await waitBodyText(/该产品该项上一周期无预警（达标）。/);
 
   // ---- 5. 点击 ⚪（CTQ × M678）→ 无数据说明 ----
-  await clickCell("ctq_sheet_oos", "M678");
+  await clickCell("ctq_oos", "M678");
   await waitBodyText(/修饰工作簿不存在/);
 
   // ---- 6. 点击 ⬜（Yield Lot × Z571）→ 失败原因 ----
@@ -141,7 +141,7 @@ async page => {
 
   const tokenInitial = await readToken();
   // 普通 rerun（点击单元格）→ 命中缓存，令牌不变
-  await clickCell("aoi_rs_sheet_oos", "M678");
+  await clickCell("aoi_rs_oos", "M678");
   await page.waitForTimeout(3_000);
   const tokenAfterRerun = await readToken();
   if (tokenAfterRerun !== tokenInitial) {

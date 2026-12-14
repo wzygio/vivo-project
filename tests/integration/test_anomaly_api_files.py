@@ -38,14 +38,14 @@ def _inline_rows(scope: str) -> pd.DataFrame:
         sheet_mean=8., sheet_max=11., sheet_min=2., usl=10., lsl=3.,
         oos_type="USL", ooc_type="UCL", ucl=9., lcl=4.)
     if scope == "aoi_tt":
-        base.update(tt_name="TDSUM", start_time=base["sheet_start_time"], tt_qty=12.)
+        base.update(step_id="0120", tt_name="TDSUM", chart_kind="sheet", point_id=base["sheet_id"], start_time=base["sheet_start_time"], tt_qty=12.)
     if scope == "aoi_rs":
         base.update(chart_kind="sheet", point_id=base["sheet_id"], rs_code="01234", value=12., spec=10.)
     rows = [base, {**base, "flag": True, "sheet_id": "DENIED", "point_id": "DENIED"},
         {**base, "sheet_start_time": "2026-11-02 00:00:00", "start_time": "2026-11-02 00:00:00",
          "sheet_id": "CURRENT", "point_id": "CURRENT"}]
-    if scope == "aoi_rs":
-        rows.append({**base, "chart_kind": "lot", "point_id": "000000001"})
+    if scope in {"aoi_rs", "aoi_tt"}:
+        rows.append({**base, "chart_kind": "lot", "point_id": "000000001", "sheet_id": "", "lot_id": "000000001"})
     return pd.DataFrame(rows)
 
 
@@ -54,7 +54,7 @@ def published_files(tmp_path, monkeypatch):
     paths = {}
     for scope in ("spc", "ctq", "aoi_tt", "aoi_rs"):
         for event in ("oos", "ooc"):
-            key = f"{scope}_sheet_{event}_decoration"
+            key = f"{scope}_{event}_decoration"
             paths[("inline_domain", key)] = tmp_path / f"{key}.xlsx"
             _write(paths[("inline_domain", key)], {"P1": _inline_rows(scope)})
     paths[("indicator_domain", "qtime_alerts")] = tmp_path / "qtime.xlsx"
@@ -64,6 +64,7 @@ def published_files(tmp_path, monkeypatch):
     paths[("shared_kernel", "api_alert_metadata")] = metadata_path
     _write(metadata_path, {
         "站点字典": pd.DataFrame([{"step_id": "0100", "description": "PI2_CURE_THK"},
+                                      {"step_id": "0120", "description": "PI2_TDSUM"},
                                       {"step_id": "0200", "description": "OTHER_PROCESS"}]),
     })
     policy_path = tmp_path / "policy.xlsx"
@@ -238,7 +239,7 @@ def test_empty_publication_requires_complete_headers(published_files, headers, e
         frame = frame.drop(columns='flag')
     elif headers == 'missing_identity':
         frame = frame.drop(columns='sheet_id')
-    path = files.paths[('inline_domain', f'spc_sheet_{event.lower()}_decoration')]
+    path = files.paths[('inline_domain', f'spc_{event.lower()}_decoration')]
     _write(path, {'P1': frame})
     before = path.read_bytes()
     with TestClient(files.app()) as client:
@@ -255,7 +256,7 @@ def test_aoi_rs_chart_kind_is_required_only_when_records_exist(published_files, 
     frame = _inline_rows('aoi_rs').drop(columns='chart_kind')
     if empty:
         frame = frame.iloc[:0]
-    path = published_files.paths[('inline_domain', 'aoi_rs_sheet_ooc_decoration')]
+    path = published_files.paths[('inline_domain', 'aoi_rs_ooc_decoration')]
     _write(path, {'P1': frame})
     before = path.read_bytes()
     with TestClient(published_files.app()) as client:
@@ -270,7 +271,7 @@ def test_aoi_rs_chart_kind_is_required_only_when_records_exist(published_files, 
 @pytest.mark.parametrize('domain', ['SPC', 'CTQ', 'AOI_TT', 'AOI_RS'])
 @pytest.mark.parametrize('event', ['OOS', 'OOC'])
 def test_missing_product_sheet_means_no_published_anomalies(published_files, domain, event):
-    path = published_files.paths[('inline_domain', f'{domain.lower()}_sheet_{event.lower()}_decoration')]
+    path = published_files.paths[('inline_domain', f'{domain.lower()}_{event.lower()}_decoration')]
     _write(path, {'ANOTHER_PRODUCT': _inline_rows(domain.lower())})
     before = path.read_bytes()
     with TestClient(published_files.app()) as client:
@@ -291,9 +292,10 @@ def test_real_inline_publications_reach_default_http_with_exact_identity(publish
             params={"product": "P1", "sub_domain": domain, "event_type": event})
     assert response.status_code == 200, response.text
     rows = response.json()["data"]
-    assert {row["对象类型"] for row in rows} == ({"sheet", "lot"} if domain == "AOI_RS" else {"sheet"})
-    assert {row["对象编号"] for row in rows} == ({"00000000001", "000000001"} if domain == "AOI_RS" else {"00000000001"})
-    assert all(row["发生站点"] == "0100" and row["层别"] == "PI2" and row["部门"] == "ARRAY" for row in rows)
+    assert {row["对象类型"] for row in rows} == ({"sheet", "lot"} if domain in {"AOI_RS", "AOI_TT"} else {"sheet"})
+    assert {row["对象编号"] for row in rows} == ({"00000000001", "000000001"} if domain in {"AOI_RS", "AOI_TT"} else {"00000000001"})
+    expected_step = "0120" if domain == "AOI_TT" else "0100"
+    assert all(row["发生站点"] == expected_step and row["层别"] == "PI2" and row["部门"] == "ARRAY" for row in rows)
     assert all(row["异常事件"] == event and row["分类"] == domain for row in rows)
     assert all("flag" not in row for row in rows)
     assert response.json()["meta"]["period_start"] == "2026-10-26T00:00:00+08:00"
@@ -409,7 +411,7 @@ def test_custom_dates_and_field_filters_reach_inline_source_selection(published_
     before = _bytes(files)
     parameter = {'SPC': 'THK', 'CTQ': 'THK', 'AOI_TT': 'TDSUM', 'AOI_RS': '01234'}[domain]
     params = dict(event_type='OOS', sub_domain=domain, start_date='2026-11-02', end_date='2026-11-02',
-                  step_id='0100', layer='PI2', parameter_name=parameter)
+                  step_id='0120' if domain == 'AOI_TT' else '0100', layer='PI2', parameter_name=parameter)
     with TestClient(files.app()) as client:
         response = client.get('/api/v1/sheet-anomalies', headers=HEADERS, params=params)
         assert response.status_code == 200, response.text
@@ -428,21 +430,21 @@ def test_no_parameters_and_partial_failure_across_real_published_sources(publish
         before = _bytes(files)
         response = client.get('/api/v1/sheet-anomalies', headers=HEADERS)
         assert response.status_code == 200, response.text
-        assert len(response.json()['data']) == 12
+        assert len(response.json()['data']) == 14
         assert response.json()['meta']['complete'] is False
         capability_failures = [dict(product='P1', sub_domain='SPC', event_type=event,
                                     code='result_unavailable') for event in ('CPK', 'CPM')]
         assert response.json()['meta']['failed_sources'] == capability_failures
         _assert_unchanged(before)
-        files.paths[('inline_domain', 'ctq_sheet_oos_decoration')].unlink()
+        files.paths[('inline_domain', 'ctq_oos_decoration')].unlink()
         before = _bytes(files)
         partial = client.get('/api/v1/sheet-anomalies', headers=HEADERS)
         assert partial.status_code == 200, partial.text
-        assert len(partial.json()['data']) == 11
+        assert len(partial.json()['data']) == 13
         assert partial.json()['meta']['complete'] is False
         assert partial.json()['meta']['failed_sources'] == capability_failures + [dict(
             product='P1', sub_domain='CTQ', event_type='OOS', code='result_unavailable')]
-        assert str(files.paths[('inline_domain', 'ctq_sheet_oos_decoration')]) not in partial.text
+        assert str(files.paths[('inline_domain', 'ctq_oos_decoration')]) not in partial.text
         _assert_unchanged(before)
 
 
@@ -462,7 +464,7 @@ def test_inline_date_boundaries_use_shanghai_for_timezone_aware_published_times(
     frame = _inline_rows('spc').iloc[[0, 0]].copy()
     frame['sheet_id'] = ['INCLUDED', 'NEXT_DAY']
     frame['sheet_start_time'] = ['2026-11-01T16:00:00+00:00', '2026-11-02T16:00:00+00:00']
-    _write(files.paths[('inline_domain', 'spc_sheet_oos_decoration')], {'P1': frame})
+    _write(files.paths[('inline_domain', 'spc_oos_decoration')], {'P1': frame})
     files.publish('spc', 'OOS')
     before = _bytes(files)
     with TestClient(files.app()) as client:
@@ -482,7 +484,7 @@ def test_timezone_normalization_precedes_public_date_exclusion(published_files, 
                         lambda: (('ARRAY',), '2026-11-02', '2026-11-02'))
     frame = _inline_rows(scope).iloc[[0]].copy()
     frame['sheet_start_time'] = frame['start_time'] = '2026-11-01T16:00:00+00:00'
-    _write(files.paths[('inline_domain', f'{scope}_sheet_{event.lower()}_decoration')], {'P1': frame})
+    _write(files.paths[('inline_domain', f'{scope}_{event.lower()}_decoration')], {'P1': frame})
     files.publish(scope, event)
     monkeypatch.setattr(ConfigLoader, 'get_inline_data_exclusion', lambda: pytest.fail('HTTP read production rules'))
     before = _bytes(files)
@@ -500,7 +502,7 @@ def test_expected_protected_workbook_errors_preserve_other_sources(published_fil
     from pywintypes import com_error
     from xml.etree.ElementTree import ParseError
     files = published_files
-    failed_path = files.paths[('inline_domain', 'ctq_sheet_oos_decoration')]
+    failed_path = files.paths[('inline_domain', 'ctq_oos_decoration')]
     failed_path.write_bytes(b'not-a-valid-xlsx')
 
     def fallback(path):
@@ -516,7 +518,7 @@ def test_expected_protected_workbook_errors_preserve_other_sources(published_fil
     assert response.json()['meta']['complete'] is False
     assert response.json()['meta']['failed_sources'] == [dict(product='P1', sub_domain='CTQ',
                                                              event_type='OOS', code='result_unavailable')]
-    assert len(response.json()['data']) == 5
+    assert len(response.json()['data']) == 6
     assert 'private-' not in response.text
     _assert_unchanged(before)
 
@@ -601,7 +603,7 @@ def test_policy_change_is_observed_before_a_cached_source_is_read_again(publishe
         policy = files.policy.copy()
         policy.loc[policy["监控参数"].eq(DISPLAY_NAMES["SPC"]), "P1"] = True
         _write(files.policy_path, {"全指标预警看板": policy})
-        files.paths[("inline_domain", "spc_sheet_oos_decoration")].unlink()
+        files.paths[("inline_domain", "spc_oos_decoration")].unlink()
         before = _bytes(files)
         hidden = client.get("/api/v1/sheet-anomalies", headers=HEADERS,
             params={'event_type': 'OOS', "product": "P1", "sub_domain": "SPC"})
@@ -629,7 +631,7 @@ def test_missing_required_layer_is_unavailable_instead_of_omitting_records(publi
 def test_missing_release_evidence_never_becomes_a_successful_empty_result(published_files, domain):
     files = published_files
     if domain in ("SPC", "CTQ", "AOI_TT", "AOI_RS"):
-        path = files.paths[("inline_domain", f"{domain.lower()}_sheet_oos_decoration")]
+        path = files.paths[("inline_domain", f"{domain.lower()}_oos_decoration")]
         sheets = pd.read_excel(path, sheet_name=None, dtype=object)
         sheets["P1"] = sheets["P1"].drop(columns="flag")
     elif domain == "Q-Time":

@@ -1,5 +1,5 @@
 async page => {
-  // 前置：resources/aoi_rs_sheet_oos_decoration.xlsx 中 M626 全部 OOS 行已置 flag=Delete
+  // 前置：resources/aoi_rs_oos_decoration.xlsx 中 M626 全部 OOS 行已置 flag=Delete
   // 验证：刷新缓存后页面正常重渲染，被 Delete 的 lot 点不再出现在 By Lot 图轨迹数据中
   // Streamlit 1.60 兼容：选中值从 input value 读取，不依赖 "Selected X" aria-label
   const comboInputValue = label =>

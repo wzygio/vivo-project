@@ -2,6 +2,8 @@
 import pandas as pd
 import numpy as np
 import logging
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 from datetime import datetime, timedelta
@@ -15,6 +17,18 @@ from src.shared_kernel.snapshot_window import manual_refresh_start
 from src.yield_domain.application.dtos import YieldDataPolicy, YieldQueryConfig
 from src.yield_domain.application.errors import YieldSourceReadError
 from src.yield_domain.infrastructure.data_loader import load_panel_details, load_array_input_times
+
+_snapshot_only = ContextVar("yield_snapshot_only", default=False)
+
+
+@contextmanager
+def snapshot_only():
+    """Maintenance uses a private cache generation and must never query or refresh."""
+    token = _snapshot_only.set(True)
+    try:
+        yield
+    finally:
+        _snapshot_only.reset(token)
 
 
 def build_yield_snapshot_path(
@@ -46,7 +60,9 @@ class PanelRepository:
         use_snapshot: bool = True,
         db_manager: Optional[DatabaseManager] = None
     ):
-        if db_manager:
+        if _snapshot_only.get():
+            self.db = None
+        elif db_manager:
             self.db = db_manager
         else:
             self.db = DatabaseManager()
@@ -71,6 +87,7 @@ class PanelRepository:
         cache = None
         cache_health = make_data_health("unknown")
         fresh = False
+        covered = False
         if self.use_snapshot and self.snapshot_path.exists():
             try:
                 cache = pd.read_parquet(self.snapshot_path)
@@ -95,7 +112,12 @@ class PanelRepository:
                 logging.warning("YIELD_SNAPSHOT_READ_FAILED")
                 cache = None
 
-        if cache is not None and fresh and not force_refresh and refresh_days is None:
+        if _snapshot_only.get():
+            if (cache is None or not covered or cache_health["status"] != "fresh"
+                    or (not cache.empty and event_col not in cache) or force_refresh or refresh_days is not None):
+                raise YieldSourceReadError()
+            result, health = cache, cache_health
+        elif cache is not None and fresh and not force_refresh and refresh_days is None:
             result = cache
             health = cache_health
         else:
@@ -249,6 +271,8 @@ class PanelRepository:
         custom_times: Optional[Dict[str, str]] = None,
     ) -> pd.DataFrame:
         # 保持原有逻辑不变
+        if _snapshot_only.get():
+            raise YieldSourceReadError()
         if not lot_ids: return pd.DataFrame()
         times = load_array_input_times(
             db_manager=self.db,

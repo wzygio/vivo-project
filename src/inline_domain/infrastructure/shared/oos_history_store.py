@@ -20,11 +20,12 @@ from src.inline_domain.core.aoi_rs.aoi_rs_decoration import (
     AOI_RS_OOS_DETAIL_COLUMNS,
     AOI_RS_OOS_KEY_COLUMNS,
 )
+from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_identity, normalize_tt_ledger
 from src.inline_domain.core.aoi_tt.aoi_tt_decoration import (
     AOI_TT_OOS_DETAIL_COLUMNS,
     AOI_TT_OOS_KEY_COLUMNS,
 )
-from src.inline_domain.core.shared.sheet_oos_decoration import (
+from src.inline_domain.core.shared.oos_decoration import (
     OOS_DETAIL_COLUMNS,
     OOS_KEY_COLUMNS,
 )
@@ -113,6 +114,8 @@ class OosHistoryStore:
             ):
                 raise ValueError("history metadata identity mismatch")
             frame = pd.read_parquet(path)
+            if metadata.scope == "aoi_tt":
+                frame = normalize_tt_identity(frame)
             if len(frame) != metadata.row_count:
                 raise ValueError("history row count mismatch")
             return OosHistorySnapshot(frame=frame, metadata=metadata)
@@ -194,6 +197,7 @@ class OosHistoryStore:
         frame = facts.copy() if isinstance(facts, pd.DataFrame) else pd.DataFrame()
         if frame.empty:
             return pd.DataFrame(columns=contract.detail_columns)
+        frame = normalize_tt_ledger(frame, contract.key_columns)
         missing = set(contract.detail_columns).difference(frame.columns)
         if missing:
             raise OosHistoryContractError(f"OOS facts missing columns: {sorted(missing)}")

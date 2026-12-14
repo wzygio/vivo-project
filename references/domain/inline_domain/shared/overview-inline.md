@@ -27,7 +27,7 @@ Inline 数据域负责面板制造过程中的在线量测监控。应用路径�
 │  ports/measurement_snapshot.py (共享快照/元数据 Port) │
 ├─────────────────────────────────────────────────┤
 │               Core Domain Layer                   │
-│  shared/sheet_oos_decoration.py (工作簿三态修饰引擎)  │
+│  shared/oos_decoration.py (工作簿三态修饰引擎)  │
 │  shared/auto_decoration.py     (自动截断+三态应用)    │
 │  spc/spc_calculator.py         (周期 CPM/CPK)       │
 │  spc/cpk_decoration.py         (CPK 人工修饰单轨)     │
@@ -61,7 +61,7 @@ PNL 指标规格的版本/产品收严离线分析工具已于 2026-09-24 按维
 | 层 | shared 子模块 | 承载内容 | 现有成员 |
 |---|---|---|---|
 | Application | `application/shared/` | 跨模块用例编排、修饰入口、缓存管线 | `decorated_data.py`、`decorated_features.py` |
-| Core | `core/shared/` | 跨模块领域规则与算法 | `sheet_oos_decoration.py`、`auto_decoration.py` |
+| Core | `core/shared/` | 跨模块领域规则与算法 | `oos_decoration.py`、`auto_decoration.py` |
 | Infrastructure | `infrastructure/shared/` | 跨模块取数、快照、制备、主制程追溯（原 `measurement/`） | 见 infra 规范 |
 | 前端绘图 | `app/charts/inline/` | 四报表共享绘图（ADR-0016） | `chart_type`、`spec_lines`、`sheet_charts`、`aoi_charts` |
 | 前端组装 | `app/sections/inline_domain/shared/` | 四报表共享筛选级联与修饰后台（ADR-0016） | `filters`、`decoration_admin` |
@@ -183,7 +183,7 @@ CPK、CPM 使用独立的 `cpk_summary_workbook`、`cpm_summary_workbook`。
 
 ### 5.3 `core/shared/` — 共享修饰引擎
 
-- `sheet_oos_decoration.py`：工作簿三态修饰引擎（True 截断 / False 释放 / Delete 剔除），
+- `oos_decoration.py`：工作簿三态修饰引擎（True 截断 / False 释放 / Delete 剔除），
   键列经 `key_columns` 参数泛化，spc/ctq/aoi_tt/aoi_rs 共用。
 - `auto_decoration.py`：AOI 超规自动截断 + 三态应用；与 Sheet OOS 引擎共用稳定哈希，
   截断实现分别处理 AOI 单边上限与 SPC/CTQ 双边规格，不能混用缺失规格的行为。
@@ -264,9 +264,9 @@ SPC/CTQ 的纯 OOC 条件为 `sheet_mean > UCL` 或 `< LCL`，并排除已有 OO
 OOC 明细从报表修饰前的 Sheet 特征生成。OOC 工作簿影响报警过滤，不参与上述点位截断；
 OOS 点位修饰可能间接改变均值，但这不等于另有 OOC 自动修饰流程。
 
-实现：[Sheet OOS 引擎](../../../../src/inline_domain/core/shared/sheet_oos_decoration.py)、
+实现：[Sheet OOS 引擎](../../../../src/inline_domain/core/shared/oos_decoration.py)、
 [共享应用入口](../../../../src/inline_domain/application/shared/decorated_data.py)、
-[OOC 明细构建](../../../../src/inline_domain/core/shared/sheet_ooc_decoration.py)。
+[OOC 明细构建](../../../../src/inline_domain/core/shared/ooc_decoration.py)。
 
 ### 7.3 SPC：CPK/CPM 人工覆盖
 
@@ -321,7 +321,7 @@ Particle Size 的 S/M/L/H 按比例生成属于另一个数据生成步骤，见
 - 数值修饰作用于服务构造的 Lot/Sheet 图点，不回写 RS 原始明细或快照。
   `MWD_RATIO` 是月周日趋势的规格类型，不属于这里的两个图点修饰入口。
 - 尚无真实 UCL/LCL 输入，`build_aoi_rs_ooc_detail()` 返回空表；
-  不能因有 `aoi_rs_sheet_ooc_decoration.xlsx` 就认定已实现 OOC 数值修饰。
+  不能因有 `aoi_rs_ooc_decoration.xlsx` 就认定已实现 OOC 数值修饰。
 
 实现：[aoi_rs_decoration.py](../../../../src/inline_domain/core/aoi_rs/aoi_rs_decoration.py)、
 [规格匹配与聚合](../../../../src/inline_domain/core/aoi_rs/aoi_rs_calculator.py)、
@@ -366,11 +366,11 @@ Particle Size 的 S/M/L/H 按比例生成属于另一个数据生成步骤，见
 
 | 用途 | 文件 |
 |---|---|
-| SPC 点位 / OOC 报警 | `spc/spc_sheet_oos_decoration.xlsx` / `spc/spc_sheet_ooc_decoration.xlsx` |
+| SPC 点位 / OOC 报警 | `spc/spc_oos_decoration.xlsx` / `spc/spc_ooc_decoration.xlsx` |
 | SPC 能力覆盖 | `spc/spc_cpk_cpm_decoration.xlsx` |
-| CTQ 点位 / OOC 报警 | `ctq/ctq_sheet_oos_decoration.xlsx` / `ctq/ctq_sheet_ooc_decoration.xlsx` |
-| AOI_TT 数值决策 / OOC 报警 | `aoi_tt/aoi_tt_sheet_oos_decoration.xlsx` / `aoi_tt/aoi_tt_sheet_ooc_decoration.xlsx` |
-| AOI_RS 图点 / OOC 空契约 | `aoi_rs/aoi_rs_sheet_oos_decoration.xlsx` / `aoi_rs/aoi_rs_sheet_ooc_decoration.xlsx` |
+| CTQ 点位 / OOC 报警 | `ctq/ctq_oos_decoration.xlsx` / `ctq/ctq_ooc_decoration.xlsx` |
+| AOI_TT 数值决策 / OOC 报警 | `aoi_tt/aoi_tt_oos_decoration.xlsx` / `aoi_tt/aoi_tt_ooc_decoration.xlsx` |
+| AOI_RS 图点 / OOC 空契约 | `aoi_rs/aoi_rs_oos_decoration.xlsx` / `aoi_rs/aoi_rs_ooc_decoration.xlsx` |
 | 报警率汇总 | `monitor/北极星报警率汇总.xlsx` |
 | CPK / CPM 汇总 | `monitor/北极星CPK汇总.xlsx` / `monitor/北极星CPM汇总.xlsx` |
 | 矩阵显示 | `monitor/compliance_config.xlsx` |

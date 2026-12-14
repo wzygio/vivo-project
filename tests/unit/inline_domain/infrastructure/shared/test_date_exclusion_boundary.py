@@ -125,7 +125,7 @@ def test_exclusion_precedes_latest_point_selection_and_oos_decoration(tmp_path, 
     assert seen == [5., 6.]
     specs = pd.DataFrame([dict(prod_code="P", step_id="1", param_name="CD", usl=10., lsl=2., ucl=8., lcl=3.)])
     decorated = prepare_decorated_data(prepared, specs, "P", "spc", product_dir=tmp_path, persist=False)
-    assert decorated.sheet_oos_decoration_result.decoration_df.empty
+    assert decorated.oos_decoration_result.decoration_df.empty
     assert decorated.raw_measurements_df.param_value.tolist() == [5., 6.]
     assert decorated.original_sheet_features_df.sheet_max.tolist() == [6., 5.]
 
@@ -233,16 +233,16 @@ def test_throughput_history_filters_output_without_pruning_other_dates_on_update
 
 def test_excel_alarm_output_filters_current_policy_without_rewriting_workbook(tmp_path, policy):
     from src.inline_domain.infrastructure.monitor.excel_alarm_store import ExcelAlarmStore, clear_excel_alarm_cache
-    from src.inline_domain.infrastructure.shared.oos_decision_repository import OosDecisionWorkbookRepository
+    from src.inline_domain.infrastructure.shared.alert_decision_repository import AlertDecisionWorkbookRepository
 
     facts = source_rows().rename(columns={"start_time": "sheet_start_time"})
     facts["sheet_start_time"] += pd.Timedelta(days=4)
     facts["flag"] = False
-    path = tmp_path / "spc_sheet_oos_decoration.xlsx"
+    path = tmp_path / "spc_oos_decoration.xlsx"
     facts.to_excel(path, sheet_name="P", index=False)
     before = path.read_bytes()
     store = ExcelAlarmStore({"spc": path})
-    decisions = OosDecisionWorkbookRepository(tmp_path)
+    decisions = AlertDecisionWorkbookRepository(tmp_path)
     try:
         assert store.read("spc", "P")["frame"].sheet_id.tolist() == ["BEFORE", "ARRAY", "AFTER"]
         assert len(decisions.load_fallback(path.name, "P", ["sheet_id"])) == 3
@@ -256,20 +256,20 @@ def test_excel_alarm_output_filters_current_policy_without_rewriting_workbook(tm
 
 @pytest.mark.parametrize("scope", ["aoi_tt", "aoi_rs"])
 def test_configurable_workbook_and_page_cache_follow_policy(tmp_path, policy, monkeypatch, scope):
-    from src.inline_domain.infrastructure.shared.oos_decision_repository import OosDecisionWorkbookRepository
-    from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import load_sheet_oos_decoration
+    from src.inline_domain.infrastructure.shared.alert_decision_repository import AlertDecisionWorkbookRepository
+    from src.inline_domain.infrastructure.shared.alert_ledger_repository import load_alert_ledger
 
     facts = source_rows()
     facts["start_time"] += pd.Timedelta(days=4)
     if scope == "aoi_rs":
         facts = facts.rename(columns={"start_time": "sheet_start_time"})
-    facts = facts.assign(tt_name="TT", rs_code="RS", chart_kind="sheet", flag=False)
+    facts = facts.assign(tt_name="TT", rs_code="RS", chart_kind="sheet", point_id=facts.sheet_id, flag=False)
     path = tmp_path / "custom-alarms.xlsx"
     facts.to_excel(path, sheet_name="P", index=False)
     before = path.read_bytes()
     keys = ["prod_code", "sheet_id"]
-    assert len(load_sheet_oos_decoration(tmp_path, path.name, "P", key_columns=keys)) == 3
-    assert len(OosDecisionWorkbookRepository(tmp_path).load_fallback(path.name, "P", keys)) == 3
+    assert len(load_alert_ledger(tmp_path, path.name, "P", key_columns=keys)) == 3
+    assert len(AlertDecisionWorkbookRepository(tmp_path).load_fallback(path.name, "P", keys)) == 3
     if scope == "aoi_tt":
         from app.sections.inline_domain.aoi_tt import aoi_tt_dashboard as dashboard
         monkeypatch.setattr(ConfigLoader, "get_domain_resource_path", lambda *_a: path)
@@ -278,8 +278,8 @@ def test_configurable_workbook_and_page_cache_follow_policy(tmp_path, policy, mo
     else:
         from app.sections.inline_domain.aoi_rs import aoi_rs_dashboard as dashboard
         stat = path.stat()
-        cache = dashboard._load_cached_aoi_rs_sheet_oos_decoration
-        read = lambda: dashboard.load_cached_aoi_rs_sheet_oos_decoration(
+        cache = dashboard._load_cached_aoi_rs_oos_decoration
+        read = lambda: dashboard.load_cached_aoi_rs_oos_decoration(
             stat.st_mtime_ns, stat.st_size, "P", str(tmp_path), path.name,
         )
     cache.clear()

@@ -54,16 +54,16 @@ from app.sections.inline_domain.monitor.alert_matrix_service import (
     build_latest_capability_alerts,
 )
 from app.sections.inline_domain.shared.alert_center import (
-    build_sheet_oos_alert_display,
+    build_oos_alert_display,
     filter_report_by_alert_keys,
-    render_sheet_oos_alert_center,
+    render_oos_alert_center,
 )
-from src.inline_domain.core.shared.sheet_oos_alerts import (
-    build_sheet_oos_alerts,
+from src.inline_domain.core.shared.limit_alerts import (
+    build_limit_alerts,
     previous_iso_week_range,
 )
-from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
-    load_sheet_oos_decoration,
+from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
+    load_alert_ledger,
 )
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.infrastructure.shared.resource_paths import scope_decoration_path
@@ -134,10 +134,10 @@ def _report_end_date() -> date:
     return end_dt.date()
 
 
-def _load_sheet_oos_alerts_display(scope: str, prod_code: str, reference_date: date) -> pd.DataFrame:
+def _load_oos_alerts_display(scope: str, prod_code: str, reference_date: date) -> pd.DataFrame:
     """Report and matrix consume the same published selection and cache entry."""
     from app.sections.shared.alert_results import read_alert_result
-    result = read_alert_result(f"{scope}_sheet_oos", prod_code, reference_date)
+    result = read_alert_result(f"{scope}_oos", prod_code, reference_date)
     if result["state"] == "error":
         raise ValueError("Saved alert result is unavailable")
     return result["alerts"]
@@ -178,11 +178,11 @@ def _load_spc_view(db_manager: Any, prod_code: str):
     )
 
 
-def _make_sheet_oos_loader(scope: str, db_manager: Any) -> DetailLoader:
-    """sheet OOS 四行（aoi_rs/aoi_tt/spc/ctq）的详情 loader：预警表 + 命中指标帧。"""
+def _make_oos_loader(scope: str, db_manager: Any) -> DetailLoader:
+    """Inline OOS 四行（aoi_rs/aoi_tt/spc/ctq）的详情 loader：预警表 + 命中指标帧。"""
 
     def load(prod_code: str, reference_date: date) -> dict[str, Any]:
-        alerts_df = _load_sheet_oos_alerts_display(scope, prod_code, reference_date)
+        alerts_df = _load_oos_alerts_display(scope, prod_code, reference_date)
         active_db = _resolve_db_manager(db_manager)
         end_date = _report_end_date()
         frames: dict[str, pd.DataFrame] = {}
@@ -224,9 +224,9 @@ def _make_sheet_oos_loader(scope: str, db_manager: Any) -> DetailLoader:
                 _data_port=build_ctq_repository(active_db, prod_code),
                 query_config_json=query_config.model_dump_json(),
                 snapshot_signature=build_indicator_product_cache_signature(
-                    MATRIX_CACHE_BASE_SIGNATURE, prod_code, ("ctq_sheet_oos",)
+                    MATRIX_CACHE_BASE_SIGNATURE, prod_code, ("ctq_oos",)
                 ),
-                product_revision=get_indicator_product_revision("ctq_sheet_oos", prod_code),
+                product_revision=get_indicator_product_revision("ctq_oos", prod_code),
                 decision_signature=get_scope_decision_signature("ctq", prod_code),
             )
             for name, frame in (
@@ -260,9 +260,9 @@ def _make_sheet_oos_loader(scope: str, db_manager: Any) -> DetailLoader:
                 _data_port=build_aoi_tt_repository(active_db, prod_code),
                 query_config_json=query_config.model_dump_json(),
                 snapshot_signature=build_indicator_product_cache_signature(
-                    MATRIX_CACHE_BASE_SIGNATURE, prod_code, ("aoi_tt_sheet_oos",)
+                    MATRIX_CACHE_BASE_SIGNATURE, prod_code, ("aoi_tt_oos",)
                 ),
-                product_revision=get_indicator_product_revision("aoi_tt_sheet_oos", prod_code),
+                product_revision=get_indicator_product_revision("aoi_tt_oos", prod_code),
                 decision_signature=get_scope_decision_signature("aoi_tt", prod_code),
             )
             frames["tt_details_df"] = filter_report_by_alert_keys(
@@ -297,9 +297,9 @@ def _make_sheet_oos_loader(scope: str, db_manager: Any) -> DetailLoader:
                 _data_port=build_aoi_rs_repository(active_db, prod_code),
                 query_config_json=query_config.model_dump_json(),
                 snapshot_signature=build_indicator_product_cache_signature(
-                    MATRIX_CACHE_BASE_SIGNATURE, prod_code, ("aoi_rs_sheet_oos",)
+                    MATRIX_CACHE_BASE_SIGNATURE, prod_code, ("aoi_rs_oos",)
                 ),
-                product_revision=get_indicator_product_revision("aoi_rs_sheet_oos", prod_code),
+                product_revision=get_indicator_product_revision("aoi_rs_oos", prod_code),
                 decision_signature=get_scope_decision_signature("aoi_rs", prod_code),
             )
             frames["rs_details_df"] = filter_report_by_alert_keys(
@@ -320,7 +320,7 @@ def _make_sheet_oos_loader(scope: str, db_manager: Any) -> DetailLoader:
             frames["spec_df"] = view.spec_df
 
         return {
-            "kind": "sheet_oos",
+            "kind": "oos",
             "scope": scope,
             "alerts_df": alerts_df,
             "frames": frames,
@@ -511,12 +511,12 @@ def _make_qtime_loader(db_manager: Any) -> DetailLoader:
 
 def _saved_detail_loader(row_key: str, chart_loader: DetailLoader) -> DetailLoader:
     def load(product: str, reference_date: date) -> dict[str, Any]:
-        from app.sections.shared.alert_results import read_alert_result
+        from app.sections.shared.alert_results import INLINE_OOS_ROWS, read_alert_result
         result = read_alert_result(row_key, product, reference_date)
         if result["state"] == "error":
             raise ValueError("Saved alert result is unavailable")
-        if row_key.endswith("_sheet_oos") and row_key != "qtime_sheet_oos":
-            bundle = {"kind": "sheet_oos", "scope": row_key.removesuffix("_sheet_oos"),
+        if row_key in INLINE_OOS_ROWS:
+            bundle = {"kind": "oos", "scope": row_key.removesuffix("_oos"),
                       "alerts_df": result["alerts"], "frames": {
                           name: pd.DataFrame() for name in (
                               "period_capability_df", "sheet_features_df", "raw_measurements_df",
@@ -553,12 +553,12 @@ def _saved_detail_loader(row_key: str, chart_loader: DetailLoader) -> DetailLoad
 def build_default_detail_loaders(db_manager: Any = None) -> dict[str, DetailLoader]:
     """Shared saved alert display with independent optional chart acquisition."""
     charts = {
-        "aoi_rs_sheet_oos": _make_sheet_oos_loader("aoi_rs", db_manager),
-        "aoi_tt_sheet_oos": _make_sheet_oos_loader("aoi_tt", db_manager),
-        "spc_sheet_oos": _make_sheet_oos_loader("spc", db_manager),
+        "aoi_rs_oos": _make_oos_loader("aoi_rs", db_manager),
+        "aoi_tt_oos": _make_oos_loader("aoi_tt", db_manager),
+        "spc_oos": _make_oos_loader("spc", db_manager),
         "spc_cpk_trend": _make_spc_cpk_loader(db_manager),
         "spc_cpm_trend": _make_spc_capability_loader(db_manager, metric="cpm"),
-        "ctq_sheet_oos": _make_sheet_oos_loader("ctq", db_manager),
+        "ctq_oos": _make_oos_loader("ctq", db_manager),
         "yield_lot_oos": _make_yield_loader(db_manager, "lot"),
         "yield_trend_fluctuation": _make_yield_loader(db_manager, "trend"),
         "qtime_sheet_oos": _make_qtime_loader(db_manager),
@@ -590,7 +590,7 @@ def _indicator_count(frame: pd.DataFrame, key_columns: list[str]) -> int:
     return int(frame.groupby(key_columns).ngroups)
 
 
-def _render_sheet_oos_detail(
+def _render_oos_detail(
     bundle: Mapping[str, Any],
     *,
     row_key: str,
@@ -616,9 +616,11 @@ def _render_sheet_oos_detail(
     alerts_df = bundle["alerts_df"]
     frames = bundle["frames"]
 
-    render_sheet_oos_alert_center(
+    alert_label = "Sheet 与 Lot 超规" if scope in {"aoi_rs", "aoi_tt"} else "单片异常"
+    render_oos_alert_center(
         alerts_df,
-        title=f"单片异常预警明细（上一周 {week_label}）",
+        title=f"{alert_label}预警明细（上一周 {week_label}）",
+        alert_label=alert_label,
         has_source_data=True,
         step_desc_map=step_desc_map,
     )
@@ -637,7 +639,7 @@ def _render_sheet_oos_detail(
     count = _indicator_count(indicator_frame, key_columns)
 
     with st.expander(f"🚨 自动预警指标图像（{count} 个指标）", expanded=False):
-        st.caption("以下图像由单片异常预警自动匹配，无需通过筛选器查询；每个指标保留独立的子折叠面板。")
+        st.caption(f"以下图像由{alert_label}预警自动匹配，无需通过筛选器查询；每个指标保留独立的子折叠面板。")
         if scope == "spc":
             if frames["sheet_features_df"].empty:
                 st.warning("预警指标暂无可绘制的 Sheet 数据。")
@@ -683,7 +685,7 @@ def _render_sheet_oos_detail(
             )
         elif scope == "aoi_rs":
             if frames["indicators_df"].empty:
-                st.warning("单片异常预警指标暂无可绘制的 AOI RS 数据。")
+                st.warning("Sheet 与 Lot 超规预警指标暂无可绘制的 AOI RS 数据。")
                 return
             render_aoi_rs_indicator_sections(
                 rs_details_df=frames["rs_details_df"],
@@ -896,8 +898,8 @@ def _render_detail_bundle(
                     if not pd.api.types.is_numeric_dtype(display[column]):
                         display[column] = display[column].astype('string')
             st.dataframe(display, hide_index=True, width='stretch')
-    elif kind == "sheet_oos":
-        _render_sheet_oos_detail(
+    elif kind == "oos":
+        _render_oos_detail(
             bundle,
             row_key=row_key,
             prod_code=prod_code,
@@ -1006,7 +1008,7 @@ def render_alert_matrix_detail(
                 memo_base += published_alert_signature(row_key, prod_code, reference_date)
             if row_key.startswith("yield_"):
                 memo_base = _yield_detail_signature(prod_code, memo_base)
-            elif row_key in ("spc_cpk_trend", "spc_cpm_trend", "spc_sheet_oos"):
+            elif row_key in ("spc_cpk_trend", "spc_cpm_trend", "spc_oos"):
                 memo_base = _spc_detail_signature(prod_code, memo_base)
             elif row_key == "qtime_sheet_oos":
                 memo_base = f"{memo_base}|qtime-indicator-charts-v1"

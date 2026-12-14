@@ -103,7 +103,10 @@ def resolve_query(query: AnomalyQuery, principal: ApiClient, enabled: list[str],
             raise ForbiddenQuery('SPC capability scope is not authorized')
         domains = ('SPC',)
     else:
-        domains = (query.sub_domain,) if query.sub_domain else principal.sub_domains
+        domains = (query.sub_domain,) if query.sub_domain else tuple(
+            d for d in principal.sub_domains if d in SUPPORTED_EVENTS)
+        if not domains:
+            raise ForbiddenQuery('No authorized anomaly sources')
     if query.event_type == 'OOC':
         domains = tuple(d for d in domains if d not in ('Yield', 'Q-Time'))
     factories = (query.factory,) if query.factory else principal.factories

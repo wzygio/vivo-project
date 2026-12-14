@@ -9,7 +9,7 @@ import pandas as pd
 
 from src.inline_domain.core.shared.decoration_window import decoration_window_mask
 from src.inline_domain.core.shared.auto_decoration import parameter_exemption_mask
-from src.inline_domain.core.shared.sheet_oos_decoration import (
+from src.inline_domain.core.shared.oos_decoration import (
     SHEET_POINT_DECORATION_SIGNATURE,
     clip_point_values_to_limits,
     _exclude_delete_flagged_measurements,

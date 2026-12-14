@@ -9,7 +9,7 @@ from src.yield_domain.application.alert_results import (
     RESULT_COLUMNS, TREND_HISTORY_ELIGIBLE, TREND_RELEASE_KEYS, _release_keys, merge_release_controls,
 )
 
-TREND_COLUMNS = [*RESULT_COLUMNS["trend"], "is_current", "flag", TREND_HISTORY_ELIGIBLE]
+TREND_COLUMNS = [*RESULT_COLUMNS["trend"], "is_current", "flag", TREND_HISTORY_ELIGIBLE, "lot_ids"]
 
 
 def migrate_trend_history(records: pd.DataFrame, decisions: pd.DataFrame | None,

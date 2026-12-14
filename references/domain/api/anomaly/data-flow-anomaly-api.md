@@ -67,7 +67,7 @@ flowchart TD
 
 | 页面 | 巡检产物的复用位置 | 其余数据从哪里来 |
 |---|---|---|
-| SPC、CTQ、AOI_TT、AOI_RS 监控报表（4 页） | 单片 OOS 预警读各域发布工作簿。SPC 还读 CPK、CPM 预警，两个 AOI 页面还读已发布趋势评估。 | 点位、报表图表和导出使用各域报表流程、测量数据及其快照。8890 从周片号 JSON 读取可用的完整 Sheet ID 数组，普通 SPC 页面直接复用自身报表的点位。 |
+| SPC、CTQ、AOI_TT、AOI_RS 监控报表（4 页） | OOS 预警读各域发布工作簿，两个 AOI 模块保留 Sheet 和 Lot 身份。SPC 还读 CPK、CPM 预警，两个 AOI 页面还读已发布趋势评估。 | 点位、报表图表和导出使用各域报表流程、测量数据及其快照。8890 从周片号 JSON 读取可用的完整 Sheet ID 数组，普通 SPC 页面直接复用自身报表的点位。 |
 | 入库不良率分析看板 | 周度 Lot 超规和 Yield 趋势预警中心读取已发布结果。此页也是生产方，可通过 `generate_yield_alert_publications()` 更新发布。 | 不良率分析、Mapping、图表与按需详情走 Yield 报表流程。 |
 | 入库不良率 ByLot、BySheet 明细表（2 页） | 两张明细表直接调用 `YieldAnalysisService.get_lot_defect_rates()` 或 `get_sheet_defect_rates()`。 | 可复用 Yield 源快照与报表缓存；页面需要完整不良率明细，单靠超规 Lot 列表无法生成。 |
 | Q_Time、IJP 溢流、关键备件、IQC 蒸镀材料报表（4 页） | 各自预警区域读取已发布的厂别告警、IJP 区域告警、备件寿命超限或 IQC／COA NG 结果。这里只有 Q-Time OOS 也属于 HTTP 接口范围。 | Q-Time 站点／单腔、IJP 明细、备件测量和 IQC 测点仍由各自报表服务加载。 |

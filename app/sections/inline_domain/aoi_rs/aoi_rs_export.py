@@ -228,9 +228,9 @@ def render_aoi_rs_export(
                 _data_port=build_aoi_rs_repository(db_manager, product),
                 query_config_json=query.model_dump_json(),
                 snapshot_signature=build_indicator_product_cache_signature(
-                    "aoi_rs_report_v1", product, ("aoi_rs_sheet_oos",),
+                    "aoi_rs_report_v1", product, ("aoi_rs_oos",),
                 ),
-                product_revision=get_indicator_product_revision("aoi_rs_sheet_oos", product),
+                product_revision=get_indicator_product_revision("aoi_rs_oos", product),
                 decision_signature=get_scope_decision_signature("aoi_rs", product),
             )
 

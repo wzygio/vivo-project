@@ -117,8 +117,9 @@ class PublishedAnomalyService:
         boundary = None
         precision = 'second'
         if domain in ('SPC', 'CTQ', 'AOI_TT', 'AOI_RS'):
-            entity_type = _text(row.get('chart_kind')) if domain == 'AOI_RS' else 'sheet'
-            entity_id = _text(row.get('point_id' if domain == 'AOI_RS' else 'sheet_id'))
+            point = domain == 'AOI_RS' or (domain == 'AOI_TT' and 'chart_kind' in row)
+            entity_type = _text(row.get('chart_kind')) if point else 'sheet'
+            entity_id = _text(row.get('point_id' if point else 'sheet_id'))
             parameter = _text(row.get({'AOI_RS': 'rs_code', 'AOI_TT': 'tt_name'}.get(domain, 'param_name')))
             stamp = row.get('start_time' if domain == 'AOI_TT' else 'sheet_start_time')
             factory, step = _text(row.get('factory')).upper(), _text(row.get('step_id'))

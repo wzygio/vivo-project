@@ -10,7 +10,7 @@ from src.inline_domain.application.aoi_rs import aoi_rs_service, decoration_serv
 from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
 from src.inline_domain.application.aoi_tt import aoi_tt_service, decoration_service as tt_decoration
 from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
-from src.inline_domain.core.shared.sheet_oos_decoration import merge_detail_with_decoration_flags
+from src.inline_domain.core.shared.oos_decoration import merge_detail_with_decoration_flags
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.infrastructure.shared.date_exclusion import apply_inline_date_exclusion
 
@@ -35,8 +35,8 @@ def report_case(monkeypatch, tmp_path):
             detail, pd.DataFrame(), key_columns,
         ))
 
-    monkeypatch.setattr(rs_decoration, "persist_sheet_oos_decoration_outcome", persist)
-    monkeypatch.setattr(tt_decoration, "persist_sheet_oos_decoration_outcome", persist)
+    monkeypatch.setattr(rs_decoration, "persist_alert_ledger_outcome", persist)
+    monkeypatch.setattr(tt_decoration, "persist_alert_ledger_outcome", persist)
     rows = pd.DataFrame({
         "prod_code": ["P"] * 4, "factory": ["OLED", "OLED", "ARRAY", "OLED"],
         "step_id": ["1"] * 4, "sheet_id": ["A", "B", "C", "D"],

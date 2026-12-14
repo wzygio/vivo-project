@@ -29,7 +29,7 @@ from src.inline_domain.application.shared.ooc_decoration_service import persist_
 from src.inline_domain.application.shared.throughput_persistence import (
     persist_throughput_facts,
 )
-from src.inline_domain.core.shared.sheet_ooc_decoration import build_aoi_rs_ooc_detail
+from src.inline_domain.core.shared.ooc_decoration import build_aoi_rs_ooc_detail
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.core.aoi_rs.trend_alerts import (
     AOI_RS_TREND_POLICY_VERSION,
@@ -168,6 +168,22 @@ def _build_chart_points(
             coverage_end=coverage_end,
         )
     return result.lot_points_df, result.sheet_points_df
+
+
+def evaluate_report_trend(details, throughput, indicators, reference,
+                          factories, window, version: str = "") -> pd.DataFrame:
+    """Evaluate the decorated density using the actual RS parameter rows."""
+    from src.inline_domain.core.shared.aoi_trace import attach_members
+
+    target_day = pd.Timestamp(reference) - pd.Timedelta(days=1)
+    trend = build_decorated_period_trend_df(
+        details, throughput, reference,
+        special_factories=factories, decoration_window=window,
+        daily_end_date=target_day.date(),
+        daily_start_date=(target_day - pd.Timedelta(days=HISTORY_LOOKBACK_DAYS)).date(),
+    )
+    evaluation = evaluate_aoi_rs_trends(trend, indicators, reference_date=reference)
+    return attach_members("aoi_rs", reference, evaluation, details, version)
 
 
 class AoiRsReportService:
@@ -314,16 +330,9 @@ class AoiRsReportService:
                 decoration_window=decoration_window,
             )
             report_date = pd.Timestamp(query_config.end_date).date()
-            target_day = pd.Timestamp(report_date) - pd.Timedelta(days=1)
-            warning_trend = build_decorated_period_trend_df(
-                projected_details, pass_through_df, report_date,
-                special_factories=special_factories,
-                decoration_window=decoration_window,
-                daily_end_date=target_day.date(),
-                daily_start_date=(target_day - pd.Timedelta(days=HISTORY_LOOKBACK_DAYS)).date(),
-            )
-            evaluation = evaluate_aoi_rs_trends(
-                warning_trend, indicators_df, reference_date=report_date,
+            evaluation = evaluate_report_trend(
+                projected_details, pass_through_df, indicators_df, report_date,
+                special_factories, decoration_window, snapshot_signature,
             )
             return {
                 "rs_details_df": projected_details,

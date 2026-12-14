@@ -10,19 +10,9 @@ import pandas as pd
 from api.anomaly.schemas import AnomalyQuery
 from api.anomaly.service import PublishedAnomalyService
 from src.shared_kernel.config import ConfigLoader
-from src.shared_kernel.core.alert_visibility import parse_matrix_config
+from src.shared_kernel.infrastructure.public_visibility import CAPABILITY_DISPLAY_NAMES, DISPLAY_NAMES, hidden_row
 from src.shared_kernel.infrastructure.api_alert_metadata import ApiAlertMetadata
 from src.shared_kernel.infrastructure.api_workbook_cache import BoundedWorkbookCache
-
-DISPLAY_NAMES = {
-    'SPC': 'SPC 单片异常', 'CTQ': 'CTQ 单片异常',
-    'AOI_TT': 'AOI_TT 单片异常', 'AOI_RS': 'AOI_RS 单片异常',
-    'Yield': 'Yield 单片异常（Lot 超规）', 'Q-Time': 'Q-Time 单片异常',
-}
-CAPABILITY_DISPLAY_NAMES = {
-    'CPK': 'SPC 趋势波动（CPK）', 'CPM': 'SPC 趋势波动（CPM）',
-}
-
 
 def build_service() -> PublishedAnomalyService:
     reader = BoundedWorkbookCache()
@@ -31,22 +21,11 @@ def build_service() -> PublishedAnomalyService:
         return {'state': 'ok', 'records': pd.DataFrame(columns=['flag']),
                 'release_evidence': True}
 
-    def hidden_row(display_name: str, product: str) -> bool:
-        path = ConfigLoader.get_compliance_config_path()
-        stat = path.stat()
-        frames = reader(str(path.resolve()), stat.st_mtime_ns, stat.st_size)
-        switches = parse_matrix_config(frames['全指标预警看板'])
-        key = (display_name, product)
-        # A missing public policy is not permission to disclose a source.
-        if key not in switches:
-            raise ValueError('Public policy unavailable')
-        return switches[key] is not False
-
     def hidden(domain: str, product: str) -> bool:
-        return hidden_row(DISPLAY_NAMES[domain], product)
+        return hidden_row(reader, DISPLAY_NAMES[domain], product)
 
     def capability_hidden(event_type: str, product: str) -> bool:
-        return hidden_row(CAPABILITY_DISPLAY_NAMES[event_type], product)
+        return hidden_row(reader, CAPABILITY_DISPLAY_NAMES[event_type], product)
 
     def source(query: AnomalyQuery, day: date, factories: tuple[str, ...]) -> dict:
         if query.product is None or query.sub_domain is None:

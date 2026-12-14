@@ -7,13 +7,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.inline_domain.core.shared.sheet_ooc_decoration import (
-    SCOPE_OOC_DECORATION_FILE_NAME,
-)
+from src.inline_domain.core.shared.alert_ledger_names import OOC_WORKBOOK_NAMES
 from src.inline_domain.application.shared.decoration_defaults import (
-    persist_sheet_oos_decoration_outcome,
+    persist_alert_ledger_outcome,
 )
-from src.inline_domain.application.shared.decoration_ports import SheetDecorationPort
+from src.inline_domain.application.shared.decoration_ports import AlertLedgerPort
 from src.shared_kernel.config import ConfigLoader
 
 
@@ -28,15 +26,15 @@ def persist_ooc_facts(
     coverage_end: pd.Timestamp,
     product_revision: str = "",
     decision_signature: str = "",
-    decoration_port: SheetDecorationPort | None = None,
+    decoration_port: AlertLedgerPort | None = None,
     workbook_path: Path | None = None,
     exempt_param_name_contains: Iterable[str] | None = None,
 ) -> pd.DataFrame:
     """Write the mutable ledger; intermediate alarm results stay in cache."""
     persist_outcome = (
-        decoration_port.persist_sheet_oos_decoration_outcome
+        decoration_port.persist_alert_ledger_outcome
         if decoration_port is not None
-        else persist_sheet_oos_decoration_outcome
+        else persist_alert_ledger_outcome
     )
     exemption_kwargs = {}
     if scope == "spc":
@@ -58,7 +56,7 @@ def persist_ooc_facts(
     outcome = persist_outcome(
         Path(workbook_path).parent if workbook_path is not None else product_dir,
         detail_df,
-        file_name=Path(workbook_path).name if workbook_path is not None else SCOPE_OOC_DECORATION_FILE_NAME[scope],
+        file_name=Path(workbook_path).name if workbook_path is not None else OOC_WORKBOOK_NAMES[scope],
         sheet_name=prod_code,
         key_columns=key_columns,
         scope=scope,

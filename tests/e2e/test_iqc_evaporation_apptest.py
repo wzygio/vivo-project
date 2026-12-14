@@ -59,6 +59,10 @@ def test_date_query_empty_failure_and_retry(monkeypatch):
     assert not app.selectbox
     app.button(key='iqc_evap_query').click().run()
     assert not app.exception
+    assert 'IQC／COA 测点趋势' in [heading.value for heading in app.subheader]
+    captions = '\n'.join(caption.value for caption in app.caption)
+    for note in ('左右滚动查看全部测点', '结果按测点判定', '展示特性项目', '按物料号、特性项目分组'):
+        assert note not in captions
     frame = app.dataframe[0].value
     assert list(frame.columns) == list(REPORT_COLUMNS)
     assert frame.columns[:3].tolist() == ['序号', '产品型号', '量产/非量产']
@@ -246,7 +250,7 @@ frame.loc[1, 'cha_item'] = 'DSC-Tg起始点'
     assert len(app.expander) == 1  # Only the separate automatic-alert section.
     assert not app.get('plotly_chart')
     assert len(app.dataframe[0].value) == 2
-    assert any('所选范围内暂无上述特性项目' in info.value for info in app.info)
+    assert any('所选范围内暂无可绘制趋势的 IQC-1 或 COA-1 检验测点' in info.value for info in app.info)
 
 
 def test_displayed_table_export_and_chart_share_the_inner_band_and_keep_ng():

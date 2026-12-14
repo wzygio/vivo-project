@@ -14,34 +14,18 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.inline_domain.core.aoi_rs.aoi_rs_decoration import (
-    AOI_RS_OOS_DECORATION_FILE_NAME,
-)
-from src.inline_domain.core.aoi_tt.aoi_tt_decoration import (
-    AOI_TT_OOS_DECORATION_FILE_NAME,
-)
+from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES, SCOPE_RESOURCE_KEYS
 from src.inline_domain.core.monitor.monitor_calculator import preprocess_sheet_features
-from src.inline_domain.core.shared.sheet_oos_decoration import OOS_DECORATION_FILE_NAME
 from src.inline_domain.core.spc.spc_point_decoration import SpcPointDecorationPolicy
-from src.inline_domain.application.shared.sheet_oos_decoration_service import (
-    SheetOosDecorationResult,
-    prepare_sheet_oos_decoration,
+from src.inline_domain.application.shared.oos_decoration_service import (
+    OosDecorationResult,
+    prepare_oos_decoration,
 )
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.application.shared.decoration_defaults import scope_resource_dir
-from src.inline_domain.application.shared.decoration_ports import DecorationResourcePort, SheetDecorationPort
+from src.inline_domain.application.shared.decoration_ports import DecorationResourcePort, AlertLedgerPort
 
 logger = logging.getLogger(__name__)
-
-CTQ_OOS_DECORATION_FILE_NAME = "ctq_sheet_oos_decoration.xlsx"
-
-# scope -> 用户维护的修饰工作簿文件名（inline_domain 资源目录下，每产品一个 sheet）
-SCOPE_DECORATION_FILE_NAME = {
-    "spc": OOS_DECORATION_FILE_NAME,
-    "ctq": CTQ_OOS_DECORATION_FILE_NAME,
-    "aoi_tt": AOI_TT_OOS_DECORATION_FILE_NAME,
-    "aoi_rs": AOI_RS_OOS_DECORATION_FILE_NAME,
-}
 
 
 def resolve_scope_decoration_path(
@@ -50,7 +34,9 @@ def resolve_scope_decoration_path(
 ) -> Path:
     """Preserve explicit directory/port overrides; production uses the full path."""
     scope = scope.strip().lower()
-    name = f"{scope}_sheet_{alarm_type}_decoration.xlsx"
+    alarm_type = alarm_type.strip().lower()
+    key = SCOPE_RESOURCE_KEYS[scope][alarm_type]
+    name = f"{key}.xlsx"
     if product_dir is not None:
         return Path(product_dir) / name
     if resource_port is not None:
@@ -59,7 +45,7 @@ def resolve_scope_decoration_path(
             return Path(path_resolver(scope, alarm_type))
         return Path(resource_port.scope_resource_dir(scope, alarm_type)) / name
     return ConfigLoader.get_domain_resource_path(
-        "inline_domain", f"{scope}_sheet_{alarm_type}_decoration", name,
+        "inline_domain", key, name,
     )
 
 
@@ -69,7 +55,7 @@ class DecoratedData:
 
     raw_measurements_df: pd.DataFrame
     sheet_features_df: pd.DataFrame
-    sheet_oos_decoration_result: SheetOosDecorationResult
+    oos_decoration_result: OosDecorationResult
     original_sheet_features_df: pd.DataFrame | None = None
 
 
@@ -122,7 +108,7 @@ def prepare_decorated_data(
     *,
     product_revision: str = "",
     decision_signature: str = "",
-    decoration_port: SheetDecorationPort | None = None,
+    decoration_port: AlertLedgerPort | None = None,
     resource_port: DecorationResourcePort | None = None,
     sheet_features_start_date: str = "",
     spc_point_policy: SpcPointDecorationPolicy | None = None,
@@ -134,7 +120,7 @@ def prepare_decorated_data(
     against the original out-of-spec Sheets: ``flag=Delete`` removes the matching
     product/station/parameter/Sheet points, ``True`` clips OOS points and
     ``False`` preserves their real values. ``scope`` only selects the workbook
-    (``SCOPE_DECORATION_FILE_NAME``); the engine and flag semantics are shared.
+    (``OOS_WORKBOOK_NAMES``); the engine and flag semantics are shared.
 
     SPC applies Sheet decisions and automatic exemptions to points before features.
     Its central specification band applies within its configured display-date window.
@@ -149,7 +135,7 @@ def prepare_decorated_data(
     normalized_scope = (scope or "").strip().lower()
     if normalized_scope == "spc" and spc_point_policy is None:
         spc_point_policy = ConfigLoader.get_spc_point_decoration_policy()
-    if normalized_scope not in SCOPE_DECORATION_FILE_NAME:
+    if normalized_scope not in OOS_WORKBOOK_NAMES:
         raise ValueError(f"unknown decoration scope: {scope!r}")
 
     def feature_points(points: pd.DataFrame) -> pd.DataFrame:
@@ -164,7 +150,7 @@ def prepare_decorated_data(
     workbook_path = resolve_scope_decoration_path(
         normalized_scope, product_dir, resource_port=resource_port,
     )
-    decoration_result = prepare_sheet_oos_decoration(
+    decoration_result = prepare_oos_decoration(
         raw_measurements_df=raw_measurements_df,
         sheet_features_df=original_features_df,
         product_dir=workbook_path.parent,
@@ -194,6 +180,6 @@ def prepare_decorated_data(
     return DecoratedData(
         raw_measurements_df=decoration_result.raw_measurements_df,
         sheet_features_df=decorated_features_df,
-        sheet_oos_decoration_result=decoration_result,
+        oos_decoration_result=decoration_result,
         original_sheet_features_df=original_features_df,
     )

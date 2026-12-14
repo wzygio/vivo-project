@@ -10,7 +10,7 @@ import streamlit as st
 from app.components.product_labels import get_product_label_formatter
 from app.sections.inline_domain.shared.decoration_admin import excel_bytes
 from src.inline_domain.application.shared.ooc_history_service import OocHistoryService
-from src.inline_domain.core.shared.sheet_oos_decoration import (
+from src.inline_domain.core.shared.oos_decoration import (
     DECISION_FLAG_COLUMN,
     _normalize_flag_action,
 )

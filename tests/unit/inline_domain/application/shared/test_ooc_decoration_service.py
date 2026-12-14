@@ -17,7 +17,7 @@ def test_ooc_persistence_only_updates_editable_ledger(monkeypatch, tmp_path) -> 
 
     monkeypatch.setattr(
         module,
-        "persist_sheet_oos_decoration_outcome",
+        "persist_alert_ledger_outcome",
         persist,
     )
 
@@ -32,7 +32,7 @@ def test_ooc_persistence_only_updates_editable_ledger(monkeypatch, tmp_path) -> 
     )
 
     assert captured == [
-        (tmp_path / "isolated-resources", module.SCOPE_OOC_DECORATION_FILE_NAME["spc"])
+        (tmp_path / "isolated-resources", module.OOC_WORKBOOK_NAMES["spc"])
     ]
     pd.testing.assert_frame_equal(result, expected)
     assert not list(tmp_path.rglob("*.parquet"))

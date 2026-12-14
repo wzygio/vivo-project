@@ -11,6 +11,7 @@ from src.indicator_domain.core.ijp.alerts import ALERT_COLUMNS
 from src.equipment_domain.core.parts_alerts import PARTS_PUBLIC_COLUMNS
 from src.iqc_domain.core.eva_materials.evaporation import REPORT_COLUMNS
 from src.iqc_domain.core.lifetime.alerts import LIFETIME_ALERT_COLUMNS
+from src.iqc_domain.core.lifetime.lifetime import normalize_batch_header
 from src.iqc_domain.infrastructure.lifetime.publication import read_lifetime_publication
 from src.iqc_domain.infrastructure.eva_materials.alert_workbook import EVAPORATION_DECISIONS
 from src.indicator_domain.infrastructure.ijp.alert_workbook import ijp_decisions
@@ -56,6 +57,8 @@ def read_snapshot_workbook(path: str, modified: int, size: int, row_key: str) ->
     selected = meta.region.eq(sheet) if row_key.startswith('ijp_') else pd.Series(True, index=meta.index)
     records = meta.loc[selected]
     public = frames.get(sheet)
+    if row_key == 'iqc_lifetime_oos' and records.empty:
+        public = normalize_batch_header(public)
     if len(records) == 1:
         if row_key == 'iqc_lifetime_oos':
             public = read_lifetime_publication(public, records.iloc[0], allow_decision_edits=True)

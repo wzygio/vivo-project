@@ -26,7 +26,7 @@ from app.sections.inline_domain.shared import (
     excel_bytes,
     get_options_for_factory_steps,
     render_cascade_filters,
-    render_sheet_oos_decoration_admin,
+    render_oos_decoration_admin,
 )
 from app.sections.inline_domain.shared import (
     get_available_factories as _shared_available_factories,
@@ -35,18 +35,18 @@ from app.sections.inline_domain.shared import (
     get_steps_for_factory as _shared_steps_for_factory,
 )
 from app.sections.inline_domain.shared.alert_center import (
-    build_sheet_oos_alert_display,
+    build_oos_alert_display,
     filter_report_by_alert_keys,
-    render_sheet_oos_alert_center,
+    render_oos_alert_center,
 )
 from app.utils.step_labels import format_step_label
-from src.inline_domain.application.shared.sheet_oos_decoration_service import (
-    SheetOosDecorationResult,
+from src.inline_domain.application.shared.oos_decoration_service import (
+    OosDecorationResult,
 )
 from src.inline_domain.application.spc.capability_decoration_service import (
     CpkDecorationResult,
 )
-from src.inline_domain.core.shared.sheet_oos_alerts import build_sheet_oos_alerts
+from src.inline_domain.core.shared.limit_alerts import build_limit_alerts
 from src.inline_domain.core.spc.cpk_decoration import (
     CPK_KEY_COLUMNS,
     capability_decoration_columns,
@@ -62,7 +62,7 @@ from src.shared_kernel.utils.excel_tools import (
 
 SPC_FACTORY_OPTIONS = INLINE_FACTORY_OPTIONS
 SPC_REPORT_CACHE_SIGNATURE = "spc_saved_capability_alerts_v5"
-SPC_REPORT_CACHE_INDICATORS = ("spc_sheet_oos", "spc_cpk_trend", "spc_cpm_trend")
+SPC_REPORT_CACHE_INDICATORS = ("spc_oos", "spc_cpk_trend", "spc_cpm_trend")
 CPK_ALERT_THRESHOLD = 1.33
 CPK_ALERT_COLUMNS = ["厂别", "站点", "参数名称", "超规周次", "CPK值"]
 CPM_ALERT_THRESHOLD = 1.33
@@ -333,21 +333,21 @@ def filter_spc_report_by_alerts(
     return report_df.loc[report_key_index.isin(alert_key_index)].copy().reset_index(drop=True)
 
 
-def build_spc_sheet_oos_alerts(
-    sheet_oos_decoration_result: SheetOosDecorationResult | None,
+def build_spc_oos_alerts(
+    oos_decoration_result: OosDecorationResult | None,
     reference_date: date | pd.Timestamp | None = None,
 ) -> pd.DataFrame:
     """Return last-week flag=FALSE alerts after independent parameter exclusions."""
-    if sheet_oos_decoration_result is None:
+    if oos_decoration_result is None:
         return pd.DataFrame(columns=SPC_OOS_ALERT_COLUMNS)
 
-    alerts_df = build_sheet_oos_alerts(
-        sheet_oos_decoration_result.decoration_df,
+    alerts_df = build_limit_alerts(
+        oos_decoration_result.decoration_df,
         time_column="sheet_start_time",
         reference_date=reference_date,
         excluded_param_name_contains=ConfigLoader.get_spc_sheet_oos_alert_param_exclusions(),
     )
-    display_df = build_sheet_oos_alert_display(
+    display_df = build_oos_alert_display(
         alerts_df,
         column_map=SPC_OOS_ALERT_COLUMN_MAP,
         output_columns=SPC_OOS_ALERT_COLUMNS,
@@ -362,10 +362,8 @@ def render_saved_spc_alerts(
     step_desc_map: dict[str, str] | None = None,
 ) -> None:
     """Read the same saved results as the matrix; report frames are optional charts."""
-    from app.sections.inline_domain.shared.alert_decision_admin import render_inline_alert_decisions
-    render_inline_alert_decisions("spc", product)
     from app.sections.shared.alert_results import read_alert_result
-    from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
+    from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
 
     frames = {
         name: getattr(report, name, pd.DataFrame())
@@ -381,18 +379,18 @@ def render_saved_spc_alerts(
             **frames, period_box_source=ConfigLoader.get_spc_period_box_source(),
             step_desc_map=step_desc_map, reference_date=reference_date,
         )
-    result = read_alert_result("spc_sheet_oos", product, reference_date)
+    result = read_alert_result("spc_oos", product, reference_date)
     if result["state"] == "error":
         st.error("单片异常预警数据暂不可用，请稍后重试。")
         return
     iso = previous_iso_week_range(reference_date)[0].isocalendar()
-    render_sheet_oos_alert_center(
+    render_oos_alert_center(
         result["alerts"], title=f"单片异常预警中心（上一周 {iso.year}-W{iso.week:02d}）",
         has_source_data=result["state"] != "no_data", step_desc_map=step_desc_map,
     )
     if report is not None:
         try:
-            render_sheet_oos_alert_indicator_sections(
+            render_oos_alert_indicator_sections(
                 alerts_df=result["alerts"], **frames,
                 period_box_source=ConfigLoader.get_spc_period_box_source(),
                 step_desc_map=step_desc_map, reference_date=reference_date,
@@ -615,7 +613,7 @@ def render_cpm_decoration_admin(
 
 
 def render_spc_decoration_admin(
-    sheet_oos_decoration_result: SheetOosDecorationResult | None,
+    oos_decoration_result: OosDecorationResult | None,
     cpk_decoration_result: CpkDecorationResult | None,
     cpm_decoration_result: CpkDecorationResult | None = None,
 ) -> None:
@@ -623,10 +621,10 @@ def render_spc_decoration_admin(
     with st.expander("开发者后台：SPC 数据修饰", expanded=False):
         oos_tab, cpk_tab, cpm_tab = st.tabs(["超规片修饰", "CPK修饰", "CPM修饰"])
         with oos_tab:
-            if sheet_oos_decoration_result is None:
+            if oos_decoration_result is None:
                 st.info("当前没有可管理的超规片修饰数据。")
             else:
-                render_sheet_oos_decoration_admin(sheet_oos_decoration_result, show_expander=False)
+                render_oos_decoration_admin(oos_decoration_result, show_expander=False)
         with cpk_tab:
             if cpk_decoration_result is None:
                 st.info("当前没有可管理的 CPK 修饰数据。")
@@ -866,7 +864,7 @@ def _alert_charts_signature(
     return f"{base}|alerts={fingerprint}"
 
 
-def render_sheet_oos_alert_indicator_sections(
+def render_oos_alert_indicator_sections(
     alerts_df: pd.DataFrame,
     period_capability_df: pd.DataFrame,
     sheet_features_df: pd.DataFrame,
@@ -906,7 +904,7 @@ def render_sheet_oos_alert_indicator_sections(
             period_box_source=period_box_source,
             memo_signature=_alert_charts_signature(
                 alerts_df, alert_sheet_features_df, base="spc_oos_alert_charts",
-                indicator_key="spc_sheet_oos",
+                indicator_key="spc_oos",
             ),
             memo_state_key="spc_oos_alert_charts_memo",
             chart_key_prefix="spc_oos_alert",

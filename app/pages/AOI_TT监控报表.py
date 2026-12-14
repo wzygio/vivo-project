@@ -24,7 +24,7 @@ from app.components.indicator_cache import (
     get_indicator_product_revision,
 )
 
-PRODUCT_CACHE_INDICATORS = ("aoi_tt_sheet_oos",)
+PRODUCT_CACHE_INDICATORS = ("aoi_tt_oos",)
 
 from app.components.page_header import (
     extract_cached_funcs,
@@ -49,8 +49,8 @@ from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
 from src.inline_domain.application.shared.decision_signature import get_scope_decision_signature
 from src.inline_domain.composition import build_aoi_tt_repository, refresh_raw_measurements
 from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
-from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
-    SheetOosDecorationReadError,
+from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
+    AlertLedgerReadError,
 )
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
@@ -68,7 +68,7 @@ def _load_report(
         snapshot_signature=build_indicator_product_cache_signature(
             AOI_TT_PAGE_CACHE_SIGNATURE, product, PRODUCT_CACHE_INDICATORS,
         ),
-        product_revision=get_indicator_product_revision("aoi_tt_sheet_oos", product),
+        product_revision=get_indicator_product_revision("aoi_tt_oos", product),
         decision_signature=decision_signature,
     )
 
@@ -126,7 +126,7 @@ render_aoi_tt_weekly_export(
 try:
     with st.spinner("正在加载 AOI TT 数据..."):
         view_model = _load_report(current_product, db_manager, default_start_date, default_end_date)
-except SheetOosDecorationReadError:
+except AlertLedgerReadError:
     logging.getLogger(__name__).exception("AOI TT report inputs could not be read")
     st.error(
         "AOI_TT 数据读取失败，请稍后重试。"

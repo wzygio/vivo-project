@@ -10,6 +10,15 @@ import pandas as pd
 from src.shared_kernel.core.decoration_flags import DecorationFlag, parse_decoration_flag
 
 ROW_COLUMN = "监控参数"
+AOI_TT_ALERT_NAME = "AOI_TT Sheet/Lot 超规"
+AOI_RS_ALERT_NAME = "AOI_RS Sheet/Lot 超规"
+
+
+def matrix_row_names(frame: pd.DataFrame) -> pd.Series:
+    """Resolve old visibility decisions before checking for duplicate rows."""
+    return frame[ROW_COLUMN].astype("string").str.strip().replace(
+        {"AOI_RS 单片异常": AOI_RS_ALERT_NAME, "AOI_TT 单片异常": AOI_TT_ALERT_NAME}
+    )
 
 
 def parse_matrix_config(frame: pd.DataFrame) -> dict[tuple[str, str], DecorationFlag]:
@@ -17,7 +26,7 @@ def parse_matrix_config(frame: pd.DataFrame) -> dict[tuple[str, str], Decoration
     if ROW_COLUMN not in frame or frame.columns.duplicated().any():
         raise ValueError("修饰配置应为监控参数 × 产品矩阵，不能使用旧四维规则表")
     frame = frame.dropna(how="all").copy()
-    names = frame[ROW_COLUMN].astype("string").str.strip()
+    names = matrix_row_names(frame)
     if names.isna().any() or names.eq("").any() or names.duplicated().any():
         raise ValueError("修饰配置的监控参数不得为空或重复")
     switches = {}

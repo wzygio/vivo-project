@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.shared_kernel.config import ConfigLoader
-from src.shared_kernel.core.alert_visibility import ROW_COLUMN, parse_matrix_config
+from src.shared_kernel.core.alert_visibility import ROW_COLUMN, matrix_row_names, parse_matrix_config
 from src.shared_kernel.core.decoration_flags import DecorationFlag, parse_decoration_flag
 from src.shared_kernel.infrastructure.file_lock import publication_lock
 from src.shared_kernel.utils.excel_tools import read_workbook_sheets, replace_workbook_sheets
@@ -25,8 +25,8 @@ def update_matrix_decisions(
         if path.exists():
             frame = read_workbook_sheets(path, preserve_text=True)[SHEET_NAME]
             parse_matrix_config(frame)
-            frame = frame.dropna(how="all").set_index(ROW_COLUMN)
-            frame.index = frame.index.astype(str).str.strip()
+            frame = frame.dropna(how="all")
+            frame = frame.set_index(matrix_row_names(frame).astype(object)).drop(columns=ROW_COLUMN)
         else:
             frame = pd.DataFrame(index=pd.Index([], name=ROW_COLUMN))
         rows = list(dict.fromkeys([*frame.index, *names]))

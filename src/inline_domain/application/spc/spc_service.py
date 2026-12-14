@@ -17,12 +17,12 @@ from src.inline_domain.core.spc.spc_calculator import (
     build_period_capability_report,
     normalize_period_sigma_source,
 )
-from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
-from src.inline_domain.application.shared.sheet_oos_decoration_service import (
-    SheetOosDecorationResult,
+from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
+from src.inline_domain.application.shared.oos_decoration_service import (
+    OosDecorationResult,
 )
 from src.inline_domain.application.shared.decoration_ports import (
-    SheetOosDecorationReadError,
+    AlertLedgerReadError,
 )
 from src.inline_domain.application.spc.capability_decoration_service import (
     CpkDecorationResult,
@@ -144,7 +144,7 @@ class SpcReportViewModel:
     sheet_features_df: pd.DataFrame
     raw_measurements_df: pd.DataFrame
     indicators_df: pd.DataFrame
-    sheet_oos_decoration_result: SheetOosDecorationResult | None = None
+    oos_decoration_result: OosDecorationResult | None = None
     cpk_decoration_result: CpkDecorationResult | None = None
     cpm_decoration_result: CpkDecorationResult | None = None
 
@@ -169,7 +169,7 @@ class SpcReportService:
             "sheet_features_df": pd.DataFrame(),
             "raw_measurements_df": pd.DataFrame(),
             "indicators_df": pd.DataFrame(),
-            "sheet_oos_decoration": None,
+            "oos_decoration": None,
             "cpk_decoration": None,
             "cpm_decoration": None,
             "spc_source_coverage": source_coverage,
@@ -181,7 +181,7 @@ class SpcReportService:
         sheet_features_df = payload.get("sheet_features_df")
         raw_measurements_df = payload.get("raw_measurements_df")
         indicators_df = payload.get("indicators_df")
-        decoration_payload = payload.get("sheet_oos_decoration")
+        decoration_payload = payload.get("oos_decoration")
 
         period_capability_df = (
             period_capability_df if isinstance(period_capability_df, pd.DataFrame) else pd.DataFrame()
@@ -196,7 +196,7 @@ class SpcReportService:
         if isinstance(decoration_payload, dict):
             decoration_df = decoration_payload.get("decoration_df")
             decision_df = decoration_payload.get("decision_df")
-            decoration_result = SheetOosDecorationResult(
+            decoration_result = OosDecorationResult(
                 raw_measurements_df=raw_measurements_df,
                 decoration_df=decoration_df if isinstance(decoration_df, pd.DataFrame) else pd.DataFrame(),
                 decoration_path=Path(str(decoration_payload.get("decoration_path", ""))),
@@ -229,7 +229,7 @@ class SpcReportService:
             sheet_features_df=sheet_features_df,
             raw_measurements_df=raw_measurements_df,
             indicators_df=indicators_df,
-            sheet_oos_decoration_result=decoration_result,
+            oos_decoration_result=decoration_result,
             cpk_decoration_result=cpk_decoration_result,
             cpm_decoration_result=cpm_decoration_result,
         )
@@ -378,7 +378,7 @@ class SpcReportService:
                 "raw_measurements_df": measurements_df,
                 "indicators_df": indicators_df,
                 "spc_source_coverage": features_payload.get("spc_source_coverage"),
-                "sheet_oos_decoration": features_payload["sheet_oos_decoration"],
+                "oos_decoration": features_payload["oos_decoration"],
                 "cpk_decoration": {
                     "decoration_df": cpk_decoration_result.decoration_df,
                     "decoration_path": str(cpk_decoration_result.decoration_path),
@@ -390,7 +390,7 @@ class SpcReportService:
                     "decoration_sheet": cpm_decoration_result.decoration_sheet,
                 },
             }
-        except SheetOosDecorationReadError as exc:
+        except AlertLedgerReadError as exc:
             logger.error(
                 "[SPC] sheet OOS decoration workbook read failed: %s",
                 exc,

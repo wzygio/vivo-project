@@ -19,7 +19,7 @@ from src.shared_kernel.infrastructure import db_handler
 
 PAGE_PATH = Path(__file__).parents[4] / "app/pages/自动预警看板.py"
 PRODUCTS = ("M626", "M678")
-INDICATORS = ("spc_sheet_oos", "spc_cpk_trend", "spc_cpm_trend")
+INDICATORS = ("spc_oos", "spc_cpk_trend", "spc_cpm_trend")
 
 
 @pytest.fixture

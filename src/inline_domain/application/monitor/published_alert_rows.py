@@ -3,11 +3,14 @@ from datetime import date, timedelta
 
 import pandas as pd
 
+from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_identity
 from src.inline_domain.core.monitor.cpk_latest import capability_period_records
 
 
 def read_published_rows(rows, keys, controls, *, scope, product, event, reference: date,
                         start_date=None, end_date=None):
+    if scope == "aoi_tt":
+        rows = normalize_tt_identity(rows)
     if not rows.empty and not rows["prod_code"].astype(str).eq(product).all():
         raise ValueError("Invalid published alert product")
     if event in ("CPK", "CPM"):

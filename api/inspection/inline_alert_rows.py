@@ -20,7 +20,7 @@ def publish_event(product, scope, event, reference, reader):
             result = query.read(product, reference, **window)
             rows = result["records"].assign(lower_bound=CPK_THRESHOLD)
         else:
-            query = inline.build_sheet_alert_query(scope, event, workbook_reader=reader, strict_empty=True)
+            query = inline.build_limit_alert_query(scope, event, workbook_reader=reader, strict_empty=True)
             result = query.read(scope, product, reference, **window)
             rows = result["records"]
         if result.get("metadata", {}).get("availability") == "missing":

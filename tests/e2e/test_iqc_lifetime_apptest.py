@@ -177,13 +177,14 @@ def test_missing_batch_filters_and_renders_all_metrics_without_warning():
     app.button(key='iqc_lifetime_query').click().run()
     assert not app.exception and not app.error and not app.warning and not app.info
     assert len(app.dataframe[0].value) == 48
+    assert app.multiselect(key='iqc_lifetime_batches').label == '蒸镀批次'
     assert '未填写批次' in app.multiselect(key='iqc_lifetime_batches').options
     app.multiselect(key='iqc_lifetime_batches').set_value(['未填写批次']).run()
     assert len(app.dataframe[0].value) == 48
     app.button(key='iqc_lifetime_query').click().run()
     assert not app.exception and not app.error and not app.warning and not app.info
     assert len(app.dataframe[0].value) == 24
-    assert app.dataframe[0].value['批次号'].unique().tolist() == ['未填写批次']
+    assert app.dataframe[0].value['蒸镀批次'].unique().tolist() == ['未填写批次']
     assert [expander.label for expander in manual_expanders(app)] == [
         'M678 · 未填写批次', '效率衰减', '亮度衰减', 'JNCD',
     ]

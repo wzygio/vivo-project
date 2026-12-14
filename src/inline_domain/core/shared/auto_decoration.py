@@ -1,7 +1,7 @@
 """超规项自动修饰：把越出规格线的值截断为线内的确定性伪随机值。
 
 仿照 SPC Sheet OOS 修饰的截断语义
-（`core/shared/sheet_oos_decoration.py::_clip_inside_spec`）：
+（`core/shared/oos_decoration.py::_clip_inside_spec`）：
 
 - 上限越规 → 截断到上限以下 5%~15% span 处；下限越规对称处理；
 - 单边规格（无下限）时 span 以 0 为下界（即截断到上限的 85%~95%）；
@@ -18,7 +18,7 @@ from collections.abc import Iterable
 
 import pandas as pd
 
-from src.inline_domain.core.shared.sheet_oos_decoration import (
+from src.inline_domain.core.shared.oos_decoration import (
     _exclude_delete_flagged_measurements,
     _is_delete_action,
     _normalize_key_columns,

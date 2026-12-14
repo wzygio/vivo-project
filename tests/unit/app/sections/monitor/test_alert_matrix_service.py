@@ -35,7 +35,7 @@ def _isolate_legacy_workbook_fixtures(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(
         "app.sections.inline_domain.monitor.alert_matrix_service.scope_decoration_path",
-        lambda scope: tmp_path / f"{scope}_sheet_oos_decoration.xlsx",
+        lambda scope: tmp_path / f"{scope}_oos_decoration.xlsx",
     )
 
 
@@ -50,12 +50,12 @@ def _make_context(**overrides) -> AlertMatrixContext:
 # ---------------------------------------------------------------------------
 def test_row_registry_matches_prd_order() -> None:
     assert [row.row_key for row in MATRIX_ROWS] == [
-        "aoi_rs_sheet_oos",
-        "aoi_tt_sheet_oos",
-        "spc_sheet_oos",
+        "aoi_rs_oos",
+        "aoi_tt_oos",
+        "spc_oos",
         "spc_cpk_trend",
         "spc_cpm_trend",
-        "ctq_sheet_oos",
+        "ctq_oos",
         "yield_lot_oos",
         "yield_trend_fluctuation",
         "qtime_sheet_oos",
@@ -117,9 +117,9 @@ def test_default_products_come_from_enabled_products(tmp_path: Path) -> None:
 # sheet OOS 行（aoi_rs / aoi_tt / spc / ctq）
 # ---------------------------------------------------------------------------
 from app.sections.inline_domain.monitor.alert_matrix_service import MATRIX_ROW_MAP
-from src.inline_domain.application.shared.decorated_data import SCOPE_DECORATION_FILE_NAME
-from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
-    SheetOosDecorationReadError,
+from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
+from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
+    AlertLedgerReadError,
 )
 
 LAST_WEEK = "2026-08-26 10:00:00"  # 上一 ISO 周内
@@ -136,7 +136,7 @@ def _write_decoration_workbook(
     sheet_name: str = PROD,
 ) -> Path:
     product_dir.mkdir(parents=True, exist_ok=True)
-    workbook_path = product_dir / SCOPE_DECORATION_FILE_NAME[scope]
+    workbook_path = product_dir / OOS_WORKBOOK_NAMES[scope]
     with pd.ExcelWriter(workbook_path, engine="openpyxl") as writer:
         pd.DataFrame(rows).to_excel(writer, index=False, sheet_name=sheet_name)
     return workbook_path
@@ -164,7 +164,7 @@ def _evaluate(row_key: str, context: AlertMatrixContext, prod: str = PROD) -> di
     return MATRIX_ROW_MAP[row_key].evaluator(prod, context)
 
 
-def test_spc_sheet_oos_flag_false_in_previous_week_is_alert(tmp_path: Path) -> None:
+def test_spc_oos_flag_false_in_previous_week_is_alert(tmp_path: Path) -> None:
     _write_decoration_workbook(
         tmp_path,
         "spc",
@@ -176,13 +176,13 @@ def test_spc_sheet_oos_flag_false_in_previous_week_is_alert(tmp_path: Path) -> N
         ],
     )
 
-    cell = _evaluate("spc_sheet_oos", _make_context(inline_resource_dir=tmp_path))
+    cell = _evaluate("spc_oos", _make_context(inline_resource_dir=tmp_path))
 
     assert cell["state"] == CELL_STATE_ALERT
-    assert cell["detail_key"] == f"spc_sheet_oos|{PROD}"
+    assert cell["detail_key"] == f"spc_oos|{PROD}"
 
 
-def test_spc_sheet_oos_only_outside_previous_week_is_ok(tmp_path: Path) -> None:
+def test_spc_oos_only_outside_previous_week_is_ok(tmp_path: Path) -> None:
     _write_decoration_workbook(
         tmp_path,
         "spc",
@@ -193,36 +193,36 @@ def test_spc_sheet_oos_only_outside_previous_week_is_ok(tmp_path: Path) -> None:
         ],
     )
 
-    cell = _evaluate("spc_sheet_oos", _make_context(inline_resource_dir=tmp_path))
+    cell = _evaluate("spc_oos", _make_context(inline_resource_dir=tmp_path))
 
     assert cell["state"] == CELL_STATE_OK
 
 
-def test_sheet_oos_missing_workbook_is_no_data(tmp_path: Path) -> None:
-    for row_key in ("spc_sheet_oos", "ctq_sheet_oos", "aoi_rs_sheet_oos", "aoi_tt_sheet_oos"):
+def test_inline_oos_missing_workbook_is_no_data(tmp_path: Path) -> None:
+    for row_key in ("spc_oos", "ctq_oos", "aoi_rs_oos", "aoi_tt_oos"):
         cell = _evaluate(row_key, _make_context(inline_resource_dir=tmp_path))
         assert cell["state"] == CELL_STATE_NO_DATA, row_key
 
 
-def test_sheet_oos_missing_product_sheet_is_no_data(tmp_path: Path) -> None:
+def test_inline_oos_missing_product_sheet_is_no_data(tmp_path: Path) -> None:
     _write_decoration_workbook(
         tmp_path, "spc", [_spc_row("S1", False, LAST_WEEK)], sheet_name="Z571"
     )
 
-    cell = _evaluate("spc_sheet_oos", _make_context(inline_resource_dir=tmp_path))
+    cell = _evaluate("spc_oos", _make_context(inline_resource_dir=tmp_path))
 
     assert cell["state"] == CELL_STATE_NO_DATA
 
 
-def test_sheet_oos_read_failure_is_error(tmp_path: Path, monkeypatch) -> None:
+def test_inline_oos_read_failure_is_error(tmp_path: Path, monkeypatch) -> None:
     workbook = _write_decoration_workbook(tmp_path, "spc", [_spc_row("S1", False, LAST_WEEK)])
     assert workbook.exists()
 
     def _raise(*args, **kwargs):
-        raise SheetOosDecorationReadError("Unable to read existing Sheet OOS decoration file")
+        raise AlertLedgerReadError("Unable to read existing Sheet OOS decoration file")
 
     monkeypatch.setattr(
-        "app.sections.inline_domain.monitor.alert_matrix_service.load_sheet_oos_decoration",
+        "app.sections.inline_domain.monitor.alert_matrix_service.load_alert_ledger",
         _raise,
     )
 
@@ -231,7 +231,7 @@ def test_sheet_oos_read_failure_is_error(tmp_path: Path, monkeypatch) -> None:
         context=_make_context(inline_resource_dir=tmp_path),
     )
 
-    cell = payload["cells"][("spc_sheet_oos", PROD)]
+    cell = payload["cells"][("spc_oos", PROD)]
     assert cell["state"] == CELL_STATE_ERROR
     assert "修饰工作簿读取失败" in cell["message"]
     assert "Traceback" not in cell["message"]
@@ -258,7 +258,7 @@ def test_aoi_tt_uses_start_time_column(tmp_path: Path) -> None:
         ],
     )
 
-    cell = _evaluate("aoi_tt_sheet_oos", _make_context(inline_resource_dir=tmp_path))
+    cell = _evaluate("aoi_tt_oos", _make_context(inline_resource_dir=tmp_path))
 
     assert cell["state"] == CELL_STATE_ALERT
 
@@ -284,22 +284,22 @@ def test_aoi_rs_uses_custom_key_columns_and_sheet_start_time(tmp_path: Path) -> 
         ],
     )
 
-    cell = _evaluate("aoi_rs_sheet_oos", _make_context(inline_resource_dir=tmp_path))
+    cell = _evaluate("aoi_rs_oos", _make_context(inline_resource_dir=tmp_path))
 
     assert cell["state"] == CELL_STATE_ALERT
 
 
-def test_ctq_sheet_oos_flag_false_in_previous_week_is_alert(tmp_path: Path) -> None:
+def test_ctq_oos_flag_false_in_previous_week_is_alert(tmp_path: Path) -> None:
     _write_decoration_workbook(
         tmp_path, "ctq", [_spc_row("S1", False, LAST_WEEK)]
     )
 
-    cell = _evaluate("ctq_sheet_oos", _make_context(inline_resource_dir=tmp_path))
+    cell = _evaluate("ctq_oos", _make_context(inline_resource_dir=tmp_path))
 
     assert cell["state"] == CELL_STATE_ALERT
 
 
-def test_sheet_oos_uses_computed_reader_without_workbook_or_database(
+def test_inline_oos_uses_computed_reader_without_workbook_or_database(
     tmp_path: Path, monkeypatch
 ) -> None:
     calls = []
@@ -318,7 +318,7 @@ def test_sheet_oos_uses_computed_reader_without_workbook_or_database(
         ),
     )
     monkeypatch.setattr(
-        "app.sections.inline_domain.monitor.alert_matrix_service.load_sheet_oos_decoration",
+        "app.sections.inline_domain.monitor.alert_matrix_service.load_alert_ledger",
         lambda *args, **kwargs: pytest.fail("computed reader must bypass workbook fallback"),
     )
     monkeypatch.setattr(
@@ -326,7 +326,7 @@ def test_sheet_oos_uses_computed_reader_without_workbook_or_database(
         lambda *args, **kwargs: pytest.fail("matrix cached-reader test must not connect to DB"),
     )
 
-    cell = _evaluate("spc_sheet_oos", _make_context(inline_resource_dir=tmp_path))
+    cell = _evaluate("spc_oos", _make_context(inline_resource_dir=tmp_path))
 
     # Production matrix now reads only the local result workbook, never old history.
     assert cell["state"] == CELL_STATE_NO_DATA
@@ -347,7 +347,7 @@ def test_single_cell_exception_does_not_block_other_cells(tmp_path: Path, monkey
     _write_decoration_workbook(
         tmp_path, "spc", [_spc_row("S1", True, LAST_WEEK)], sheet_name="Z571"
     )
-    original_load = matrix_module.load_sheet_oos_decoration
+    original_load = matrix_module.load_alert_ledger
 
     def flaky_load(product_dir, file_name=None, sheet_name=None, key_columns=None):
         if sheet_name == "M678":
@@ -359,17 +359,17 @@ def test_single_cell_exception_does_not_block_other_cells(tmp_path: Path, monkey
             key_columns=key_columns,
         )
 
-    monkeypatch.setattr(matrix_module, "load_sheet_oos_decoration", flaky_load)
+    monkeypatch.setattr(matrix_module, "load_alert_ledger", flaky_load)
 
     payload = build_alert_matrix_payload(
         products=["M678", "Z571"],
         context=_make_context(inline_resource_dir=tmp_path),
     )
 
-    broken = payload["cells"][("spc_sheet_oos", "M678")]
+    broken = payload["cells"][("spc_oos", "M678")]
     assert broken["state"] == CELL_STATE_ERROR
     assert broken["message"] == "模拟底层读取异常"
-    assert payload["cells"][("spc_sheet_oos", "Z571")]["state"] == CELL_STATE_OK
+    assert payload["cells"][("spc_oos", "Z571")]["state"] == CELL_STATE_OK
 
 
 def test_product_with_no_data_degrades_only_its_own_column(tmp_path: Path) -> None:
@@ -384,8 +384,8 @@ def test_product_with_no_data_degrades_only_its_own_column(tmp_path: Path) -> No
     )
 
     cells = payload["cells"]
-    assert cells[("spc_sheet_oos", "M678")]["state"] == CELL_STATE_ALERT
-    assert cells[("spc_sheet_oos", "Z571")]["state"] == CELL_STATE_NO_DATA
+    assert cells[("spc_oos", "M678")]["state"] == CELL_STATE_ALERT
+    assert cells[("spc_oos", "Z571")]["state"] == CELL_STATE_NO_DATA
     # 无数据产品不影响整板：所有 (行, 产品) 单元格齐全
     assert len(cells) == len(MATRIX_ROWS) * 2
 
@@ -817,7 +817,7 @@ def test_default_signature_components_cover_all_dimensions(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 # 单元格 alert_factories 与行级厂别细分标记（Phase 8：矩阵厂别筛选）
 # ---------------------------------------------------------------------------
-def test_sheet_oos_alert_cell_carries_sorted_unique_factories(tmp_path: Path) -> None:
+def test_inline_oos_alert_cell_carries_sorted_unique_factories(tmp_path: Path) -> None:
     """预警单元格附带 alert_factories：flag=FALSE 且上周记录的 factory 排序去重。"""
     _write_decoration_workbook(
         tmp_path,
@@ -831,18 +831,18 @@ def test_sheet_oos_alert_cell_carries_sorted_unique_factories(tmp_path: Path) ->
         ],
     )
 
-    cell = _evaluate("spc_sheet_oos", _make_context(inline_resource_dir=tmp_path))
+    cell = _evaluate("spc_oos", _make_context(inline_resource_dir=tmp_path))
 
     assert cell["state"] == CELL_STATE_ALERT
     assert cell["alert_factories"] == ["OLED", "TP"]
 
 
-def test_sheet_oos_ok_cell_has_empty_alert_factories(tmp_path: Path) -> None:
+def test_inline_oos_ok_cell_has_empty_alert_factories(tmp_path: Path) -> None:
     _write_decoration_workbook(
         tmp_path, "spc", [_spc_row("S1", True, LAST_WEEK)]
     )
 
-    cell = _evaluate("spc_sheet_oos", _make_context(inline_resource_dir=tmp_path))
+    cell = _evaluate("spc_oos", _make_context(inline_resource_dir=tmp_path))
 
     assert cell["state"] == CELL_STATE_OK
     assert cell["alert_factories"] == []

@@ -120,7 +120,7 @@ def test_lifetime_verification_checks_ledger_and_released_rows_separately(
     path = tmp_path / 'lifetime.xlsx'
     started = datetime.now()
     day = started.date()
-    current = {'产品型号': release_product, '批次号': 'L1', '测试画面': 'W', '样品编号': 1,
+    current = {'产品型号': release_product, '蒸镀批次': 'L1', '测试画面': 'W', '样品编号': 1,
                '指标': '亮度衰减', '规格时间(H)': 660, '规格点数值': .94, '取值方式': '预测',
                '判定阈值': .95, 'Flag': False, '本期状态': '超规'}
     ledger = pd.DataFrame([current, {**current, '样品编号': 2, 'Flag': True},

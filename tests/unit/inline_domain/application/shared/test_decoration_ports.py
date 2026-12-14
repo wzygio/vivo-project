@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from src.inline_domain.application.shared.sheet_oos_decoration_service import prepare_sheet_oos_decoration
+from src.inline_domain.application.shared.oos_decoration_service import prepare_oos_decoration
 
 
 @pytest.fixture(autouse=True)
@@ -24,12 +24,12 @@ class MemoryDecisions:
         self.writes = []
         self.reads = 0
 
-    def load_sheet_oos_decisions(self, *args, **kwargs):
+    def load_alert_decisions(self, *args, **kwargs):
         self.reads += 1
         return self.decisions.copy()
 
-    def persist_sheet_oos_decoration_outcome(self, product_dir, detail, *args, **kwargs):
-        from src.inline_domain.core.shared.sheet_oos_decoration import merge_detail_with_decoration_flags
+    def persist_alert_ledger_outcome(self, product_dir, detail, *args, **kwargs):
+        from src.inline_domain.core.shared.oos_decoration import merge_detail_with_decoration_flags
         self.writes.append(detail.copy())
         return SimpleNamespace(
             decoration_df=merge_detail_with_decoration_flags(detail, self.decisions, kwargs.get("key_columns")),
@@ -44,7 +44,7 @@ def test_sheet_decoration_uses_injected_decisions_without_files(tmp_path, persis
     raw = pd.DataFrame([{**key, "param_value": 8.0}])
     features = pd.DataFrame([{**key, "factory": "ARRAY", "sheet_start_time": "2026-09-01", "sheet_max": 8.0, "sheet_min": 8.0, "sheet_mean": 8.0, "usl": 6.0, "lsl": 0.0}])
     port = MemoryDecisions()
-    result = prepare_sheet_oos_decoration(
+    result = prepare_oos_decoration(
         raw, features, tmp_path, persist_files=persist, decoration_port=port,
     )
     assert result.raw_measurements_df.empty
@@ -56,7 +56,7 @@ def test_sheet_decoration_uses_injected_decisions_without_files(tmp_path, persis
 
 def test_signature_uses_injected_probe_and_reader_without_shared_cache(tmp_path):
     from src.inline_domain.application.shared.decision_signature import get_scope_decision_signature
-    from src.inline_domain.core.shared.sheet_oos_decoration import EMPTY_DECISION_SIGNATURE
+    from src.inline_domain.core.shared.oos_decoration import EMPTY_DECISION_SIGNATURE
 
     class MemorySignature(MemoryDecisions):
         def scope_resource_dir(self, scope, alarm_type="oos"):
@@ -64,7 +64,7 @@ def test_signature_uses_injected_probe_and_reader_without_shared_cache(tmp_path)
             return tmp_path
 
         def get_decision_file_stat(self, path):
-            assert path.name == "spc_sheet_oos_decoration.xlsx"
+            assert path.name == "spc_oos_decoration.xlsx"
             return (1, 100)
 
     port = MemorySignature()
@@ -79,16 +79,16 @@ def test_signature_uses_injected_probe_and_reader_without_shared_cache(tmp_path)
 
 def test_signature_port_error_is_not_an_empty_decision(tmp_path):
     from src.inline_domain.application.shared.decision_signature import get_decision_signature
-    from src.inline_domain.application.shared.decoration_ports import SheetOosDecorationReadError
+    from src.inline_domain.application.shared.decoration_ports import AlertLedgerReadError
 
     class UnreadableSignature:
         def get_decision_file_stat(self, path):
             return (1, 100)
 
-        def load_sheet_oos_decisions(self, **kwargs):
-            raise SheetOosDecorationReadError("unreadable decisions")
+        def load_alert_decisions(self, **kwargs):
+            raise AlertLedgerReadError("unreadable decisions")
 
-    with pytest.raises(SheetOosDecorationReadError):
+    with pytest.raises(AlertLedgerReadError):
         get_decision_signature(tmp_path / "memory.xlsx", "M", signature_port=UnreadableSignature())
 
 
@@ -100,7 +100,7 @@ def test_aoi_tt_decoration_reads_and_writes_injected_port(tmp_path, persist):
     details = pd.DataFrame([{**key, "tt_qty": 9.0, "start_time": "2026-09-01"}])
     specs = pd.DataFrame([dict(step_id="100", tt_name="TDSUM", usl=5, ucl=3)])
     port = MemoryDecisions()
-    port.decisions = pd.DataFrame([{**key, "flag": "Delete"}])
+    port.decisions = pd.DataFrame([{**key, "chart_kind": "sheet", "point_id": "S1", "flag": "Delete"}])
     result = prepare_aoi_tt_decoration(details, specs, tmp_path, "M", persist=persist, decoration_port=port)
     assert result.tt_details_df.empty
     assert len(port.writes) == int(persist)
@@ -189,7 +189,7 @@ def test_composition_can_build_decoration_adapter_in_a_fresh_process():
         [sys.executable, "-c", (
             "from src.inline_domain.composition import build_decoration_port; "
             "port = build_decoration_port(); "
-            "assert callable(port.load_sheet_oos_decisions); "
+            "assert callable(port.load_alert_decisions); "
             "assert callable(port.get_decision_file_stat)"
         )],
         capture_output=True, text=True, timeout=30,

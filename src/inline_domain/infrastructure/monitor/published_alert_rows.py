@@ -5,7 +5,8 @@ import os
 
 import pandas as pd
 
-from src.inline_domain.core.shared.sheet_oos_decoration import get_decision_sheet_name
+from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_identity
+from src.inline_domain.core.shared.oos_decoration import get_decision_sheet_name
 from src.inline_domain.core.spc.cpk_decoration import CPK_KEY_COLUMNS
 from src.inline_domain.infrastructure.shared.alert_decisions import decision_rows
 from src.inline_domain.infrastructure.shared.oos_history_store import OosHistoryStore
@@ -33,6 +34,8 @@ def release_controls(sheets, product, scope, event):
     capability = event in ("CPK", "CPM")
     sheet = f"{product}_cpm" if event == "CPM" else product
     detail = sheets[sheet]
+    if scope == "aoi_tt":
+        detail = normalize_tt_identity(detail)
     if "flag" not in detail and "Flag" in detail:
         detail = detail.rename(columns={"Flag": "flag"})
     keys = CPK_KEY_COLUMNS if capability else list(OosHistoryStore.contract_for(scope).key_columns)

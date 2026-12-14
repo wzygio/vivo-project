@@ -67,7 +67,9 @@ def generate_yield_alert_publications(
                 outcome["trend_records"] = AlertService.get_dashboard_alert_records(
                     outcome["mwd_group_data"] or {}, outcome["mwd_code_data"] or {})
                 records = AlertService.get_dashboard_alert_history(
-                    outcome["mwd_group_data"] or {}, outcome["mwd_code_data"] or {})
+                    outcome["mwd_group_data"] or {}, outcome["mwd_code_data"] or {},
+                    load_lots=lambda: analysis.get_weekly_lots(
+                        config, _db_manager=db_manager, snapshot_signature=signature, **common))
                 records = [record for record in records if _trend_period_overlaps(record, publish_start,
                            common["analysis_end_date"])]
                 has_data = any(isinstance(frame, pd.DataFrame) and not frame.empty for group in (

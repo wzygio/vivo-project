@@ -60,7 +60,7 @@ def write_cpk_latest(decorated=False):
         pd.DataFrame(rows).rename(columns={"cpk_corrected": "cpm_corrected"}).assign(
             flag=st.session_state.get("fixture_cpm_decorated", False),
         ).to_excel(writer, sheet_name="M626_cpm", index=False)
-paths = {alarm: {scope: fixture_root / f"{scope}_sheet_{alarm}_decoration.xlsx"
+paths = {alarm: {scope: fixture_root / f"{scope}_{alarm}_decoration.xlsx"
                  for scope in scopes} for alarm in ("oos", "ooc")}
 
 

@@ -17,6 +17,7 @@ from src.yield_domain.application.ports import YieldDataPort
 from src.yield_domain.application.dtos import YieldDataPolicy, YieldQueryConfig
 from src.yield_domain.application.errors import YieldWarningSheetMissing
 from src.yield_domain.application.report_cache import reuse_report_value, reuse_source_value
+from src.yield_domain.core.sheet_lot.trace import weekly_lots
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -198,6 +199,15 @@ class YieldAnalysisService:
         except Exception:
             logging.error("YIELD_SOURCE_UNAVAILABLE")
             raise YieldDataLoadError("YIELD_SOURCE_UNAVAILABLE") from None
+
+    @staticmethod
+    def get_weekly_lots(config: AppConfig, *, _db_manager=None, snapshot_signature: str,
+                        analysis_start_date: str, analysis_end_date: str) -> dict[str, list[str]]:
+        """Use the shared receipt population before any defect-specific sampling."""
+        query, policy = YieldAnalysisService._build_panel_request(config, analysis_start_date, analysis_end_date)
+        panel = YieldAnalysisService.get_raw_panel_details(
+            query.model_dump_json(), policy.model_dump_json(), _db_manager, snapshot_signature)
+        return weekly_lots(panel)
 
     @staticmethod
     def get_data_health(

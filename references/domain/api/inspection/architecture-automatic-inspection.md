@@ -11,7 +11,7 @@ API及页面继续读取这些结果，HTTP查询不会触发生产。无需有�
 |---|---|
 | SPC | OOS、OOC、CPK、CPM，以及能力项目的完整Sheet成员快照 |
 | CTQ | OOS、OOC |
-| AOI_TT、AOI_RS | OOS、OOC及趋势评估；RS保留Sheet／Lot身份 |
+| AOI_TT、AOI_RS | OOS、OOC 和趋势评估。两者的超限记录均保留 Sheet／Lot 身份 |
 | Yield | 周趋势与Lot超规，沿用既有业务口径 |
 | Q-Time | ARRAY、OLED、TP全部厂别的快照与告警 |
 | IJP | AA边界、孔内两个区域 |
@@ -20,7 +20,7 @@ API及页面继续读取这些结果，HTTP查询不会触发生产。无需有�
 | IQC寿命 | 启用产品当前的寿命规格点异常。巡检发布工作簿，核验参考日、产品范围、记录数和本次写入时间。随后矩阵预热读取该发布结果。 |
 
 范围包含自动预警看板全部14行，并生产AOI两类趋势及API使用的OOC。
-这不会自动扩展API的返回范围；Yield/AOI趋势、IJP、备件和IQC仍由原展示入口消费。
+原异常明细 API 的事件范围保持不变。Yield 周趋势与 Lot 超规另由[入库追溯 API](../yield_trace/interaction-yield-trace-api.md)消费。正常 Yield 巡检在发布预警后生成追溯用的 Sheet 索引。AOI 趋势、IJP、备件和 IQC 仍由原展示入口消费。
 
 ## 一次执行做什么
 

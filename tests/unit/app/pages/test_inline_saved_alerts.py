@@ -12,12 +12,12 @@ import pytest
 
 @pytest.mark.parametrize("scope,label,service,method,keys", [
     ("spc", "SPC", "SpcReportService", "get_spc_report_data",
-     ["spc_cpk_trend", "spc_cpm_trend", "spc_sheet_oos"]),
-    ("ctq", "CTQ", "CtqReportService", "get_ctq_report_data", ["ctq_sheet_oos"]),
+     ["spc_cpk_trend", "spc_cpm_trend", "spc_oos"]),
+    ("ctq", "CTQ", "CtqReportService", "get_ctq_report_data", ["ctq_oos"]),
     ("aoi_rs", "AOI_RS", "AoiRsReportService", "get_aoi_rs_report_data",
-     ["aoi_rs_sheet_oos", "aoi_rs_trend"]),
+     ["aoi_rs_oos", "aoi_rs_trend"]),
     ("aoi_tt", "AOI_TT", "AoiTtReportService", "get_aoi_tt_report_data",
-     ["aoi_tt_sheet_oos", "aoi_tt_trend"]),
+     ["aoi_tt_oos", "aoi_tt_trend"]),
 ])
 @pytest.mark.parametrize("failure", ["report", "setup"])
 def test_saved_alerts_remain_visible_when_producer_fails(
@@ -45,8 +45,8 @@ def test_saved_alerts_remain_visible_when_producer_fails(
         reads.append(key)
         assert product == "M678" and reference == date(2026, 10, 27)
         return {
-            "state": "alert" if key.endswith("sheet_oos") else "no_data",
-            "alerts": alert.copy() if key.endswith("sheet_oos") else pd.DataFrame(),
+            "state": "alert" if key.endswith("oos") else "no_data",
+            "alerts": alert.copy() if key.endswith("oos") else pd.DataFrame(),
             "records": pd.DataFrame(), "evaluation": pd.DataFrame(),
         }
 
@@ -117,9 +117,9 @@ def test_spc_metric_read_error_does_not_hide_other_saved_alerts(monkeypatch):
     monkeypatch.setattr(alert_results, "read_alert_result", read)
     monkeypatch.setattr(dashboard.st, "error", errors.append)
     monkeypatch.setattr(dashboard, "render_cpm_alert_section", lambda *a, **kw: rendered.append("cpm"))
-    monkeypatch.setattr(dashboard, "render_sheet_oos_alert_center", lambda *a, **kw: rendered.append("sheet"))
+    monkeypatch.setattr(dashboard, "render_oos_alert_center", lambda *a, **kw: rendered.append("sheet"))
     dashboard.render_saved_spc_alerts("M678", reference_date=date(2026, 10, 27))
-    assert reads == ["spc_cpk_trend", "spc_cpm_trend", "spc_sheet_oos"]
+    assert reads == ["spc_cpk_trend", "spc_cpm_trend", "spc_oos"]
     assert rendered == ["cpm", "sheet"]
     assert errors == ["CPK 预警数据暂不可用，请稍后重试。"]
 
@@ -155,12 +155,12 @@ def test_trend_summary_reads_saved_evaluation_after_publication(
 
     monkeypatch.setattr(composition, "build_trend_alert_results", lambda _: SimpleNamespace(publish=publish))
     monkeypatch.setattr(alert_results, "read_alert_result", read)
-    monkeypatch.setattr(dashboard, "render_sheet_oos_alert_center", lambda *a, **kw: None)
-    monkeypatch.setattr(dashboard, f"render_{scope}_sheet_oos_alert_indicator_sections", lambda *a, **kw: None)
+    monkeypatch.setattr(dashboard, "render_oos_alert_center", lambda *a, **kw: None)
+    monkeypatch.setattr(dashboard, f"render_{scope}_oos_alert_indicator_sections", lambda *a, **kw: None)
     monkeypatch.setattr(dashboard.st, "warning", warnings.append)
     monkeypatch.setattr(trend_ui, f"render_{scope}_trend_alerts", lambda *a, **kw: shown.append(kw["evaluation_df"]))
     getattr(dashboard, f"render_saved_{scope}_alerts")("M678", reference_date=date(2026, 10, 27), report=report)
-    assert events == ["publish", f"{scope}_sheet_oos", f"{scope}_trend"]
+    assert events == ["publish", f"{scope}_oos", f"{scope}_trend"]
     assert shown[0] is saved
     assert warnings == (["趋势预警更新失败，请稍后重试。"] if publication_fails else [])
 
@@ -195,10 +195,10 @@ def test_spc_chart_failure_does_not_hide_later_saved_sections(monkeypatch):
     monkeypatch.setattr(dashboard.st, "caption", lambda *a: None)
     monkeypatch.setattr(dashboard, "_alert_charts_signature", lambda *a, **kw: "test")
     monkeypatch.setattr(dashboard, "render_spc_indicator_sections", draw)
-    monkeypatch.setattr(dashboard, "render_sheet_oos_alert_center", lambda *a, **kw: None)
-    monkeypatch.setattr(dashboard, "render_sheet_oos_alert_indicator_sections", lambda *a, **kw: None)
+    monkeypatch.setattr(dashboard, "render_oos_alert_center", lambda *a, **kw: None)
+    monkeypatch.setattr(dashboard, "render_oos_alert_indicator_sections", lambda *a, **kw: None)
     dashboard.render_saved_spc_alerts("M678", reference_date=date(2026, 10, 27), report=report)
-    assert reads == ["spc_cpk_trend", "spc_cpm_trend", "spc_sheet_oos"]
+    assert reads == ["spc_cpk_trend", "spc_cpm_trend", "spc_oos"]
     assert charts == ["cpk"]
     pd.testing.assert_frame_equal(tables[0], capability_alert)
     assert warnings == ["CPK 预警图像暂不可用。"]
@@ -224,14 +224,15 @@ def test_sheet_chart_failure_keeps_saved_summary_and_later_trend(monkeypatch, sc
         raise RuntimeError("private chart diagnostic")
 
     monkeypatch.setattr(alert_results, "read_alert_result", read)
-    monkeypatch.setattr(dashboard, "render_sheet_oos_alert_center", lambda *a, **kw: events.append("sheet table"))
-    monkeypatch.setattr(dashboard, f"render_{scope}_sheet_oos_alert_indicator_sections", draw)
+    monkeypatch.setattr(dashboard, "render_oos_alert_center", lambda *a, **kw: events.append("sheet table"))
+    monkeypatch.setattr(dashboard, f"render_{scope}_oos_alert_indicator_sections", draw)
     monkeypatch.setattr(dashboard.st, "warning", warnings.append)
     if scope != "ctq":
         trend_ui = importlib.import_module(f"app.sections.inline_domain.{scope}.trend_alerts")
         monkeypatch.setattr(trend_ui, f"render_{scope}_trend_alerts", lambda *a, **kw: events.append("trend table"))
     getattr(dashboard, f"render_saved_{scope}_alerts")("M678", reference_date=date(2026, 10, 27), report=report)
-    assert events == [f"{scope}_sheet_oos", "sheet table", "chart"] + (
+    assert events == [f"{scope}_oos", "sheet table", "chart"] + (
         [] if scope == "ctq" else [f"{scope}_trend", "trend table"]
     )
-    assert warnings == ["单片异常预警图像暂不可用。"]
+    label = "Sheet 与 Lot 超规" if scope in {"aoi_rs", "aoi_tt"} else "单片异常"
+    assert warnings == [f"{label}预警图像暂不可用。"]

@@ -5,8 +5,8 @@ async page => {
   await page.setViewportSize({ width: 1365, height: 1000 });
   await page.goto('http://localhost:8521');
   const table = page.locator('.st-key-iqc_lifetime_manual_results').getByTestId('stDataFrame');
-  await page.getByRole('combobox', { name: '批次号', exact: true }).waitFor({ timeout: 60000 });
-  await page.getByRole('combobox', { name: '批次号', exact: true }).click();
+  await page.getByRole('combobox', { name: '蒸镀批次', exact: true }).waitFor({ timeout: 60000 });
+  await page.getByRole('combobox', { name: '蒸镀批次', exact: true }).click();
   await page.getByRole('option', { name: '未填写批次', exact: true }).click();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '查询', exact: true }).click();

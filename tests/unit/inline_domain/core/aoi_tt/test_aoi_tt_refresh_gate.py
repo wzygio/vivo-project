@@ -1,7 +1,7 @@
 """AOI_TT core 刷新门控测试：scope 门控 missing 首写 → unchanged 不写 → revision 重写。
 
-与 SPC/CTQ 共用 ``persist_sheet_oos_decoration`` 门控（参照
-``tests/unit/inline_domain/core/shared/test_sheet_oos_refresh.py`` 模式），
+与 SPC/CTQ 共用 ``persist_alert_ledger`` 门控（参照
+``tests/unit/inline_domain/core/shared/test_alert_ledger_refresh.py`` 模式），
 全部使用 tmp_path 临时工作簿，不触碰真实 resources/。
 """
 
@@ -12,9 +12,9 @@ import pandas as pd
 
 from src.inline_domain.application.aoi_tt.decoration_service import prepare_aoi_tt_decoration
 from src.inline_domain.infrastructure.shared import (
-    sheet_oos_decoration_repository as sheet_oos_decoration,
+    alert_ledger_repository as oos_decoration,
 )
-from src.inline_domain.core.shared.sheet_oos_decoration import REFRESH_META_SHEET_NAME
+from src.inline_domain.core.shared.oos_decoration import REFRESH_META_SHEET_NAME
 
 NOW = datetime(2026, 8, 18, 12, 0, 0)
 
@@ -45,13 +45,13 @@ def _spec_df() -> pd.DataFrame:
 def _spy_writes(monkeypatch) -> list[tuple[str, ...]]:
     """拦截共享层 replace_workbook_sheets，记录每次写入的 sheet 名并继续真实写入。"""
     write_calls: list[tuple[str, ...]] = []
-    real_replace = sheet_oos_decoration.replace_workbook_sheets
+    real_replace = oos_decoration.replace_workbook_sheets
 
     def spy(path, sheets):
         write_calls.append(tuple(sheets.keys()))
         return real_replace(path, sheets)
 
-    monkeypatch.setattr(sheet_oos_decoration, "replace_workbook_sheets", spy)
+    monkeypatch.setattr(oos_decoration, "replace_workbook_sheets", spy)
     return write_calls
 
 
@@ -66,7 +66,7 @@ def test_prepare_aoi_tt_decoration_scope_gates_workbook_writes(
         _tt_details_df(), _spec_df(), tmp_path, "M678", now=NOW, **kwargs
     )
     assert write_calls == [("M678", "M678__flags", REFRESH_META_SHEET_NAME)]
-    assert first.decoration_df["flag"].tolist() == [True]
+    assert first.decoration_df.set_index("chart_kind")["flag"].to_dict() == {"sheet": True, "lot": True}
 
     # 未变化且 TTL 未到 → 不写文件，但仍返回 merge 结果
     second = prepare_aoi_tt_decoration(
@@ -74,7 +74,7 @@ def test_prepare_aoi_tt_decoration_scope_gates_workbook_writes(
         now=NOW + timedelta(hours=1), **kwargs
     )
     assert len(write_calls) == 1
-    assert second.decoration_df["flag"].tolist() == [True]
+    assert second.decoration_df.set_index("chart_kind")["flag"].to_dict() == {"sheet": True, "lot": True}
 
     # revision 变化（距上次仅 1h，TTL 未到）→ 立即重写
     prepare_aoi_tt_decoration(
@@ -123,7 +123,7 @@ def test_prepare_aoi_tt_decoration_migrates_legacy_product_sheet_flags(
         ]
     )
     legacy.to_excel(
-        tmp_path / "aoi_tt_sheet_oos_decoration.xlsx",
+        tmp_path / "aoi_tt_oos_decoration.xlsx",
         sheet_name="M678",
         index=False,
         engine="openpyxl",
@@ -140,8 +140,8 @@ def test_prepare_aoi_tt_decoration_migrates_legacy_product_sheet_flags(
         now=NOW,
     )
 
-    assert result.decoration_df["flag"].tolist() == [False]
-    decisions = sheet_oos_decoration.load_sheet_oos_decisions(
-        tmp_path, "aoi_tt_sheet_oos_decoration.xlsx", "M678"
+    assert result.decoration_df.set_index("chart_kind")["flag"].to_dict() == {"sheet": False, "lot": True}
+    decisions = oos_decoration.load_alert_decisions(
+        tmp_path, "aoi_tt_oos_decoration.xlsx", "M678"
     )
     assert decisions["flag"].tolist().count(False) == 1

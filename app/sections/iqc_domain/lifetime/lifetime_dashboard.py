@@ -14,7 +14,7 @@ from app.sections.iqc_domain.lifetime.ledger_admin import render_lifetime_ledger
 from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
 from src.iqc_domain.composition import build_lifetime_alert_store, build_lifetime_service, load_lifetime_specs
 from src.iqc_domain.core.lifetime.alerts import LIFETIME_THRESHOLD, evaluate_lifetime_specs
-from src.iqc_domain.core.lifetime.lifetime import filter_report
+from src.iqc_domain.core.lifetime.lifetime import BATCH_COLUMN, filter_report
 from src.shared_kernel.config import ConfigLoader
 
 logger = logging.getLogger(__name__)
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 @st.cache_data(ttl=ConfigLoader.get_cache_ttl_seconds(), max_entries=1, show_spinner=False)
 def fetch_report_payload(enabled_products: tuple[str, ...] | None = None,
                          numbering_version: tuple[str, int, int] | None = None) -> pd.DataFrame:
-    """Cache anonymous public facts including JNCD. Failed reads are never cached."""
+    """Cache anonymous public facts with the 蒸镀批次 header. Failed reads are never cached."""
     service = (build_lifetime_service() if enabled_products is None
                else build_lifetime_service(enabled_products=enabled_products))
     return service.get_report()
@@ -53,7 +53,7 @@ def _render_filters(
                                'iqc_lifetime_statuses')
         with batch_column:
             scope = filter_report(scope, [], [], statuses)
-            batches = _select('批次号', sorted(scope['批次号'].unique().tolist()),
+            batches = _select(BATCH_COLUMN, sorted(scope[BATCH_COLUMN].unique().tolist()),
                               'iqc_lifetime_batches')
         submitted = st.button('查询', type='primary', key='iqc_lifetime_query')
     applied_key = 'iqc_lifetime_submitted_filters'
@@ -68,7 +68,7 @@ def _render_filters(
     scope = filter_report(frame, products, [])
     statuses = [value for value in statuses if value in scope['产品状态'].dropna().unique()]
     scope = filter_report(scope, [], [], statuses)
-    batches = [value for value in batches if value in scope['批次号'].unique()]
+    batches = [value for value in batches if value in scope[BATCH_COLUMN].unique()]
     st.session_state[applied_key] = (products, batches, statuses)
     if draft != (products, batches, statuses):
         st.caption('筛选条件已修改，当前仍展示上次查询结果；点击“查询”更新。')
@@ -78,7 +78,7 @@ def _render_filters(
 def _render_trends(frame: pd.DataFrame, specs: dict[tuple[str, str], float]) -> None:
     st.subheader('寿命数据曲线图')
     for index, ((product, batch), scope) in enumerate(
-        frame.groupby(['产品型号', '批次号'], sort=True)
+        frame.groupby(['产品型号', BATCH_COLUMN], sort=True)
     ):
         with st.expander(f'{product} · {batch}', expanded=True):
             evaluations = evaluate_lifetime_specs(scope, specs)
@@ -189,7 +189,7 @@ def render_lifetime_interaction(
     if selected.empty:
         st.info('没有符合筛选条件的寿命测试记录，请调整筛选条件或稍后刷新。')
         return
-    st.caption('样品按产品型号、批次号和测试画面分别编号。新样品在首次巡检发布前显示临时编号。衰减值按比例展示。')
+    st.caption(f'样品按产品型号、{BATCH_COLUMN}和测试画面分别编号。新样品在首次巡检发布前显示临时编号。衰减值按比例展示。')
     with st.container(key='iqc_lifetime_manual_results'):
         _render_trends(selected, specs)
         _render_details(selected)

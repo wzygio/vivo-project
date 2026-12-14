@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from app.sections.inline_domain.aoi_tt.aoi_tt_dashboard import (
-    render_aoi_tt_indicator_sections, render_aoi_tt_sheet_oos_alert_indicator_sections,
+    render_aoi_tt_indicator_sections, render_aoi_tt_oos_alert_indicator_sections,
 )
 from app.sections.inline_domain.aoi_tt.trend_alerts import render_aoi_tt_trend_alerts
 from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportViewModel
@@ -54,7 +54,7 @@ else:
         render_aoi_tt_indicator_sections(
             tt_details_df=selected, spec_df=pd.DataFrame(), indicators_df=selected_indicators, end_date=reference,
         )
-        render_aoi_tt_sheet_oos_alert_indicator_sections(
+        render_aoi_tt_oos_alert_indicator_sections(
             pd.DataFrame([{"厂别": "ARRAY", "站点": "11620", "TT名称": "TDSUM"}]),
             tt_details_df=details, spec_df=pd.DataFrame(), indicators_df=indicators, end_date=reference,
         )

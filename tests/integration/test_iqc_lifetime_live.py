@@ -46,7 +46,7 @@ def test_live_lifetime_public_report_matches_source():
     assert all(value not in public_text for value in raw.panel_id.unique()), 'Identity leak'
     for identity, source in raw.groupby(['product_group', 'date_key', 'bu']):
         product, batch, screen = identity
-        group = actual.loc[actual['产品型号'].eq(product) & actual['批次号'].eq(batch)
+        group = actual.loc[actual['产品型号'].eq(product) & actual['蒸镀批次'].eq(batch)
                            & actual['测试画面'].eq(screen)]
         identities = source[['product_group', 'date_key', 'bu', 'panel_id']].drop_duplicates().sort_values('panel_id')
         numbers = build_lifetime_alert_store().sample_numbers(identities)

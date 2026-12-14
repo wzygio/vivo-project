@@ -16,7 +16,8 @@ from src.shared_kernel.config import ConfigLoader
 @pytest.mark.parametrize("step_id", ["11620", "11629"])
 def test_matrix_tt_details_follow_workbook_station_classification(monkeypatch, tmp_path, step_id):
     names = ["CD1", "OVL1_X", "SE_L1T", "4PP_Rs", "PPA_X", "TDSUM", "DSUM_L", "DSUM_O"]
-    expected = set(names) if step_id == "11620" else set()
+    # PPA belongs to SPC, including at a TT station.
+    expected = set(names) - {"PPA_X"} if step_id == "11620" else set()
     frame = pd.DataFrame([
         dict(factory="ARRAY", prod_code="M678", step_id=step_id, tt_name=name,
              sheet_id=f"S{index}", start_time="2026-08-20 10:00:00", tt_qty=5, usl=3, flag=False)
@@ -39,7 +40,7 @@ def test_matrix_tt_details_follow_workbook_station_classification(monkeypatch, t
     monkeypatch.setattr(ConfigLoader, "get_inline_data_exclusion", lambda: None)
     monkeypatch.setattr(pd, "read_excel", tracked_read)
 
-    result = alert_matrix_detail._load_sheet_oos_alerts_display(
+    result = alert_matrix_detail._load_oos_alerts_display(
         "aoi_tt", "M678", date(2026, 8, 25),
     )
 
@@ -47,7 +48,7 @@ def test_matrix_tt_details_follow_workbook_station_classification(monkeypatch, t
     assert len(result) == len(expected)
     assert "flag" not in result.columns
     # The report consumer obtains the exact same saved selection from the shared cache.
-    report_result = alert_results.read_alert_result("aoi_tt_sheet_oos", "M678", date(2026, 8, 25))
+    report_result = alert_results.read_alert_result("aoi_tt_oos", "M678", date(2026, 8, 25))
     pd.testing.assert_frame_equal(result, report_result["alerts"])
     assert len(reads) == 1
     assert Path(reads[0][0][0]) == path.resolve()

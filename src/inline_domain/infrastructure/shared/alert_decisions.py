@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.inline_domain.core.shared.sheet_oos_decoration import (
+from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_ledger
+from src.inline_domain.core.shared.oos_decoration import (
     _normalize_flag_action, _normalize_key_columns, get_decision_sheet_name,
 )
 from src.shared_kernel.core.decoration_flags import parse_decoration_flag
@@ -13,7 +14,7 @@ from src.shared_kernel.utils.excel_tools import read_workbook_sheets, replace_wo
 
 
 def normalize_decision_keys(frame: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
-    result = _normalize_key_columns(frame, keys)
+    result = _normalize_key_columns(normalize_tt_ledger(frame, keys), keys)
     if "target_date" in keys:
         result["target_date"] = result["target_date"].map(lambda value: pd.Timestamp(value).date().isoformat())
     return result
@@ -23,6 +24,7 @@ def decision_rows(frames: dict, product: str, keys: list[str], default: bool) ->
     columns = [*keys, "flag"]
     ledger = frames.get(get_decision_sheet_name(product), pd.DataFrame(columns=columns))
     detail = frames.get(product, pd.DataFrame(columns=columns)).copy()
+    detail = normalize_tt_ledger(detail, keys)
     if "Flag" in detail and "flag" not in detail:
         detail = detail.rename(columns={"Flag": "flag"})
     if not detail.empty and set(keys) - set(detail):
@@ -46,7 +48,7 @@ class AlertDecisionWorkbook:
         frames = read_workbook_sheets(self.path, preserve_text=True)
         ledger = decision_rows(frames, product, self.keys, self.default)
         revision = decision_revision(f"{self.path.name}/{product}", ledger, self.keys)
-        return {"决策台账": ledger, "当前明细": frames.get(product, pd.DataFrame()),
+        return {"决策台账": ledger, "当前明细": normalize_tt_ledger(frames.get(product, pd.DataFrame()), self.keys),
                 VERSION_SHEET: pd.DataFrame({"revision": [revision]})}
 
     def update(self, product: str, uploaded: pd.DataFrame, *, revision: str | None = None) -> bool:

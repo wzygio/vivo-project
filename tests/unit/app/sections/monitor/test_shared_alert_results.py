@@ -24,7 +24,7 @@ def saved_spc(tmp_path, monkeypatch):
 
 def test_saved_spc_policy_and_public_table_share_one_consumer(saved_spc):
     from app.sections.shared.alert_results import read_alert_result
-    result = read_alert_result('spc_sheet_oos', 'M678', date(2026, 10, 27))
+    result = read_alert_result('spc_oos', 'M678', date(2026, 10, 27))
     assert result['state'] == 'alert'
     assert result['alerts']['Sheet ID'].tolist() == ['S2']
     assert result['alert_factories'] == ['ARRAY']
@@ -35,15 +35,15 @@ def test_saved_spc_policy_and_public_table_share_one_consumer(saved_spc):
 def test_file_and_policy_changes_invalidate_result(saved_spc, monkeypatch):
     from app.sections.shared.alert_results import read_alert_result, alert_result_signature
     day = date(2026, 10, 27)
-    before = alert_result_signature('spc_sheet_oos', 'M678', day)
+    before = alert_result_signature('spc_oos', 'M678', day)
     monkeypatch.setattr(ConfigLoader, 'get_spc_sheet_oos_alert_param_exclusions', lambda: [])
-    assert before != alert_result_signature('spc_sheet_oos', 'M678', day)
-    assert len(read_alert_result('spc_sheet_oos', 'M678', day)['alerts']) == 2
+    assert before != alert_result_signature('spc_oos', 'M678', day)
+    assert len(read_alert_result('spc_oos', 'M678', day)['alerts']) == 2
     frame = pd.read_excel(saved_spc, sheet_name='M678').iloc[:0]
     frame.to_excel(saved_spc, sheet_name='M678', index=False)
-    assert read_alert_result('spc_sheet_oos', 'M678', day)['state'] == 'ok'
+    assert read_alert_result('spc_oos', 'M678', day)['state'] == 'ok'
     saved_spc.unlink()
-    assert read_alert_result('spc_sheet_oos', 'M678', day)['state'] == 'no_data'
+    assert read_alert_result('spc_oos', 'M678', day)['state'] == 'no_data'
 
 
 def test_two_callers_share_selection_cache_and_receive_safe_copies(saved_spc, monkeypatch):
@@ -56,9 +56,9 @@ def test_two_callers_share_selection_cache_and_receive_safe_copies(saved_spc, mo
         return actual(*args)
     monkeypatch.setattr(saved, '_read_inline', read)
     day = date(2026, 10, 27)
-    first = saved.read_alert_result('spc_sheet_oos', 'M678', day)
+    first = saved.read_alert_result('spc_oos', 'M678', day)
     first['alerts'].loc[:, '参数名称'] = 'changed'
-    second = saved.read_alert_result('spc_sheet_oos', 'M678', day)
+    second = saved.read_alert_result('spc_oos', 'M678', day)
     assert calls and len(calls) == 1
     assert second['alerts']['参数名称'].tolist() == ['CD']
 
@@ -69,32 +69,32 @@ def test_matrix_state_and_details_use_common_saved_selection(saved_spc, monkeypa
     from app.sections.inline_domain.monitor import alert_matrix_detail as details
     day = date(2026, 10, 27)
     context = AlertMatrixContext(day, alert_result_loader=read_alert_result)
-    row = next(item for item in MATRIX_ROWS if item.row_key == 'spc_sheet_oos')
+    row = next(item for item in MATRIX_ROWS if item.row_key == 'spc_oos')
     assert row.evaluator('M678', context)['state'] == 'alert'
     def unavailable(*args):
         raise RuntimeError('charts unavailable')
     monkeypatch.setattr(details, '_load_spc_view', unavailable)
     monkeypatch.setattr(details, '_resolve_db_manager', lambda _: object())
     monkeypatch.setattr(details, '_report_end_date', lambda: day)
-    bundle = details.build_default_detail_loaders()['spc_sheet_oos']('M678', day)
+    bundle = details.build_default_detail_loaders()['spc_oos']('M678', day)
     assert bundle['alerts_df']['Sheet ID'].tolist() == ['S2']
     assert bundle['chart_unavailable'] is True
 
 
 def test_changed_detail_is_committed_before_ttl(tmp_path):
     from datetime import datetime, timedelta
-    from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import persist_sheet_oos_decoration_outcome
+    from src.inline_domain.infrastructure.shared.alert_ledger_repository import persist_alert_ledger_outcome
     frame = pd.DataFrame([dict(factory='ARRAY', prod_code='M678', step_id='100', param_name='CD',
         sheet_id='S1', sheet_start_time='2026-10-20', sheet_max=11, sheet_min=5,
         sheet_mean=8, usl=10, lsl=2, oos_type='USL')])
     args = dict(scope='spc', prod_code='M678', product_revision='same', decision_signature='same')
     now = datetime(2026, 10, 27, 10)
-    first = persist_sheet_oos_decoration_outcome(tmp_path, frame, sheet_name='M678', now=now, **args)
+    first = persist_alert_ledger_outcome(tmp_path, frame, sheet_name='M678', now=now, **args)
     changed = frame.assign(sheet_max=20)
-    second = persist_sheet_oos_decoration_outcome(tmp_path, changed, sheet_name='M678', now=now + timedelta(minutes=1), **args)
+    second = persist_alert_ledger_outcome(tmp_path, changed, sheet_name='M678', now=now + timedelta(minutes=1), **args)
     assert first.refresh_decision.should_write and second.refresh_decision.should_write
     assert second.refresh_decision.reason == 'detail_changed'
-    assert pd.read_excel(tmp_path / 'spc_sheet_oos_decoration.xlsx', sheet_name='M678')['sheet_max'].tolist() == [20]
+    assert pd.read_excel(tmp_path / 'spc_oos_decoration.xlsx', sheet_name='M678')['sheet_max'].tolist() == [20]
 
 
 def test_qtime_saved_table_precedes_optional_chart_failure(monkeypatch):

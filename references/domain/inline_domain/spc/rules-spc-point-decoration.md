@@ -43,17 +43,17 @@ spc:
 
 ### 1.2 人工决策与工作簿
 
-工作簿位置由 `config/global.yaml` 的 `resources.inline_domain.files.spc_sheet_oos_decoration` 配置，经现有资源解析器读取；核验时为 `resources/inline_domain/spc/spc_sheet_oos_decoration.xlsx`。工作簿内：
+工作簿位置由 `config/global.yaml` 的 `resources.inline_domain.files.spc_oos_decoration` 配置，经现有资源解析器读取；核验时为 `resources/inline_domain/spc/spc_oos_decoration.xlsx`。工作簿内：
 
 - 产品同名 sheet（如 `M678`）是自动生成的超规明细及有效 `flag`。
 - `<产品>__flags`（如 `M678__flags`）保存人工决策，是修饰时读取的决策来源。
-- `__refresh_meta__` 保存刷新元数据。通用明细刷新与台账持久化规则见 [Sheet OOS 机制](../shared/rules-sheet-oos-decoration.md)。
+- `__refresh_meta__` 保存刷新元数据。通用明细刷新与台账持久化规则见 [Sheet OOS 机制](../shared/rules-inline-alert-decoration.md)。
 
 人工决策按 `prod_code + step_id + param_name + sheet_id` 四列匹配，该组合下全部点位共用一个决策；`factory`、时间和点位名称不参与决策键。决策直接关联点位，不要求该组合当前仍在超规明细中。规格则按 `prod_code + step_id + param_name` 关联。
 
 SPC 的 `True` 允许自动修饰，`False` 保留进入修饰前的值，`Delete` 从报表点位中排除匹配的 Sheet。无匹配决策或空 flag 时默认允许修饰。同键旧决策重复时执行端取最后一条。
 
-下载包含当前明细与独立决策台账，上传只更新决策台账，再经原修饰链路重算。人工决定是否允许修饰，不直接填写替换测量值；替换值由下面的稳定哈希规则确定。
+SPC 管理员控制台按预警类型下载整本工作簿，保留各产品的当前明细与独立决策台账。该下载操作不写回台账。人工决定是否允许修饰，替换值由下面的稳定哈希规则确定。
 
 ## 2. 修饰区间与动作
 
@@ -125,9 +125,9 @@ margin = (0.05 + h × 0.10) × span
 
 ConfigLoader 解析为 `(central_fraction, start_date, resolved_end_date)` 的原生元组；Application 传给纯 Core 规则。该元组进入 SPC 报表、共享特征、Monitor SPC 计算及实时监控来源签名，避免比例、日期或 `today` 变化后复用旧数据。
 
-规则入口：[core/spc/spc_point_decoration.py](../../../../src/inline_domain/core/spc/spc_point_decoration.py) 拥有 `SpcPointDecorationPolicy`、`apply_spc_point_decoration()` 和专用中央区间阶段，明确先执行传统截回再执行专用规则。`core/shared/sheet_oos_decoration.py` 提供通用点位规格与决策关联、布尔规范化、双边/单边跨度和稳定截回能力，不包含 SPC 日期或中央区间规则。共享和 SPC 点位规则版本进入报表、共享特征与 Monitor 来源缓存签名；更新规则触发派生结果重算，不要求改写原始测量快照。
+规则入口：[core/spc/spc_point_decoration.py](../../../../src/inline_domain/core/spc/spc_point_decoration.py) 拥有 `SpcPointDecorationPolicy`、`apply_spc_point_decoration()` 和专用中央区间阶段，明确先执行传统截回再执行专用规则。`core/shared/oos_decoration.py` 提供通用点位规格与决策关联、布尔规范化、双边/单边跨度和稳定截回能力，不包含 SPC 日期或中央区间规则。共享和 SPC 点位规则版本进入报表、共享特征与 Monitor 来源缓存签名；更新规则触发派生结果重算，不要求改写原始测量快照。
 
-Application 入口仍为 `application/shared/sheet_oos_decoration_service.py`、`application/shared/decorated_data.py`、`application/spc/spc_service.py`，SPC/Monitor 共用同一规则入口；`core/spc/spc_calculator.py` 继续只计算传入的最终修饰样本，不读取修饰配置。
+Application 入口仍为 `application/shared/oos_decoration_service.py`、`application/shared/decorated_data.py`、`application/spc/spc_service.py`，SPC/Monitor 共用同一规则入口；`core/spc/spc_calculator.py` 继续只计算传入的最终修饰样本，不读取修饰配置。
 
 验证入口：`test_spc_point_band.py` 覆盖传统输出作为专用 margin 哈希输入的执行顺序、中央区间、日期首尾、False/旧 Delete、无效规格、单边缺列、100%目标保留传统输出、稳定性、源数据不变，以及 Sheet 特征与 CPK/CPM 使用相同点位；`test_spc_single_sided_decoration.py` 覆盖 `2120A` 的共享与 SPC 两阶段修饰、USL/LSL 单边方向、负规格限、零跨度、人工决策、无匹配规格及特征重算；`test_spc_point_policy_cache.py` 覆盖比例、日期和规则版本变化穿透两级报表缓存及 Monitor 来源签名。
 

@@ -23,7 +23,7 @@ from app.components.indicator_cache import (
     get_indicator_product_revision,
 )
 
-PRODUCT_CACHE_INDICATORS = ("ctq_sheet_oos",)
+PRODUCT_CACHE_INDICATORS = ("ctq_oos",)
 
 from app.components.page_header import (
     extract_cached_funcs,
@@ -46,8 +46,8 @@ from src.inline_domain.application.shared.decision_signature import get_scope_de
 from src.inline_domain.composition import build_ctq_repository, refresh_raw_measurements
 from src.inline_domain.infrastructure.shared.outlier_filter_rules import outlier_filter_input_signature
 from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
-from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
-    SheetOosDecorationReadError,
+from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
+    AlertLedgerReadError,
 )
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
@@ -101,10 +101,10 @@ query_config = SpcQueryConfig(
 
 # Phase 4 门控：共享产品 revision + 两阶段决策签名进入 L2 缓存键；
 # 决策表读取失败时显式失败（不降级为空决策）。
-product_revision = get_indicator_product_revision("ctq_sheet_oos", current_product)
+product_revision = get_indicator_product_revision("ctq_oos", current_product)
 try:
     decision_signature = get_scope_decision_signature("ctq", current_product)
-except SheetOosDecorationReadError:
+except AlertLedgerReadError:
     logging.getLogger(__name__).exception("CTQ report inputs could not be read")
     st.error(
         "CTQ 数据读取失败，请稍后重试。"

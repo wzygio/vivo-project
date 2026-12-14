@@ -1,7 +1,7 @@
 """自动预警矩阵集成测试（计划 Phase 3.4）。
 
 多产品模拟数据（tmp 工作簿 + fake yield/qtime 数据源）下，矩阵单元格状态
-与直接调用各单域判据（build_sheet_oos_alerts / build_weekly_cpk_alerts /
+与直接调用各单域判据（build_limit_alerts / build_weekly_cpk_alerts /
 compute_lot_oos_records / get_dashboard_alert_records / qtime timekey 过滤）
 的结果一致；且矩阵构建全程只读（工作簿字节与 mtime 不变）。
 """
@@ -20,17 +20,15 @@ from app.sections.inline_domain.monitor.alert_matrix_service import (
     AlertMatrixContext,
     build_alert_matrix_payload,
 )
-from src.inline_domain.application.shared.decorated_data import (
-    SCOPE_DECORATION_FILE_NAME,
-)
+from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
 from src.inline_domain.application.monitor.excel_alarm_reader import ExcelAlarmReader
 from src.inline_domain.infrastructure.monitor.excel_alarm_store import ExcelAlarmStore
-from src.inline_domain.core.shared.sheet_oos_alerts import (
-    build_sheet_oos_alerts,
+from src.inline_domain.core.shared.limit_alerts import (
+    build_limit_alerts,
     previous_iso_week_range,
 )
-from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
-    load_sheet_oos_decoration,
+from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
+    load_alert_ledger,
 )
 from yield_domain.application.alert_service import AlertService
 from shared_kernel.data_health import attach_data_health, make_data_health
@@ -46,7 +44,7 @@ def _write_scope_workbook(
     resource_dir: Path, scope: str, rows_by_sheet: dict[str, list[dict]]
 ) -> Path:
     resource_dir.mkdir(parents=True, exist_ok=True)
-    workbook_path = resource_dir / SCOPE_DECORATION_FILE_NAME[scope]
+    workbook_path = resource_dir / OOS_WORKBOOK_NAMES[scope]
     with pd.ExcelWriter(workbook_path, engine="openpyxl") as writer:
         for sheet_name, rows in rows_by_sheet.items():
             pd.DataFrame(rows).to_excel(writer, index=False, sheet_name=sheet_name)
@@ -189,21 +187,21 @@ def test_matrix_cells_match_per_domain_criteria(tmp_path: Path) -> None:
     payload = build_alert_matrix_payload(products=PRODUCTS, context=context)
     cells = payload["cells"]
 
-    # --- spc 单片异常：直接判据 = load + build_sheet_oos_alerts 非空 ---
+    # --- spc 单片异常：直接判据 = load + build_limit_alerts 非空 ---
     for prod in PRODUCTS:
-        decoration_df = load_sheet_oos_decoration(
-            resource_dir, file_name=SCOPE_DECORATION_FILE_NAME["spc"], sheet_name=prod
+        decoration_df = load_alert_ledger(
+            resource_dir, file_name=OOS_WORKBOOK_NAMES["spc"], sheet_name=prod
         )
         expected = (
             "alert"
-            if not build_sheet_oos_alerts(
+            if not build_limit_alerts(
                 decoration_df,
                 time_column="sheet_start_time",
                 reference_date=REFERENCE_DATE,
             ).empty
             else "ok"
         )
-        assert cells[("spc_sheet_oos", prod)]["state"] == expected, prod
+        assert cells[("spc_oos", prod)]["state"] == expected, prod
 
     # --- spc 趋势波动：直接判据 = build_weekly_cpk_alerts 非空 ---
     cpk_by_prod = {"M678": _capability_df("M678", 1.10), "Z571": _capability_df("Z571", 1.50)}
@@ -266,13 +264,13 @@ def test_matrix_degrades_missing_product_without_blocking_others(tmp_path: Path)
     payload = build_alert_matrix_payload(products=PRODUCTS, context=context)
     cells = payload["cells"]
 
-    assert cells[("spc_sheet_oos", "M678")]["state"] == "alert"
+    assert cells[("spc_oos", "M678")]["state"] == "alert"
     for row in payload["rows"]:
         if row['row_key'] in ('ijp_aa_oos', 'ijp_hole_oos', 'parts_oos', 'iqc_evaporation_ng', 'iqc_lifetime_oos'):
             assert cells[(row['row_key'], 'Z571')]['state'] == 'error'
             continue
         assert cells[(row["row_key"], "Z571")]["state"] in {"no_data", "ok"}, row["row_key"]
-    assert cells[("spc_sheet_oos", "Z571")]["state"] == "no_data"
+    assert cells[("spc_oos", "Z571")]["state"] == "no_data"
     assert len(cells) == len(payload["rows"]) * len(PRODUCTS)
 
 
@@ -291,7 +289,7 @@ def test_existing_ppa_workbooks_alert_only_in_spc_matrix_row(tmp_path, mixed_tt)
         sheet_id="S1", start_time="2026-09-08", tt_qty=10, usl=5, flag=False,
     )]
     if mixed_tt:
-        rows.append({**rows[0], "tt_name": "TDSUM", "flag": True})
+        rows.append({**rows[0], "step_id": "11620", "tt_name": "TDSUM", "flag": True})
     pd.DataFrame(rows).to_excel(tt_path, sheet_name=product, index=False)
     before = {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in (spc_path, tt_path)}
     reader = ExcelAlarmReader(ExcelAlarmStore({"spc": spc_path, "aoi_tt": tt_path}))
@@ -299,8 +297,8 @@ def test_existing_ppa_workbooks_alert_only_in_spc_matrix_row(tmp_path, mixed_tt)
         reference_date=date(2026, 9, 14),
         oos_product_loader=lambda scope, prod, _directory: reader.read_product(scope, prod),
     )
-    spc = MATRIX_ROW_MAP["spc_sheet_oos"].evaluator(product, context)
-    tt = MATRIX_ROW_MAP["aoi_tt_sheet_oos"].evaluator(product, context)
+    spc = MATRIX_ROW_MAP["spc_oos"].evaluator(product, context)
+    tt = MATRIX_ROW_MAP["aoi_tt_oos"].evaluator(product, context)
 
     assert spc["state"] == "alert"
     assert tt["state"] == ("ok" if mixed_tt else "no_data")

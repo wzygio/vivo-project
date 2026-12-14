@@ -32,7 +32,10 @@ def save(path: Path, value: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f'.{path.name}.{uuid4().hex}.tmp')
     try:
-        temporary.write_text(json.dumps(value, ensure_ascii=True, indent=2), encoding='utf-8')
+        with temporary.open('w', encoding='utf-8') as stream:
+            json.dump(value, stream, ensure_ascii=True, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
         for attempt in range(20):
             try:
                 os.replace(temporary, path)
@@ -247,20 +250,42 @@ def install_startup(profile: Path) -> Path:
     return link
 
 
-def start(profile: Path, startup: bool) -> dict:
-    config = load_profile(profile)
-    if STATE.exists():
-        previous = json.loads(STATE.read_text(encoding='utf-8'))
-        if same_process(previous['supervisor']):
-            if (previous['project_root'] != str(ROOT) or previous['port'] != config['port']
-                    or previous['host'] != config['host'] or previous['status'] == 'stopped'):
-                raise RuntimeError('A different host identity is already active')
-            return {'status': 'already_running', 'port': config['port'], 'ready': health(config['port'])}
+def check_port_available(config: dict) -> None:
     # Refuse to touch a port owned by another application.
     with socket.socket() as reservation:
         if os.name == 'nt':
             reservation.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         reservation.bind((config['host'], config['port']))
+
+
+def previous_state(config: dict) -> dict | None:
+    """Recover only unreadable runtime JSON, never deployment credentials or live hosts."""
+    if not STATE.exists():
+        return None
+    try:
+        return json.loads(STATE.read_text(encoding='utf-8'))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        # An interrupted disk write can leave a zero-filled file. Recheck under
+        # the supervisor's lifetime lock before discarding any process evidence.
+        with host_lock():
+            try:
+                return json.loads(STATE.read_text(encoding='utf-8'))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                check_port_available(config)
+                STATE.unlink()
+                logging.warning('Discarded unreadable service.json after host and port checks')
+                return None
+
+
+def start(profile: Path, startup: bool) -> dict:
+    config = load_profile(profile)
+    previous = previous_state(config)
+    if previous is not None and same_process(previous['supervisor']):
+        if (previous['project_root'] != str(ROOT) or previous['port'] != config['port']
+                or previous['host'] != config['host'] or previous['status'] == 'stopped'):
+            raise RuntimeError('A different host identity is already active')
+        return {'status': 'already_running', 'port': config['port'], 'ready': health(config['port'])}
+    check_port_available(config)
     launch_id = uuid4().hex
     LOGS.mkdir(parents=True, exist_ok=True)
     intent_path = LOGS / f'launch-{launch_id}.json'
@@ -329,8 +354,8 @@ def restart(profile: Path) -> dict:
     # Separate from the supervisor's lifetime lock. Concurrent one-click
     # restarts must not stop a replacement that another restart just created.
     with host_lock('restart.lock'):
-        if STATE.exists():
-            previous = json.loads(STATE.read_text(encoding='utf-8'))
+        previous = previous_state(config)
+        if previous is not None:
             if (Path(previous['project_root']).resolve() != ROOT.resolve()
                     or any(previous.get(name) != config[name] for name in ('host', 'port'))):
                 raise RuntimeError('Existing deployment identity does not match this restart')

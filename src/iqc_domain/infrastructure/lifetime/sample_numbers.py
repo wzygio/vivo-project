@@ -10,7 +10,7 @@ from secrets import token_hex
 
 import pandas as pd
 
-from src.iqc_domain.core.lifetime.lifetime import GROUP_COLUMNS
+from src.iqc_domain.core.lifetime.lifetime import GROUP_COLUMNS, normalize_batch_header
 from src.iqc_domain.core.lifetime.alerts import normalize_lifetime_ledger
 from src.shared_kernel.infrastructure.alert_workbook import write_locked_workbook
 from src.shared_kernel.infrastructure.file_lock import publication_lock
@@ -29,7 +29,7 @@ def lifetime_sample_numbers(path: Path, identities: pd.DataFrame, *, persist: bo
         sheets = read_workbook_sheets(path, preserve_text=True) if path.exists() else {}
         if (NUMBER_SHEET in sheets) != (KEY_SHEET in sheets):
             raise ValueError('LIFETIME_SAMPLE_REGISTRY_INCOMPLETE')
-        registry = sheets.get(NUMBER_SHEET, pd.DataFrame(columns=NUMBER_COLUMNS))
+        registry = normalize_batch_header(sheets.get(NUMBER_SHEET, pd.DataFrame(columns=NUMBER_COLUMNS)))
         if list(registry) != NUMBER_COLUMNS or registry.duplicated([*GROUP_COLUMNS, '样品摘要']).any():
             raise ValueError('LIFETIME_SAMPLE_REGISTRY_INVALID')
         secret = (str(sheets[KEY_SHEET]['key'].item()) if KEY_SHEET in sheets else token_hex(32))

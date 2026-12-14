@@ -50,13 +50,13 @@ if kind in {"spc", "ctq"}:
     )
     if kind == "ctq":
         from app.sections.inline_domain.ctq.ctq_dashboard import (
-            render_ctq_indicator_sections, render_ctq_sheet_oos_alert_indicator_sections,
+            render_ctq_indicator_sections, render_ctq_oos_alert_indicator_sections,
         )
         st.header("Fixture ordinary charts")
         render_ctq_indicator_sections(features, points)
         st.header("Fixture alert charts")
         alerts = pd.DataFrame([{"厂别": "ARRAY", "站点": "12140", "参数名称": f"P{n}"} for n in range(3)])
-        render_ctq_sheet_oos_alert_indicator_sections(alerts, features, points)
+        render_ctq_oos_alert_indicator_sections(alerts, features, points)
     else:
         from app.sections.inline_domain.spc.scroll_layout import render_spc_page_scroll_layout
         from app.sections.inline_domain.spc.spc_dashboard import _render_indicator_payload
@@ -72,7 +72,7 @@ if kind in {"spc", "ctq"}:
                                           chart_key_prefix=f"fixture_spc_{section}")
 elif kind == "aoi_rs":
     from app.sections.inline_domain.aoi_rs.aoi_rs_dashboard import (
-        render_aoi_rs_indicator_sections, render_aoi_rs_sheet_oos_alert_indicator_sections,
+        render_aoi_rs_indicator_sections, render_aoi_rs_oos_alert_indicator_sections,
     )
     from src.inline_domain.core.aoi_rs.aoi_rs_calculator import build_lot_point_df, build_sheet_point_df
     points = aoi_points("rs_code", "code_qty")
@@ -85,10 +85,10 @@ elif kind == "aoi_rs":
     render_aoi_rs_indicator_sections(**frames)
     st.header("Fixture alert charts")
     alerts = pd.DataFrame([{"厂别": "ARRAY", "站点": "11629", "RS Code": f"C{n}"} for n in range(3)])
-    render_aoi_rs_sheet_oos_alert_indicator_sections(alerts, **frames)
+    render_aoi_rs_oos_alert_indicator_sections(alerts, **frames)
 else:
     from app.sections.inline_domain.aoi_tt.aoi_tt_dashboard import (
-        render_aoi_tt_indicator_sections, render_aoi_tt_sheet_oos_alert_indicator_sections,
+        render_aoi_tt_indicator_sections, render_aoi_tt_oos_alert_indicator_sections,
     )
     points = aoi_points("tt_name", "tt_qty")
     indicators = points[["factory", "step_id", "tt_name"]].drop_duplicates()
@@ -97,6 +97,6 @@ else:
     render_aoi_tt_indicator_sections(**frames)
     st.header("Fixture alert charts")
     alerts = pd.DataFrame([{"厂别": "ARRAY", "站点": "11629", "TT名称": f"C{n}"} for n in range(3)])
-    render_aoi_tt_sheet_oos_alert_indicator_sections(alerts, **frames)
+    render_aoi_tt_oos_alert_indicator_sections(alerts, **frames)
 
 st.caption("Fixture charts ready")

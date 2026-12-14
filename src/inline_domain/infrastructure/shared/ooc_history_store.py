@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from src.inline_domain.core.shared.oos_history import OosScopeContract
-from src.inline_domain.core.shared.sheet_ooc_decoration import (
+from src.inline_domain.core.shared.ooc_decoration import (
     AOI_TT_OOC_DETAIL_COLUMNS,
     AOI_TT_OOC_KEY_COLUMNS,
     OOC_DETAIL_COLUMNS,

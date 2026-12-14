@@ -19,7 +19,7 @@ from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.inline_domain.application.monitor.ports import MonitorSpcRepositoryFactory
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.core.shared.date_exclusion import InlineDateExclusion
-from src.inline_domain.core.shared.sheet_oos_decoration import SHEET_POINT_DECORATION_SIGNATURE
+from src.inline_domain.core.shared.oos_decoration import SHEET_POINT_DECORATION_SIGNATURE
 from src.inline_domain.core.spc.spc_point_decoration import SPC_POINT_DECORATION_SIGNATURE, SpcPointDecorationPolicy
 from src.inline_domain.application.shared.decorated_features import (
     InMemoryFeaturesSource,
@@ -55,7 +55,7 @@ class MonitorAnalysisService:
     }
 
     # [D2/D3] monitor 按 data_type 路由修饰口径：
-    # SPC 组 -> spc_sheet_oos_decoration.xlsx；CTQ 组 -> ctq_sheet_oos_decoration.xlsx；
+    # SPC 组 -> spc_oos_decoration.xlsx；CTQ 组 -> ctq_oos_decoration.xlsx；
     # AOI 组 -> 免修饰（与 aoi_tt 一致，AOI 报警数可能变化，属预期）。
     # 其余类型（UNKNOWN/NaN 等）保持既有 spc 修饰口径。
     _DECORATION_SCOPE_BY_DATA_TYPE: dict[str, str] = {

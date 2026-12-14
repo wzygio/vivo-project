@@ -1,6 +1,6 @@
-# AOI_RS 专用修饰的厂别、产品、日期与处理顺序
+# AOI_RS 的 Sheet/Lot 预警与专用修饰顺序
 
-更新日期：2026-11-26。专用修饰按厂别、产品和报表日期生效。普通单边规格修饰见 [Inline 概览第7.5节](../shared/overview-inline.md#75-aoi_rs按图表口径的单边-spec-截断)。
+2026-12-14 核验。专用修饰按厂别、产品和报表日期生效。普通单边规格修饰见 [Inline 概览第7.5节](../shared/overview-inline.md#75-aoi_rs按图表口径的单边-spec-截断)。
 
 ## 1. 配置与日期范围
 
@@ -26,7 +26,25 @@ aoi_rs:
 
 这是修饰窗口，不是数据排除窗口：区间外数据仍参与报表。全域 `data_exclusion` 先在基础设施排除命中的数据，见 [日期排除规则](../shared/rules-inline-date-exclusion.md)。
 
-## 2. 专用处理顺序
+## 2. Sheet 与 Lot 如何进入预警台账
+
+[应用服务](../../../../src/inline_domain/application/aoi_rs/decoration_service.py)先用原始 Sheet、Lot 图点生成 [OOS 明细](../../../../src/inline_domain/core/aoi_rs/aoi_rs_decoration.py)，再执行第 3 节的报表修饰。每类图点只有在规格有效且 `value > spec` 时才进入超规清单。**专用 Sheet 触发比例和 Lot 归零结果都不参与 OOS 判定。**
+
+| 对象 | `chart_kind` | `point_id` 来源 | 原始判定值 `value` | 规格来源 |
+|---|---|---|---|---|
+| By Sheet | `sheet` | `sheet_id` | 该片在本站点、该 RS Code 下的缺陷数合计 | `SHEET_ID` 或 `GLASS_ID` |
+| By Lot | `lot` | `lot_id` | 该批该 RS Code 缺陷数合计 ÷ 同厂别、站点、批次的去重过货片数 | `LOT_RATIO` |
+
+[Lot 计算](../../../../src/inline_domain/core/aoi_rs/aoi_rs_calculator.py)使用过货明细作为分母。分母缺失或为零时，批均值不可用，不能据此判超规。[AOI_TT](../aoi_tt/rules-aoi-tt-special-decoration.md)也按两类对象记录预警，其分母来自 TT 检测明细，两类对象共用 USL/UCL。
+
+[全局资源配置](../../../../config/global.yaml)分别注册 `aoi_rs_oos_decoration` 和 `aoi_rs_ooc_decoration`。OOS 决策页 `<产品>__flags` 按图类型和点位分别保存决定。新增 OOS 记录当前默认 `flag=True`，参数豁免另行处理。
+
+- `aoi_rs_oos_decoration.xlsx` 的业务键为 `prod_code + factory + step_id + rs_code + chart_kind + point_id`。先读 `chart_kind` 即可确定 `point_id` 表示片号还是批号，无需另设两列 ID。两类图点都把首次事件时间 `first_start_time` 写入 `sheet_start_time`。
+- `aoi_rs_ooc_decoration.xlsx` 保留空表。当前没有独立控制限来源，[OOC 构造函数](../../../../src/inline_domain/core/shared/ooc_decoration.py)不会用 RS 规格线生成超控记录。
+
+报表与全指标看板的“AOI_RS Sheet/Lot 超规”行按上一完整 ISO 周、有效 `flag=False` 筛选 OOS。旧“AOI_RS 单片异常”显示配置继续生效。API 保留对象类型及对应编号。历史预警明细可查看批次，报警片数只计 Sheet。台账读写与筛选入口见 [Inline 预警与修饰规则](../shared/rules-inline-alert-decoration.md)。
+
+## 3. 专用处理顺序
 
 | 阶段 | 规则 |
 |---|---|
@@ -37,7 +55,7 @@ aoi_rs:
 
 顺序为 Sheet → 明细投影与 Lot 重算 → Lot 归零 → 周/日限幅，不能交换。修饰只改报表投影，不回写数据库或原始 RS 快照；过货分母不因这些数值修饰改变。
 
-## 3. 日期边界与决策
+## 4. 日期边界与决策
 
 - Sheet 按该图点首次事件时间归属窗口，同一 Sheet 的明细按这一归属整体投影，避免不同时间行部分缩放导致总量不一致。
 - 明细投影按源 Sheet 的首次时间判定窗口；窗口内被 Delete 的 Sheet 即使已从图点中移除，其源明细也会在投影时剔除，不会重新进入趋势统计。
@@ -47,7 +65,7 @@ aoi_rs:
 - `flag=True` / 无决策允许修饰，False 保留当前阶段值，Delete 删除该图点；参数豁免继续阻止自动数值修饰。Sheet 与 Lot 决策独立。按既有规则，允许 Lot 归零时会同步归零其 Sheet。
 - 首次时间归属窗口外的 Sheet 明细不接收专用数值投影；它们的 Lot/Sheet 图点仍沿用普通规则。显示时间转换和日期排除均已在基础设施完成，不在 Core 重复前推。
 
-## 4. 调用、缓存与验证
+## 5. 调用、缓存与验证
 
 ConfigLoader 按查询产品解析生效厂别、日期窗口和规格比例。`AoiRsReportService` 将这些值和规则版本放入该产品的报表缓存键，并传给 `prepare_aoi_rs_decoration()` 和 Core。产品的生效厂别、比例、窗口或解析后的结束日变化时，按新的缓存键计算。页面、PDF 和周报共用 `build_aoi_rs_period_trend()`，趋势预警也使用对应产品的专用明细投影和限幅。AOI_RS 周期监控按产品记录生效厂别及其他规则参数。仅改变产品清单且该产品的生效厂别不变时，其历史策略签名保持一致。
 

@@ -7,7 +7,7 @@
 2. By Lot 别点线图：每 lot 的 Lot 内平均每片 TT 个数（Σtt_qty ÷ Lot 内检测片数），叠加 USL/UCL。
 3. By Sheet 别点线图：每 sheet/glass 的 TT 个数，叠加 USL/UCL。
 
-另含单片异常（Sheet OOS）预警：只读加载修饰工作簿中上一 ISO 周 flag=FALSE 明细，
+另含Sheet 与 Lot 超规（Sheet/Lot OOS）预警：只读加载修饰工作簿中上一 ISO 周 flag=FALSE 明细，
 并按预警键自动过滤出图（见 docs/PRD/PRD-2026-08-25-Inline自动预警中心.md）。
 
 公共筛选位于 ``app.sections.inline_domain.shared``，TT 绘图位于
@@ -42,9 +42,9 @@ from app.sections.inline_domain.shared import (
     render_cascade_filters,
 )
 from app.sections.inline_domain.shared.alert_center import (
-    build_sheet_oos_alert_display,
+    build_oos_alert_display,
     filter_report_by_alert_keys,
-    render_sheet_oos_alert_center,
+    render_oos_alert_center,
 )
 from app.utils.step_labels import format_step_label
 from src.inline_domain.core.aoi_tt.aoi_tt_calculator import (
@@ -55,18 +55,19 @@ from src.inline_domain.core.aoi_tt.aoi_tt_calculator import (
     build_period_trend_df,
     build_sheet_point_df,
 )
+from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_identity
 from src.inline_domain.core.aoi_tt.aoi_tt_decoration import (
     AOI_TT_OOS_DECORATION_FILE_NAME,
     AOI_TT_OOS_KEY_COLUMNS,
 )
-from src.inline_domain.core.shared.sheet_oos_alerts import (
-    build_sheet_oos_alerts,
+from src.inline_domain.core.shared.limit_alerts import (
+    build_limit_alerts,
     previous_iso_week_range,
 )
 from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask, spc_ppa_mask
-from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
-    SheetOosDecorationReadError,
-    load_sheet_oos_decoration,
+from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
+    AlertLedgerReadError,
+    load_alert_ledger,
 )
 from src.inline_domain.core.spc.spc_calculator import get_period_window_start
 
@@ -74,17 +75,18 @@ logger = logging.getLogger(__name__)
 
 AOI_TT_FACTORY_OPTIONS = INLINE_FACTORY_OPTIONS
 
-# 单片异常预警展示列（中文）与过滤键映射（中文列 → 报表英文列）
+# Sheet 与 Lot 超规预警展示列（中文）与过滤键映射（中文列 → 报表英文列）
 AOI_TT_ALERT_COLUMN_MAP = {
     "factory": "厂别",
     "step_id": "站点",
     "tt_name": "TT名称",
-    "sheet_id": "Sheet ID",
+    "chart_kind": "图类型",
+    "point_id": "点位ID",
     "start_time": "超规时间",
-    "tt_qty": "TT数量",
+    "tt_qty": "TT数量/片",
     "usl": "规格上限",
 }
-AOI_TT_ALERT_OUTPUT_COLUMNS = ["厂别", "站点", "TT名称", "Sheet ID", "超规时间", "TT数量", "规格上限"]
+AOI_TT_ALERT_OUTPUT_COLUMNS = ["厂别", "站点", "TT名称", "图类型", "点位ID", "超规时间", "TT数量/片", "规格上限"]
 AOI_TT_ALERT_KEY_MAP = {"厂别": "factory", "站点": "step_id", "TT名称": "tt_name"}
 
 
@@ -92,33 +94,34 @@ def render_saved_aoi_tt_alerts(
     product: str, *, reference_date: date, report: object | None = None,
     step_desc_map: dict[str, str] | None = None, publish_report: bool = True,
 ) -> None:
-    """Use committed Sheet/trend results; missing chart frames do not hide alerts."""
+    """Use committed Sheet/Lot/trend results; missing chart frames do not hide alerts."""
     from app.sections.inline_domain.shared.alert_decision_admin import render_inline_alert_decisions
-    render_inline_alert_decisions("aoi_tt", product)
     from app.sections.shared.alert_results import read_alert_result
     from app.sections.inline_domain.aoi_tt.trend_alerts import render_aoi_tt_trend_alerts
 
     if publish_report and not publish_aoi_tt_report_alerts(product, reference_date, report):
         st.warning("趋势预警更新失败，请稍后重试。")
-    result = read_alert_result("aoi_tt_sheet_oos", product, reference_date)
+    render_inline_alert_decisions("aoi_tt", product)
+    result = read_alert_result("aoi_tt_oos", product, reference_date)
     if result["state"] == "error":
-        st.error("单片异常预警数据暂不可用，请稍后重试。")
+        st.error("Sheet 与 Lot 超规预警数据暂不可用，请稍后重试。")
     else:
         iso = previous_iso_week_range(reference_date)[0].isocalendar()
-        render_sheet_oos_alert_center(
-            result["alerts"], title=f"单片异常预警中心（上一周 {iso.year}-W{iso.week:02d}）",
+        render_oos_alert_center(
+            result["alerts"], title=f"Sheet 与 Lot 超规预警中心（上一周 {iso.year}-W{iso.week:02d}）",
+            alert_label="Sheet 与 Lot 超规",
             has_source_data=result["state"] != "no_data", step_desc_map=step_desc_map,
         )
         if report is not None:
             try:
-                render_aoi_tt_sheet_oos_alert_indicator_sections(
+                render_aoi_tt_oos_alert_indicator_sections(
                     result["alerts"], tt_details_df=report.tt_details_df,
                     spec_df=report.spec_df, indicators_df=report.indicators_df,
                     end_date=reference_date, step_desc_map=step_desc_map,
                 )
             except Exception:
-                logger.exception("Optional AOI TT Sheet alert charts unavailable")
-                st.warning("单片异常预警图像暂不可用。")
+                logger.exception("Optional AOI TT Sheet/Lot alert charts unavailable")
+                st.warning("Sheet 与 Lot 超规预警图像暂不可用。")
     trend = read_alert_result("aoi_tt_trend", product, reference_date)
     if trend["state"] == "error":
         st.error("趋势预警数据暂不可用，请稍后重试。")
@@ -126,6 +129,7 @@ def render_saved_aoi_tt_alerts(
         render_aoi_tt_trend_alerts(
             report, reference_date=reference_date, step_desc_map=step_desc_map,
             evaluation_df=trend.get("evaluation", trend["records"]),
+            evaluation_summary=trend.get("metadata"),
         )
 
 
@@ -459,7 +463,7 @@ def iter_aoi_tt_pdf_rows(
 
 
 # ---------------------------------------------------------------------------
-# 单片异常（Sheet OOS）预警：上一 ISO 周 flag=FALSE 明细 + 命中指标自动出图
+# Sheet 与 Lot 超规（Sheet/Lot OOS）预警：上一 ISO 周 flag=FALSE 明细 + 命中指标自动出图
 # ---------------------------------------------------------------------------
 
 
@@ -475,36 +479,36 @@ def _load_aoi_tt_oos_decoration_cached(
     workbook_path: str = "",
     date_exclusion: tuple | None = None,
 ) -> pd.DataFrame | None:
-    """只读加载当前产品的 Sheet OOS 修饰明细；缓存键含文件状态与排除策略。
+    """只读加载当前产品的 Sheet/Lot OOS 修饰明细；缓存键含文件状态与排除策略。
 
     读取失败（含企业加密文件 COM 回退失败）降级返回 None，绝不阻断页面、
     也绝不触发工作簿写入。
     """
     del date_exclusion  # Resolved policy participates in the cache key.
-    path = Path(workbook_path) if workbook_path else ConfigLoader.get_domain_resource_path("inline_domain", "aoi_tt_sheet_oos_decoration", AOI_TT_OOS_DECORATION_FILE_NAME)
+    path = Path(workbook_path) if workbook_path else ConfigLoader.get_domain_resource_path("inline_domain", "aoi_tt_oos_decoration", AOI_TT_OOS_DECORATION_FILE_NAME)
     try:
-        return load_sheet_oos_decoration(
+        return load_alert_ledger(
             path.parent,
             path.name,
             prod_code,
             key_columns=AOI_TT_OOS_KEY_COLUMNS,
         )
-    except SheetOosDecorationReadError:
-        logger.warning("[AOI_TT] Sheet OOS decoration unreadable for %s, alerts degraded", prod_code)
+    except AlertLedgerReadError:
+        logger.warning("[AOI_TT] Sheet/Lot OOS decoration unreadable for %s, alerts degraded", prod_code)
         return None
     except Exception:  # noqa: BLE001 - 预警只读消费，任何异常都降级
-        logger.exception("[AOI_TT] failed to load Sheet OOS decoration for %s", prod_code)
+        logger.exception("[AOI_TT] failed to load Sheet/Lot OOS decoration for %s", prod_code)
         return None
 
 
 def load_aoi_tt_oos_decoration(prod_code: str) -> pd.DataFrame | None:
-    """加载当前产品的 Sheet OOS 修饰明细（用于单片异常预警）。
+    """加载当前产品的 Sheet/Lot OOS 修饰明细（用于Sheet 与 Lot 超规预警）。
 
     文件不存在时直接返回 None；存在时按 (mtime_ns, size) 命中 st.cache_data，
     普通 rerun 不会重复读取工作簿。
     """
     decoration_path = (
-        ConfigLoader.get_domain_resource_path("inline_domain", "aoi_tt_sheet_oos_decoration", AOI_TT_OOS_DECORATION_FILE_NAME)
+        ConfigLoader.get_domain_resource_path("inline_domain", "aoi_tt_oos_decoration", AOI_TT_OOS_DECORATION_FILE_NAME)
     )
     try:
         stat = decoration_path.stat()
@@ -516,30 +520,33 @@ def load_aoi_tt_oos_decoration(prod_code: str) -> pd.DataFrame | None:
     )
 
 
-def build_aoi_tt_sheet_oos_alerts(
+def build_aoi_tt_oos_alerts(
     decoration_df: pd.DataFrame | None,
     reference_date: date | pd.Timestamp | None = None,
 ) -> pd.DataFrame:
-    """构建单片异常预警展示表：上一 ISO 周内 flag=FALSE 的明细，中文列、按时间倒序。"""
+    """构建Sheet 与 Lot 超规预警展示表：上一 ISO 周内 flag=FALSE 的明细，中文列、按时间倒序。"""
     if decoration_df is None or decoration_df.empty:
         return pd.DataFrame(columns=AOI_TT_ALERT_OUTPUT_COLUMNS)
+    decoration_df = normalize_tt_identity(decoration_df)
     stations = aoi_tt_station_mask(decoration_df["step_id"], ConfigLoader.get_aoi_tt_station_suffixes())
-    alerts = build_sheet_oos_alerts(
+    alerts = build_limit_alerts(
         decoration_df.loc[stations & ~spc_ppa_mask(decoration_df["tt_name"])],
         time_column="start_time",
         reference_date=reference_date,
     )
-    display = build_sheet_oos_alert_display(
+    display = build_oos_alert_display(
         alerts,
         column_map=AOI_TT_ALERT_COLUMN_MAP,
         output_columns=AOI_TT_ALERT_OUTPUT_COLUMNS,
     )
+    if "图类型" in display:
+        display["图类型"] = display["图类型"].replace({"lot": "By Lot", "sheet": "By Sheet"})
     if "超规时间" in display.columns:
         display["超规时间"] = display["超规时间"].astype(str)
     return display
 
 
-def render_aoi_tt_sheet_oos_alert_indicator_sections(
+def render_aoi_tt_oos_alert_indicator_sections(
     alerts_df: pd.DataFrame,
     *,
     tt_details_df: pd.DataFrame,
@@ -567,8 +574,8 @@ def render_aoi_tt_sheet_oos_alert_indicator_sections(
         if {"factory", "step_id", "tt_name"}.issubset(alert_indicators_df.columns)
         else 0
     )
-    with st.expander(f"🚨 单片异常预警指标图像（{indicator_count} 个指标）", expanded=False):
-        st.caption("以下图像由单片异常预警自动匹配，无需通过筛选器查询；每个指标保留独立的子折叠面板。")
+    with st.expander(f"🚨 Sheet 与 Lot 超规预警指标图像（{indicator_count} 个指标）", expanded=False):
+        st.caption("以下图像由Sheet 与 Lot 超规预警自动匹配，无需通过筛选器查询；每个指标保留独立的子折叠面板。")
         render_aoi_tt_indicator_sections(
             tt_details_df=alert_tt_details_df,
             spec_df=spec_df,

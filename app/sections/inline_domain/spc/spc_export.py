@@ -31,7 +31,7 @@ from src.inline_domain.application.spc.spc_service import (
     SpcReportViewModel,
 )
 from src.inline_domain.composition import build_spc_repository
-from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
+from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
@@ -176,64 +176,63 @@ def render_spc_export(
             if retained != previous:
                 st.session_state[key] = retained
 
-    with st.expander("SPC 报告导出", expanded=False):
-        selected = enabled
-        if current_product is None:
-            selected = st.multiselect(
-                "导出产品", options=enabled, key=PRODUCT_SELECTION_KEY,
-                format_func=get_product_label_formatter(),
-                help="留空时导出全部已启用产品。",
-            )
-        selected_factories = st.multiselect(
-            "导出厂别", options=INLINE_FACTORY_OPTIONS, key=FACTORY_SELECTION_KEY,
-            help="留空时导出全部厂别。",
+    selected = enabled
+    if current_product is None:
+        selected = st.multiselect(
+            "导出产品", options=enabled, key=PRODUCT_SELECTION_KEY,
+            format_func=get_product_label_formatter(),
+            help="留空时导出全部已启用产品。",
         )
-        products = tuple(item for item in enabled if not selected or item in selected)
-        factories = tuple(
-            item for item in INLINE_FACTORY_OPTIONS
-            if not selected_factories or item in selected_factories
+    selected_factories = st.multiselect(
+        "导出厂别", options=INLINE_FACTORY_OPTIONS, key=FACTORY_SELECTION_KEY,
+        help="留空时导出全部厂别。",
+    )
+    products = tuple(item for item in enabled if not selected or item in selected)
+    factories = tuple(
+        item for item in INLINE_FACTORY_OPTIONS
+        if not selected_factories or item in selected_factories
+    )
+    product_label = current_product or f"{len(products)} 款产品"
+    st.caption(
+        f"待导出 {product_label}，厂别：{'、'.join(factories)}。"
+        "导出所选范围的主报表图像，不含预警区，不受下方查询筛选影响。"
+        "PDF 内每个指标一行三图（月周天分布、腔室分布、时间分布）。"
+        "生成后点击下载按钮保存，临时图片会自动清理。"
+    )
+
+    def load_report(product: str) -> SpcReportViewModel:
+        if product not in ConfigLoader.get_enabled_products():
+            raise SpcExportError("导出产品范围已变化，请刷新页面后重试。")
+        query = SpcQueryConfig(
+            prod_code=product, start_date=start_date.isoformat(),
+            end_date=end_date.isoformat(), data_type_filter="SPC",
         )
-        product_label = current_product or f"{len(products)} 款产品"
-        st.caption(
-            f"待导出 {product_label}，厂别：{'、'.join(factories)}。"
-            "导出所选范围的主报表图像，不含预警区，不受下方查询筛选影响。"
-            "PDF 内每个指标一行三图（月周天分布、腔室分布、时间分布）。"
-            "生成后点击下载按钮保存，临时图片会自动清理。"
+        signature = build_indicator_product_cache_signature(
+            "spc_database_target_v4", product, ("spc_oos", "spc_cpk_trend"),
+        )
+        return SpcReportService.get_spc_report_data(
+            _data_port=build_spc_repository(db_manager, product),
+            query_config_json=query.model_dump_json(),
+            snapshot_signature=signature, product_revision=signature,
+            decision_signature=get_scope_decision_signature("spc", product),
+            period_sigma_source=ConfigLoader.get_spc_period_sigma_source(),
         )
 
-        def load_report(product: str) -> SpcReportViewModel:
-            if product not in ConfigLoader.get_enabled_products():
-                raise SpcExportError("导出产品范围已变化，请刷新页面后重试。")
-            query = SpcQueryConfig(
-                prod_code=product, start_date=start_date.isoformat(),
-                end_date=end_date.isoformat(), data_type_filter="SPC",
-            )
-            signature = build_indicator_product_cache_signature(
-                "spc_database_target_v4", product, ("spc_sheet_oos", "spc_cpk_trend"),
-            )
-            return SpcReportService.get_spc_report_data(
-                _data_port=build_spc_repository(db_manager, product),
-                query_config_json=query.model_dump_json(),
-                snapshot_signature=signature, product_revision=signature,
-                decision_signature=get_scope_decision_signature("spc", product),
-                period_sigma_source=ConfigLoader.get_spc_period_sigma_source(),
-            )
-
-        def build() -> bytes:
-            return build_spc_pdf(
-                products, factories=factories, load_report=load_report,
-                start_date=start_date, end_date=end_date,
-                period_box_source=ConfigLoader.get_spc_period_box_source(),
-                line_param_name_contains=ConfigLoader.get_spc_line_chart_param_name_contains(),
-                step_desc_map=step_desc_map,
-            )
-
-        render_report_export_actions(
-            key=EXPORT_KEY, selection=tuple(enabled), filename=f"SPC_{start_date}_{end_date}.pdf",
-            build=build, changed_selection_message="产品范围已变化，请重新生成报告。",
-            scope_label=f"已生成报告：{'、'.join(products)}；厂别：{'、'.join(factories)}；"
-                        f"期间：{start_date} ~ {end_date}。",
+    def build() -> bytes:
+        return build_spc_pdf(
+            products, factories=factories, load_report=load_report,
+            start_date=start_date, end_date=end_date,
+            period_box_source=ConfigLoader.get_spc_period_box_source(),
+            line_param_name_contains=ConfigLoader.get_spc_line_chart_param_name_contains(),
+            step_desc_map=step_desc_map,
         )
+
+    render_report_export_actions(
+        key=EXPORT_KEY, selection=tuple(enabled), filename=f"SPC_{start_date}_{end_date}.pdf",
+        build=build, changed_selection_message="产品范围已变化，请重新生成报告。",
+        scope_label=f"已生成报告：{'、'.join(products)}；厂别：{'、'.join(factories)}；"
+                    f"期间：{start_date} ~ {end_date}。",
+    )
 
 
 @st.fragment

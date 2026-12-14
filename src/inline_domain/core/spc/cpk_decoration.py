@@ -8,7 +8,7 @@ from typing import Iterable
 
 import pandas as pd
 
-from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
+from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
 
 CPK_DECORATION_FILE_NAME = "spc_cpk_cpm_decoration.xlsx"
 CPK_KEY_COLUMNS = [

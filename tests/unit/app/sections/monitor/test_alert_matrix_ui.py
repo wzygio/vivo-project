@@ -167,7 +167,7 @@ def _qtime_bundle() -> dict:
     }
 
 
-def _spc_sheet_oos_bundle() -> dict:
+def _spc_oos_bundle() -> dict:
     alerts = pd.DataFrame(
         [
             {
@@ -209,7 +209,7 @@ def _spc_sheet_oos_bundle() -> dict:
         ),
     }
     return {
-        "kind": "sheet_oos",
+        "kind": "oos",
         "scope": "spc",
         "alerts_df": alerts,
         "frames": frames,
@@ -229,7 +229,7 @@ def _spc_cpk_bundle() -> dict:
             }
         ]
     )
-    bundle = _spc_sheet_oos_bundle()
+    bundle = _spc_oos_bundle()
     return {"kind": "spc_cpk", "alerts_df": alerts, "frames": bundle["frames"],
             "end_date": bundle["end_date"]}
 
@@ -287,9 +287,9 @@ def test_matrix_renders_title_legend_groups_and_four_states() -> None:
 
     by_key = {b.key: b for b in cell_buttons}
     assert by_key[matrix_cell_button_key("qtime_sheet_oos", "M678")].label == "🔴"
-    assert by_key[matrix_cell_button_key("ctq_sheet_oos", "M678")].label == "🟢"
+    assert by_key[matrix_cell_button_key("ctq_oos", "M678")].label == "🟢"
     assert by_key[matrix_cell_button_key("yield_lot_oos", "Z571")].label == "⬜"
-    assert by_key[matrix_cell_button_key("aoi_rs_sheet_oos", "M678")].label == "🟢"
+    assert by_key[matrix_cell_button_key("aoi_rs_oos", "M678")].label == "🟢"
 
 
 def test_error_cell_tooltip_hides_internal_message() -> None:
@@ -298,7 +298,7 @@ def test_error_cell_tooltip_hides_internal_message() -> None:
     error_button = app.button(key=matrix_cell_button_key("yield_lot_oos", "Z571"))
     assert "加载失败" in error_button.help
     assert error_button.help == "数据加载失败，请稍后重试。"
-    no_data_button = app.button(key=matrix_cell_button_key("ctq_sheet_oos", "M678"))
+    no_data_button = app.button(key=matrix_cell_button_key("ctq_oos", "M678"))
     assert no_data_button.help == "达标：上一周期无预警"
 
 
@@ -416,10 +416,10 @@ def test_click_ok_cell_shows_explanation_without_loading(
         lambda db_manager=None: factory_calls.append(1) or {},
     )
     app = _new_app("click-ok").run()
-    app.button(key=matrix_cell_button_key("aoi_rs_sheet_oos", "M678")).click().run()
+    app.button(key=matrix_cell_button_key("aoi_rs_oos", "M678")).click().run()
 
     assert not app.exception
-    assert app.session_state[MATRIX_SELECTION_STATE_KEY] == "aoi_rs_sheet_oos|M678"
+    assert app.session_state[MATRIX_SELECTION_STATE_KEY] == "aoi_rs_oos|M678"
     assert any("达标" in s.value for s in app.success)
     assert factory_calls == []
 
@@ -437,7 +437,7 @@ def test_no_data_display_and_detail_are_ok_without_mutating_backend(monkeypatch)
     monkeypatch.setattr(alert_matrix_detail, "build_default_detail_loaders",
                         lambda **kwargs: pytest.fail("no-data must not load detail"))
     app = _new_app("no-data-as-ok").run()
-    app.button(key=matrix_cell_button_key("ctq_sheet_oos", "M678")).click().run()
+    app.button(key=matrix_cell_button_key("ctq_oos", "M678")).click().run()
     assert not app.exception
     assert any("达标" in entry.value for entry in app.success)
     assert not any("修饰工作簿不存在" in entry.value for entry in app.caption)
@@ -538,7 +538,7 @@ def test_switching_selection_updates_detail(monkeypatch: pytest.MonkeyPatch) -> 
         monkeypatch,
         {
             "qtime_sheet_oos": fake_qtime_loader,
-            "spc_sheet_oos": lambda prod_code, reference_date: _spc_sheet_oos_bundle(),
+            "spc_oos": lambda prod_code, reference_date: _spc_oos_bundle(),
         },
     )
     # spc 图像渲染替换为记录器，避免真实图表构建
@@ -553,8 +553,8 @@ def test_switching_selection_updates_detail(monkeypatch: pytest.MonkeyPatch) -> 
     app.button(key=matrix_cell_button_key("qtime_sheet_oos", "M678")).click().run()
     assert any("Q-Time 单片异常" in m.value for m in app.markdown)
 
-    app.button(key=matrix_cell_button_key("spc_sheet_oos", "M678")).click().run()
-    assert app.session_state[MATRIX_SELECTION_STATE_KEY] == "spc_sheet_oos|M678"
+    app.button(key=matrix_cell_button_key("spc_oos", "M678")).click().run()
+    assert app.session_state[MATRIX_SELECTION_STATE_KEY] == "spc_oos|M678"
     assert any("预警详情｜M678 × SPC 单片异常" in m.value for m in app.markdown)
     assert loader_calls == ["M678"]  # qtime 只算过一次
     assert len(rendered) == 1
@@ -563,7 +563,7 @@ def test_switching_selection_updates_detail(monkeypatch: pytest.MonkeyPatch) -> 
 # ---------------------------------------------------------------------------
 # 详情渲染管线接线（chart key 前缀 matrix_detail / memo 化）
 # ---------------------------------------------------------------------------
-def test_spc_sheet_oos_detail_wires_alert_table_and_charts(
+def test_spc_oos_detail_wires_alert_table_and_charts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     rendered: list[dict] = []
@@ -573,14 +573,14 @@ def test_spc_sheet_oos_detail_wires_alert_table_and_charts(
         lambda **kwargs: rendered.append(kwargs),
     )
     _inject_loaders(
-        monkeypatch, {"spc_sheet_oos": lambda prod_code, reference_date: _spc_sheet_oos_bundle()}
+        monkeypatch, {"spc_oos": lambda prod_code, reference_date: _spc_oos_bundle()}
     )
     app = _new_app("wiring-spc")
-    app.session_state[MATRIX_SELECTION_STATE_KEY] = "spc_sheet_oos|M678"
+    app.session_state[MATRIX_SELECTION_STATE_KEY] = "spc_oos|M678"
     app.run()
 
     assert not app.exception
-    # 预警明细表（render_sheet_oos_alert_center 真实渲染）
+    # 预警明细表（render_oos_alert_center 真实渲染）
     assert any("检测到 1 条单片异常预警" in e.value for e in app.error)
     assert len(app.dataframe) >= 1
     assert any("自动预警指标图像（1 个指标）" in e.label for e in app.expander)
@@ -589,7 +589,7 @@ def test_spc_sheet_oos_detail_wires_alert_table_and_charts(
     kwargs = rendered[0]
     assert kwargs["chart_key_prefix"] == "matrix_detail_spc_oos"
     assert kwargs["memo_state_key"] == "matrix_detail_spc_oos_charts_memo"
-    assert kwargs["memo_signature"].startswith("matrix_detail|spc_sheet_oos|M678|")
+    assert kwargs["memo_signature"].startswith("matrix_detail|spc_oos|M678|")
     assert not kwargs["sheet_features_df"].empty
     assert kwargs["reference_date"] == date(2026, 8, 31)
 
@@ -732,8 +732,8 @@ def test_monitor_type_filter_slices_rows_client_side() -> None:
     # AOI 映射 aoi_rs + aoi_tt 两行
     assert len(buttons) == 2 * len(PRODUCTS)
     assert all(
-        key.startswith("matrix_cell_aoi_rs_sheet_oos_")
-        or key.startswith("matrix_cell_aoi_tt_sheet_oos_")
+        key.startswith("matrix_cell_aoi_rs_oos_")
+        or key.startswith("matrix_cell_aoi_tt_oos_")
         for key in buttons
     )
 
@@ -757,7 +757,7 @@ def test_factory_filter_slices_alert_cell_state() -> None:
     # qtime M678 alert_factories=["OLED"] → 交集空 → 🟢
     assert buttons[matrix_cell_button_key("qtime_sheet_oos", "M678")].label == "🟢"
     # spc M678 alert_factories=["ARRAY","TP"] → 交集非空 → 保持 🔴
-    assert buttons[matrix_cell_button_key("spc_sheet_oos", "M678")].label == "🔴"
+    assert buttons[matrix_cell_button_key("spc_oos", "M678")].label == "🔴"
     # spc_cpk M678 alert_factories=["TP"] → 🟢
     assert buttons[matrix_cell_button_key("spc_cpk_trend", "M678")].label == "🟢"
     assert buttons[matrix_cell_button_key("spc_cpm_trend", "M678")].label == "🟢"
@@ -810,8 +810,8 @@ def test_section_with_external_filter_selection_skips_bar_and_slices() -> None:
     assert all(
         key.endswith("_M678")
         and (
-            key.startswith("matrix_cell_aoi_rs_sheet_oos_")
-            or key.startswith("matrix_cell_aoi_tt_sheet_oos_")
+            key.startswith("matrix_cell_aoi_rs_oos_")
+            or key.startswith("matrix_cell_aoi_tt_oos_")
         )
         for key in buttons
     )

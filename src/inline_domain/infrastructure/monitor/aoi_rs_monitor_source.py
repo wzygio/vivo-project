@@ -95,7 +95,7 @@ class AoiRsMonitorSource:
         factories = tuple(ConfigLoader.get_aoi_rs_special_decoration_factories(product))
         window = ConfigLoader.get_aoi_rs_special_decoration_window()
         if factory in factories and not rs.empty:
-            path = ConfigLoader.get_domain_resource_path("inline_domain", "aoi_rs_sheet_oos_decoration")
+            path = ConfigLoader.get_domain_resource_path("inline_domain", "aoi_rs_oos_decoration")
             decoration = prepare_aoi_rs_decoration(
                 build_lot_point_df(rs, throughput), build_sheet_point_df(rs), specs,
                 path.parent, product, persist=False, workbook_path=path,

@@ -20,15 +20,15 @@ from src.inline_domain.core.aoi_rs.aoi_rs_special_decoration import (
 )
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.core.shared.decoration_window import DecorationWindow
-from src.inline_domain.core.shared.sheet_oos_decoration import (
+from src.inline_domain.core.shared.oos_decoration import (
     merge_detail_with_decoration_flags,
 )
 from src.inline_domain.core.shared.auto_decoration import release_exempt_parameter_flags
 from src.inline_domain.application.shared.decoration_defaults import (
-    load_sheet_oos_decisions,
-    persist_sheet_oos_decoration_outcome,
+    load_alert_decisions,
+    persist_alert_ledger_outcome,
 )
-from src.inline_domain.application.shared.decoration_ports import SheetDecorationPort
+from src.inline_domain.application.shared.decoration_ports import AlertLedgerPort
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,7 @@ def prepare_aoi_rs_decoration(
     product_revision: str = "",
     decision_signature: str = "",
     now: datetime | None = None,
-    decoration_port: SheetDecorationPort | None = None,
+    decoration_port: AlertLedgerPort | None = None,
     rs_details_df: pd.DataFrame | None = None,
     special_factories: Iterable[str] = (),
     pass_through_df: pd.DataFrame | None = None,
@@ -69,9 +69,9 @@ def prepare_aoi_rs_decoration(
     default_flag = ConfigLoader.get_default_decoration_flag("aoi_rs_oos")
     if persist:
         persist_outcome = (
-            decoration_port.persist_sheet_oos_decoration_outcome
+            decoration_port.persist_alert_ledger_outcome
             if decoration_port is not None
-            else persist_sheet_oos_decoration_outcome
+            else persist_alert_ledger_outcome
         )
         outcome = persist_outcome(
             product_dir,
@@ -91,9 +91,9 @@ def prepare_aoi_rs_decoration(
         decoration = outcome.decoration_df
     else:
         load_decisions = (
-            decoration_port.load_sheet_oos_decisions
+            decoration_port.load_alert_decisions
             if decoration_port is not None
-            else load_sheet_oos_decisions
+            else load_alert_decisions
         )
         decisions = load_decisions(
             product_dir,

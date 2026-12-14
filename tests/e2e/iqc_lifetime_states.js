@@ -72,7 +72,7 @@ async page => {
   await table.getByRole('button', { name: 'Download as CSV', exact: true }).click();
   const download = await pending;
   await download.saveAs('native-lifetime-controlled.csv');
-  await page.getByRole('combobox', { name: '批次号', exact: true }).click();
+  await page.getByRole('combobox', { name: '蒸镀批次', exact: true }).click();
   await page.getByRole('option', { name: '2026/3/10', exact: true }).click();
   await page.keyboard.press('Escape');
   await page.getByRole('combobox', { name: '产品型号', exact: true }).click();
@@ -86,7 +86,7 @@ async page => {
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '查询', exact: true }).click();
   if (await page.locator('.js-plotly-plot').count() !== 2) throw new Error('Old charts remain after filtering');
-  await page.getByRole('combobox', { name: '批次号', exact: true }).click();
+  await page.getByRole('combobox', { name: '蒸镀批次', exact: true }).click();
   if (await page.getByRole('option', { name: '2026/3/10', exact: true }).count()) throw new Error('Obsolete batch available');
   await page.keyboard.press('Escape');
   await page.screenshot({ path: 'controlled-dependent-filter.png', fullPage: true });

@@ -9,7 +9,7 @@ from collections.abc import Iterable
 
 import pandas as pd
 
-from src.inline_domain.core.shared.sheet_oos_decoration import merge_detail_with_decoration_flags
+from src.inline_domain.core.shared.oos_decoration import merge_detail_with_decoration_flags
 
 AOI_TT_DECORATION_POLICY_VERSION = "factory-window-ucl-sheet-ratios-integer-v1"
 DEFAULT_SHEET_SPEC_RATIOS = (0.5, 0.25)

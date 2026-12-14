@@ -22,6 +22,10 @@ def results(tmp_path):
 
 class Analysis:
     @staticmethod
+    def get_weekly_lots(*args, **kwargs):
+        return {"2026-W42": ["L1"]}
+
+    @staticmethod
     def get_data_health(*args, **kwargs):
         return HEALTH
 
@@ -63,6 +67,7 @@ def test_producer_reuses_existing_rules_and_no_unrelated_sheet_mapping_dependenc
     assert outcome["trend_records"][0]["period_scope"] == "weekly"
     assert results(tmp_path).read("P1", "lot", DAY).status == "ready"
     assert results(tmp_path).read("P1", "trend", DAY).status == "ready"
+    assert results(tmp_path).read("P1", "trend", DAY).release_records.iloc[0]["lot_ids"] == '["L1"]'
 
 
 def test_lot_publication_reads_configured_mapping_again_and_preserves_release_decision(tmp_path, monkeypatch):

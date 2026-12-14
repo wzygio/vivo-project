@@ -22,7 +22,8 @@ from api.anomaly.limits import BoundedReads, RateLimit, ReadBusy, ReadTimeout
 from api.anomaly.query import AllSourcesUnavailable, ForbiddenQuery, InvalidQuery, resolve_query
 
 
-def create_app(*, service: Any = None, clients_provider: Callable = load_clients,
+def create_app(*, service: Any = None, trace_service: Any = None, clients_provider: Callable = load_clients,
+               quality_service: Any = None,
                enabled_products: Callable | None = None, clock: Callable | None = None,
                settings: ApiSettings | None = None) -> FastAPI:
     if enabled_products is None:
@@ -53,6 +54,14 @@ def create_app(*, service: Any = None, clients_provider: Callable = load_clients
         host = request.client.host if request.client else 'unknown'
         if not network_limit.allow(host):
             response = JSONResponse(status_code=429, headers={'Retry-After': '60'}, content={'error': {'code': 'rate_limit_exceeded', 'message': '请求过于频繁，请稍后重试。'}})
+        elif request.url.path.rstrip('/') == '/api/v1/quality-traces/query' and request.method == 'POST' and (
+            not request.headers.get('content-length', '').isascii()
+            or not request.headers.get('content-length', '').isdigit()
+            or len(request.headers['content-length']) > 7
+            or int(request.headers['content-length']) > 2 * 1024 * 1024
+            or 'transfer-encoding' in request.headers
+        ):
+            response = JSONResponse(status_code=413, content={'error': {'code': 'request_too_large', 'message': '请按批提交 ID。'}})
         elif len(str(request.url)) > 4096:
             response = JSONResponse(status_code=422, content={'error': {'code': 'invalid_request', 'message': '查询参数不符合接口约定。'}})
         else:
@@ -159,6 +168,12 @@ def create_app(*, service: Any = None, clients_provider: Callable = load_clients
             period_end_exclusive=end.isoformat(), read_at=now.isoformat(),
             complete=not result.failed_sources, failed_sources=result.failed_sources,
         ))
+
+    from api.yield_trace.router import register_trace
+    register_trace(app, authenticate, enabled_products, clock, reads, snapshots, settings, trace_service)
+
+    from api.quality_trace.router import register_quality
+    register_quality(app, authenticate, enabled_products, clock, reads, snapshots, quality_service)
 
     @app.get('/openapi.json', include_in_schema=False)
     def schema(principal: Annotated[ApiClient, Security(authenticate)]) -> dict[str, Any]:

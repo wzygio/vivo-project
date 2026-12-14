@@ -9,7 +9,7 @@ def write_inline_resource_config(project_root: Path) -> Path:
     """Register fixture workbooks without consulting maintained project resources."""
     resources = project_root / "resources" / "inline_domain"
     files = {
-        f"{scope}_sheet_{alarm}_decoration": str(resources / f"{scope}_sheet_{alarm}_decoration.xlsx")
+        f"{scope}_{alarm}_decoration": str(resources / f"{scope}_{alarm}_decoration.xlsx")
         for scope in ("spc", "ctq", "aoi_tt", "aoi_rs")
         for alarm in ("oos", "ooc")
     }

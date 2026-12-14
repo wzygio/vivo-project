@@ -1,7 +1,7 @@
 """AOI_RS core 刷新门控测试：scope 门控 missing 首写 → unchanged 不写 → revision 重写。
 
-与 SPC/CTQ 共用 ``persist_sheet_oos_decoration`` 门控（参照
-``tests/unit/inline_domain/core/shared/test_sheet_oos_refresh.py`` 模式），
+与 SPC/CTQ 共用 ``persist_alert_ledger`` 门控（参照
+``tests/unit/inline_domain/core/shared/test_alert_ledger_refresh.py`` 模式），
 全部使用 tmp_path 临时工作簿，不触碰真实 resources/。
 """
 
@@ -12,9 +12,9 @@ import pandas as pd
 
 from src.inline_domain.application.aoi_rs.decoration_service import prepare_aoi_rs_decoration
 from src.inline_domain.infrastructure.shared import (
-    sheet_oos_decoration_repository as sheet_oos_decoration,
+    alert_ledger_repository as oos_decoration,
 )
-from src.inline_domain.core.shared.sheet_oos_decoration import REFRESH_META_SHEET_NAME
+from src.inline_domain.core.shared.oos_decoration import REFRESH_META_SHEET_NAME
 
 NOW = datetime(2026, 8, 18, 12, 0, 0)
 
@@ -63,13 +63,13 @@ def _sheet_points() -> pd.DataFrame:
 def _spy_writes(monkeypatch) -> list[tuple[str, ...]]:
     """拦截共享层 replace_workbook_sheets，记录每次写入的 sheet 名并继续真实写入。"""
     write_calls: list[tuple[str, ...]] = []
-    real_replace = sheet_oos_decoration.replace_workbook_sheets
+    real_replace = oos_decoration.replace_workbook_sheets
 
     def spy(path, sheets):
         write_calls.append(tuple(sheets.keys()))
         return real_replace(path, sheets)
 
-    monkeypatch.setattr(sheet_oos_decoration, "replace_workbook_sheets", spy)
+    monkeypatch.setattr(oos_decoration, "replace_workbook_sheets", spy)
     return write_calls
 
 
@@ -142,7 +142,7 @@ def test_prepare_aoi_rs_decoration_migrates_legacy_product_sheet_flags(
         ]
     )
     legacy.to_excel(
-        tmp_path / "aoi_rs_sheet_oos_decoration.xlsx",
+        tmp_path / "aoi_rs_oos_decoration.xlsx",
         sheet_name="M678",
         index=False,
         engine="openpyxl",
@@ -162,7 +162,7 @@ def test_prepare_aoi_rs_decoration_migrates_legacy_product_sheet_flags(
 
     sheet_row = result.decoration_df[result.decoration_df["chart_kind"] == "sheet"]
     assert sheet_row["flag"].tolist() == [False]
-    decisions = sheet_oos_decoration.load_sheet_oos_decisions(
-        tmp_path, "aoi_rs_sheet_oos_decoration.xlsx", "M678"
+    decisions = oos_decoration.load_alert_decisions(
+        tmp_path, "aoi_rs_oos_decoration.xlsx", "M678"
     )
     assert decisions["flag"].tolist().count(False) == 1

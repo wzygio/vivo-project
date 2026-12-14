@@ -113,7 +113,7 @@ def _spy_fetch(recorded: list[tuple[str, str]]):
             "sheet_features_df": features_df,
             "raw_measurements_df": measurements_df,
             "spec_empty": spec_df.empty,
-            "sheet_oos_decoration": None,
+            "oos_decoration": None,
         }
 
     return spy
@@ -208,7 +208,7 @@ def test_dashboard_threads_product_revision_and_per_scope_decision_signature(
             "sheet_features_df": features_df,
             "raw_measurements_df": measurements_df,
             "spec_empty": spec_df.empty,
-            "sheet_oos_decoration": None,
+            "oos_decoration": None,
         }
 
     monkeypatch.setattr(monitor_service, "fetch_decorated_features", spy)

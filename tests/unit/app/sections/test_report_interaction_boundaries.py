@@ -19,7 +19,7 @@ import pandas as pd
 from app.sections.iqc_domain.lifetime.lifetime_dashboard import render_lifetime_dashboard
 class Service:
     def get_report(self):
-        return pd.DataFrame({'产品型号':['Z553'], '产品状态':['量产'], '批次号':['B']})
+        return pd.DataFrame({'产品型号':['Z553'], '产品状态':['量产'], '蒸镀批次':['B']})
 render_lifetime_dashboard(Service())
 ''').run()
     assert not app.exception

@@ -1,8 +1,8 @@
 """AOI_RS 超规修饰：工作簿三态 flag + 默认自动截断。
 
-与 SPC/CTQ/AOI_TT 对齐（见 references/domain/inline_domain/shared/rules-sheet-oos-decoration.md）：
+与 SPC/CTQ/AOI_TT 对齐（见 references/domain/inline_domain/shared/rules-inline-alert-decoration.md）：
 
-- 工作簿 `resources/inline_domain/aoi_rs_sheet_oos_decoration.xlsx`，每产品一个 sheet，
+- 工作簿 `resources/inline_domain/aoi_rs/aoi_rs_oos_decoration.xlsx`，每产品一个 sheet，
   复用共享引擎三态语义：flag=Delete 删除图点、False 释放真实值、True（默认）截断；
 - By Lot 与 By Sheet 两张图规格来源不同（LOT_RATIO vs SHEET_ID/GLASS_ID），
   工作簿以 ``chart_kind`` 列区分图口径，``point_id`` 在 lot 图取 lot_id、
@@ -19,10 +19,12 @@ from collections.abc import Iterable
 
 import pandas as pd
 
+from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
+
 from src.inline_domain.core.aoi_rs.aoi_rs_calculator import attach_spec_values
 from src.inline_domain.core.shared.auto_decoration import apply_tri_state_decoration
 
-AOI_RS_OOS_DECORATION_FILE_NAME = "aoi_rs_sheet_oos_decoration.xlsx"
+AOI_RS_OOS_DECORATION_FILE_NAME = OOS_WORKBOOK_NAMES["aoi_rs"]
 AOI_RS_OOS_KEY_COLUMNS = [
     "prod_code",
     "factory",

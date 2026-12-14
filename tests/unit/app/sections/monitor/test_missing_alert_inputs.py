@@ -44,10 +44,10 @@ def test_all_matrix_indicators_with_absent_inputs_render_green(isolated_resource
     resource = isolated_resources
     if condition == "missing_sheet":
         for domain, key in (
-            ("inline_domain", "spc_sheet_oos_decoration"),
-            ("inline_domain", "ctq_sheet_oos_decoration"),
-            ("inline_domain", "aoi_tt_sheet_oos_decoration"),
-            ("inline_domain", "aoi_rs_sheet_oos_decoration"),
+            ("inline_domain", "spc_oos_decoration"),
+            ("inline_domain", "ctq_oos_decoration"),
+            ("inline_domain", "aoi_tt_oos_decoration"),
+            ("inline_domain", "aoi_rs_oos_decoration"),
             ("inline_domain", "spc_cpk_cpm_decoration"),
             ("yield_domain", "lot_oos_results"),
             ("yield_domain", "trend_alert_results"),

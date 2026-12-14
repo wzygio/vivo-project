@@ -21,18 +21,18 @@ from app.sections.inline_domain.shared import (
     get_options_for_factory_steps,
     get_steps_for_factory as _shared_steps_for_factory,
     render_cascade_filters,
-    render_sheet_oos_decoration_admin,
+    render_oos_decoration_admin,
 )
 from app.sections.inline_domain.shared.alert_center import (
-    build_sheet_oos_alert_display,
+    build_oos_alert_display,
     filter_report_by_alert_keys,
-    render_sheet_oos_alert_center,
+    render_oos_alert_center,
 )
 from app.utils.step_labels import format_step_label
 from src.inline_domain.core.spc.spc_calculator import get_period_window_start
-from src.inline_domain.core.shared.sheet_oos_alerts import build_sheet_oos_alerts
-from src.inline_domain.application.shared.sheet_oos_decoration_service import (
-    SheetOosDecorationResult,
+from src.inline_domain.core.shared.limit_alerts import build_limit_alerts
+from src.inline_domain.application.shared.oos_decoration_service import (
+    OosDecorationResult,
 )
 from src.shared_kernel.config import ConfigLoader
 
@@ -61,20 +61,20 @@ def render_saved_ctq_alerts(
     from app.sections.inline_domain.shared.alert_decision_admin import render_inline_alert_decisions
     render_inline_alert_decisions("ctq", product)
     from app.sections.shared.alert_results import read_alert_result
-    from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
+    from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
 
-    result = read_alert_result("ctq_sheet_oos", product, reference_date)
+    result = read_alert_result("ctq_oos", product, reference_date)
     if result["state"] == "error":
         st.error("单片异常预警数据暂不可用，请稍后重试。")
         return
     iso = previous_iso_week_range(reference_date)[0].isocalendar()
-    render_sheet_oos_alert_center(
+    render_oos_alert_center(
         result["alerts"], title=f"单片异常预警中心（上一周 {iso.year}-W{iso.week:02d}）",
         has_source_data=result["state"] != "no_data", step_desc_map=step_desc_map,
     )
     if report is not None:
         try:
-            render_ctq_sheet_oos_alert_indicator_sections(
+            render_ctq_oos_alert_indicator_sections(
                 alerts_df=result["alerts"], sheet_features_df=report.sheet_features_df,
                 raw_measurements_df=report.raw_measurements_df,
                 period_box_source=ConfigLoader.get_spc_period_box_source(), step_desc_map=step_desc_map,
@@ -164,14 +164,14 @@ def render_ctq_report_interaction(
 
 
 def render_ctq_decoration_admin(
-    decoration_result: SheetOosDecorationResult | None,
+    decoration_result: OosDecorationResult | None,
 ) -> None:
     """Render the CTQ-only OOS admin panel without CPK controls."""
     with st.expander("开发者后台：CTQ 数据修饰", expanded=False):
         if decoration_result is None:
             st.info("当前没有可管理的 CTQ 超规片修饰数据。")
             return
-        render_sheet_oos_decoration_admin(
+        render_oos_decoration_admin(
             decoration_result,
             show_expander=False,
             report_name="CTQ",
@@ -290,22 +290,22 @@ def render_ctq_indicator_sections(
         _render_ctq_indicator_payload(payload, chart_key_prefix=chart_key_prefix)
 
 
-def build_ctq_sheet_oos_alerts(
-    sheet_oos_decoration_result: SheetOosDecorationResult | None,
+def build_ctq_oos_alerts(
+    oos_decoration_result: OosDecorationResult | None,
     reference_date: date | None = None,
 ) -> pd.DataFrame:
     """构建上一 ISO 周内 flag=FALSE 的 CTQ 单片异常预警展示表。
 
     无数据源或窗口内无命中时返回带固定中文列的空表。
     """
-    if sheet_oos_decoration_result is None:
+    if oos_decoration_result is None:
         return pd.DataFrame(columns=CTQ_OOS_ALERT_COLUMNS)
-    alerts_df = build_sheet_oos_alerts(
-        sheet_oos_decoration_result.decoration_df,
+    alerts_df = build_limit_alerts(
+        oos_decoration_result.decoration_df,
         time_column="sheet_start_time",
         reference_date=reference_date,
     )
-    display_df = build_sheet_oos_alert_display(
+    display_df = build_oos_alert_display(
         alerts_df,
         column_map=CTQ_OOS_ALERT_COLUMN_MAP,
         output_columns=CTQ_OOS_ALERT_COLUMNS,
@@ -315,7 +315,7 @@ def build_ctq_sheet_oos_alerts(
     return display_df
 
 
-def render_ctq_sheet_oos_alert_indicator_sections(
+def render_ctq_oos_alert_indicator_sections(
     alerts_df: pd.DataFrame,
     sheet_features_df: pd.DataFrame,
     raw_measurements_df: pd.DataFrame,

@@ -95,7 +95,7 @@ def render_aoi_tt_pdf_export(
             f"待导出 {len(products)} 款产品，厂别 {'、'.join(factories)}，粒径 {particle_label}。"
             "每个站点、Code 和粒径组合包含月周天、By Lot、By Sheet 三张图。"
         )
-        revisions = tuple(get_indicator_product_revision("aoi_tt_sheet_oos", product) for product in products)
+        revisions = tuple(get_indicator_product_revision("aoi_tt_oos", product) for product in products)
 
         def build() -> bytes:
             if not set(products).issubset(ConfigLoader.get_enabled_products()):

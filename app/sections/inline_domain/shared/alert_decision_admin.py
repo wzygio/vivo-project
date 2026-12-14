@@ -34,13 +34,18 @@ def render_inline_alert_decisions(scope: str, product: str) -> None:
             logging.getLogger(__name__).exception("Failed to read Inline decisions")
             st.error("预警台账暂时无法读取。")
             return
-        st.caption("编辑“决策台账”中的 flag。True 启用修饰，False 放行原值，Delete 从公开结果中隐藏。")
+        if kind == "trend":
+            sheet = "预警台账"
+            st.caption("台账按日保留曾触发的指标。仅可上传修改 flag，False 放行当前预警，True 抑制预警，Delete 隐藏该项。")
+        else:
+            sheet = "决策台账"
+            st.caption("编辑“决策台账”中的 flag。True 启用修饰，False 放行原值，Delete 从公开结果中隐藏。")
         st.download_button("下载预警台账", excel_bytes(payload), file_name=f"{product}_{kind}.xlsx", key=f"{prefix}_download")
         uploaded = st.file_uploader("上传预警台账", type=["xlsx"], key=f"{prefix}_upload")
         if uploaded is not None and st.button("确认保存预警决策", key=f"{prefix}_apply"):
             try:
                 version = upload_revision(read_uploaded_excel_sheet(uploaded.getbuffer(), sheet_name=VERSION_SHEET))
-                changes = read_uploaded_excel_sheet(uploaded.getbuffer(), sheet_name="决策台账")
+                changes = read_uploaded_excel_sheet(uploaded.getbuffer(), sheet_name=sheet)
                 store.update(product, changes, revision=version)
             except ValueError as exc:
                 st.error(str(exc))

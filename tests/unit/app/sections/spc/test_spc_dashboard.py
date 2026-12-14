@@ -11,7 +11,7 @@ from app.sections.inline_domain.spc.spc_dashboard import (
     _create_period_overview_chart,
     _create_sheet_points_box_chart,
     _create_sheet_points_box_charts,
-    build_spc_sheet_oos_alerts,
+    build_spc_oos_alerts,
     build_weekly_cpk_alerts,
     build_weekly_cpm_alerts,
     filter_spc_report_by_alerts,
@@ -22,15 +22,15 @@ from app.sections.inline_domain.spc.spc_dashboard import (
     get_steps_for_factory,
     render_cpk_alert_section,
     render_cpm_alert_section,
-    render_sheet_oos_alert_indicator_sections,
+    render_oos_alert_indicator_sections,
     render_spc_decoration_admin,
     render_spc_indicator_sections,
 )
 from src.inline_domain.application.spc.capability_decoration_service import (
     CpkDecorationResult,
 )
-from src.inline_domain.application.shared.sheet_oos_decoration_service import (
-    SheetOosDecorationResult,
+from src.inline_domain.application.shared.oos_decoration_service import (
+    OosDecorationResult,
 )
 
 
@@ -527,10 +527,10 @@ def test_admin_decoration_panel_places_oos_and_cpk_controls_in_separate_tabs(mon
         def __exit__(self, *_args):
             return False
 
-    oos_result = SheetOosDecorationResult(
+    oos_result = OosDecorationResult(
         raw_measurements_df=pd.DataFrame(),
         decoration_df=pd.DataFrame(),
-        decoration_path=tmp_path / "spc_sheet_oos_decoration.xlsx",
+        decoration_path=tmp_path / "spc_oos_decoration.xlsx",
         decoration_sheet="M678",
     )
     cpk_result = CpkDecorationResult(
@@ -1569,19 +1569,19 @@ def test_render_cpk_alert_section_reuses_memoized_charts(monkeypatch) -> None:
     assert len(build_calls) == 2  # 修饰值变化后，指标与表格必须重建。
 
 
-def _sample_sheet_oos_decoration_result(
+def _sample_oos_decoration_result(
     tmp_path: Path,
     decoration_df: pd.DataFrame,
-) -> SheetOosDecorationResult:
-    return SheetOosDecorationResult(
+) -> OosDecorationResult:
+    return OosDecorationResult(
         raw_measurements_df=pd.DataFrame(),
         decoration_df=decoration_df,
-        decoration_path=tmp_path / "spc_sheet_oos_decoration.xlsx",
+        decoration_path=tmp_path / "spc_oos_decoration.xlsx",
         decoration_sheet="M678",
     )
 
 
-def _sheet_oos_decoration_row(
+def _oos_decoration_row(
     sheet_id: str,
     sheet_start_time: str,
     flag: object,
@@ -1600,16 +1600,16 @@ def _sheet_oos_decoration_row(
     }
 
 
-def test_build_spc_sheet_oos_alerts_keeps_false_flag_records_from_previous_week(tmp_path: Path) -> None:
+def test_build_spc_oos_alerts_keeps_false_flag_records_from_previous_week(tmp_path: Path) -> None:
     decoration_df = pd.DataFrame(
         [
-            _sheet_oos_decoration_row("S2", "2026-08-19 08:00:00", False),
-            _sheet_oos_decoration_row("S1", "2026-08-18 10:00:00", False),
+            _oos_decoration_row("S2", "2026-08-19 08:00:00", False),
+            _oos_decoration_row("S1", "2026-08-18 10:00:00", False),
         ]
     )
-    result = _sample_sheet_oos_decoration_result(tmp_path, decoration_df)
+    result = _sample_oos_decoration_result(tmp_path, decoration_df)
 
-    alerts_df = build_spc_sheet_oos_alerts(result, reference_date=date(2026, 8, 25))
+    alerts_df = build_spc_oos_alerts(result, reference_date=date(2026, 8, 25))
 
     assert alerts_df.columns.tolist() == ["厂别", "站点", "参数名称", "Sheet ID", "超规时间", "超规类型"]
     # 按超规时间倒序
@@ -1620,17 +1620,17 @@ def test_build_spc_sheet_oos_alerts_keeps_false_flag_records_from_previous_week(
     assert alerts_df["超规类型"].tolist() == ["USL", "USL"]
 
 
-def test_build_spc_sheet_oos_alerts_excludes_true_and_delete_flags(tmp_path: Path) -> None:
+def test_build_spc_oos_alerts_excludes_true_and_delete_flags(tmp_path: Path) -> None:
     decoration_df = pd.DataFrame(
         [
-            _sheet_oos_decoration_row("S1", "2026-08-18 10:00:00", True),
-            _sheet_oos_decoration_row("S2", "2026-08-19 08:00:00", "Delete"),
-            _sheet_oos_decoration_row("S3", "2026-08-20 09:00:00", False),
+            _oos_decoration_row("S1", "2026-08-18 10:00:00", True),
+            _oos_decoration_row("S2", "2026-08-19 08:00:00", "Delete"),
+            _oos_decoration_row("S3", "2026-08-20 09:00:00", False),
         ]
     )
-    result = _sample_sheet_oos_decoration_result(tmp_path, decoration_df)
+    result = _sample_oos_decoration_result(tmp_path, decoration_df)
 
-    alerts_df = build_spc_sheet_oos_alerts(result, reference_date=date(2026, 8, 25))
+    alerts_df = build_spc_oos_alerts(result, reference_date=date(2026, 8, 25))
 
     assert alerts_df["Sheet ID"].tolist() == ["S3"]
 
@@ -1642,50 +1642,50 @@ def test_spc_sheet_alert_exclusions_do_not_change_source_or_manual_queries(tmp_p
     }
     monkeypatch.setattr(spc_dashboard.ConfigLoader, "load_domain_config", lambda *_: config)
     detail = pd.DataFrame([
-        _sheet_oos_decoration_row("PPA", "2026-08-18 10:00:00", False, param_name="test_pPa_X"),
-        _sheet_oos_decoration_row("KEEP", "2026-08-19 10:00:00", False),
+        _oos_decoration_row("PPA", "2026-08-18 10:00:00", False, param_name="test_pPa_X"),
+        _oos_decoration_row("KEEP", "2026-08-19 10:00:00", False),
     ])
-    result = _sample_sheet_oos_decoration_result(tmp_path, detail)
-    alerts = build_spc_sheet_oos_alerts(result, reference_date=date(2026, 8, 25))
+    result = _sample_oos_decoration_result(tmp_path, detail)
+    alerts = build_spc_oos_alerts(result, reference_date=date(2026, 8, 25))
     assert alerts["Sheet ID"].tolist() == ["KEEP"]
     assert detail["flag"].eq(False).all()
     assert filter_spc_report(
         detail, selected_factory="ARRAY", selected_params=["test_pPa_X"], selected_steps=["15260"],
     )["sheet_id"].tolist() == ["PPA"]
 
-    only_ppa = _sample_sheet_oos_decoration_result(tmp_path, detail.iloc[:1])
-    empty = build_spc_sheet_oos_alerts(only_ppa, reference_date=date(2026, 8, 25))
+    only_ppa = _sample_oos_decoration_result(tmp_path, detail.iloc[:1])
+    empty = build_spc_oos_alerts(only_ppa, reference_date=date(2026, 8, 25))
     assert empty.empty
     assert empty.columns.tolist() == spc_dashboard.SPC_OOS_ALERT_COLUMNS
 
     config["spc"]["sheet_oos_alerts"]["excluded_param_name_contains"] = []
-    assert len(build_spc_sheet_oos_alerts(result, reference_date=date(2026, 8, 25))) == 2
+    assert len(build_spc_oos_alerts(result, reference_date=date(2026, 8, 25))) == 2
 
 
-def test_build_spc_sheet_oos_alerts_excludes_records_outside_previous_week(tmp_path: Path) -> None:
+def test_build_spc_oos_alerts_excludes_records_outside_previous_week(tmp_path: Path) -> None:
     decoration_df = pd.DataFrame(
         [
-            _sheet_oos_decoration_row("S1", "2026-08-10 10:00:00", False),  # 上上周
-            _sheet_oos_decoration_row("S2", "2026-08-24 00:00:00", False),  # 本周一（半开区间外）
-            _sheet_oos_decoration_row("S3", "2026-08-25 09:00:00", False),  # 本周
-            _sheet_oos_decoration_row("S4", "2026-08-17 00:00:00", False),  # 上周一（区间内）
+            _oos_decoration_row("S1", "2026-08-10 10:00:00", False),  # 上上周
+            _oos_decoration_row("S2", "2026-08-24 00:00:00", False),  # 本周一（半开区间外）
+            _oos_decoration_row("S3", "2026-08-25 09:00:00", False),  # 本周
+            _oos_decoration_row("S4", "2026-08-17 00:00:00", False),  # 上周一（区间内）
         ]
     )
-    result = _sample_sheet_oos_decoration_result(tmp_path, decoration_df)
+    result = _sample_oos_decoration_result(tmp_path, decoration_df)
 
-    alerts_df = build_spc_sheet_oos_alerts(result, reference_date=date(2026, 8, 25))
+    alerts_df = build_spc_oos_alerts(result, reference_date=date(2026, 8, 25))
 
     assert alerts_df["Sheet ID"].tolist() == ["S4"]
 
 
-def test_build_spc_sheet_oos_alerts_returns_empty_display_when_result_is_none() -> None:
-    alerts_df = build_spc_sheet_oos_alerts(None, reference_date=date(2026, 8, 25))
+def test_build_spc_oos_alerts_returns_empty_display_when_result_is_none() -> None:
+    alerts_df = build_spc_oos_alerts(None, reference_date=date(2026, 8, 25))
 
     assert alerts_df.empty
     assert alerts_df.columns.tolist() == ["厂别", "站点", "参数名称", "Sheet ID", "超规时间", "超规类型"]
 
 
-def test_render_sheet_oos_alert_indicator_sections_skips_rendering_when_no_alerts(monkeypatch) -> None:
+def test_render_oos_alert_indicator_sections_skips_rendering_when_no_alerts(monkeypatch) -> None:
     render_calls: list[dict[str, object]] = []
     monkeypatch.setattr(
         spc_dashboard,
@@ -1693,7 +1693,7 @@ def test_render_sheet_oos_alert_indicator_sections_skips_rendering_when_no_alert
         lambda **kwargs: render_calls.append(kwargs),
     )
 
-    render_sheet_oos_alert_indicator_sections(
+    render_oos_alert_indicator_sections(
         alerts_df=pd.DataFrame(columns=["厂别", "站点", "参数名称", "Sheet ID", "超规时间", "超规类型"]),
         period_capability_df=pd.DataFrame(),
         sheet_features_df=pd.DataFrame(),
@@ -1704,7 +1704,7 @@ def test_render_sheet_oos_alert_indicator_sections_skips_rendering_when_no_alert
     assert render_calls == []
 
 
-def test_render_sheet_oos_alert_indicator_sections_filters_by_alert_keys(monkeypatch) -> None:
+def test_render_oos_alert_indicator_sections_filters_by_alert_keys(monkeypatch) -> None:
     alerts_df = pd.DataFrame(
         [
             {
@@ -1738,7 +1738,7 @@ def test_render_sheet_oos_alert_indicator_sections_filters_by_alert_keys(monkeyp
         lambda **kwargs: captured.update(kwargs),
     )
 
-    render_sheet_oos_alert_indicator_sections(
+    render_oos_alert_indicator_sections(
         alerts_df=alerts_df,
         period_capability_df=report_df,
         sheet_features_df=report_df,

@@ -21,7 +21,7 @@ from src.inline_domain.application.aoi_tt.weekly_report import ARRAY_TT_LAYERS, 
 from src.inline_domain.core.aoi_tt.aoi_tt_calculator import PARTICLE_SIZE_OPTIONS
 from src.inline_domain.application.shared.decision_signature import get_scope_decision_signature
 from src.inline_domain.composition import build_aoi_tt_repository
-from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
+from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
 from app.sections.inline_domain.shared.weekly_ppt_template import load_weekly_ppt_template as _load_template
 from src.shared_kernel.config import ConfigLoader
 
@@ -126,8 +126,8 @@ def render_aoi_tt_weekly_export(
                         _data_port=build_aoi_tt_repository(db_manager, product),
                         query_config_json=query.model_dump_json(),
                         snapshot_signature=build_indicator_product_cache_signature(
-                            "aoi_tt_report_v4_integer_particle_quantities", product, ("aoi_tt_sheet_oos",)),
-                        product_revision=get_indicator_product_revision("aoi_tt_sheet_oos", product),
+                            "aoi_tt_report_v4_integer_particle_quantities", product, ("aoi_tt_oos",)),
+                        product_revision=get_indicator_product_revision("aoi_tt_oos", product),
                         decision_signature=get_scope_decision_signature("aoi_tt", product),
                     )
 

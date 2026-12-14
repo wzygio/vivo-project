@@ -68,7 +68,7 @@ def render_oos_monitor_control_panel(
             "监控类型",
             options=SCOPE_OPTIONS,
             key="spc_data_type_filter",
-            help="四类已计算的 Sheet OOS 事实；不包含 OOC、SOOS 和报废。",
+            help="四类已计算的 OOS 记录（AOI_TT 和 AOI_RS 包含 Sheet 和 Lot）；不包含 OOC、SOOS 和报废。",
         )
     with columns[1]:
         products = st.multiselect(
@@ -159,7 +159,8 @@ def render_oos_monitor_results(
             "prod_code": "产品",
             "step_id": "站点",
             "metric_name": "参数",
-            "item_id": "Sheet/点位",
+            "chart_kind": "图类型",
+            "item_id": "点位ID",
             "event_time": "时间",
             "observed_value": "实测值",
             "upper_limit": "上限",
@@ -167,9 +168,12 @@ def render_oos_monitor_results(
             "limit_type": "越界方向",
         }
     )
+    if "图类型" not in display:
+        display["图类型"] = "sheet"
+    display["图类型"] = display["图类型"].fillna("sheet").replace({"lot": "By Lot", "sheet": "By Sheet"})
     st.dataframe(
         display[
-            ["时间", "预警类型", "类型", "产品", "厂别", "站点", "参数", "Sheet/点位", "实测值", "上限", "下限", "越界方向"]
+            ["时间", "预警类型", "类型", "产品", "厂别", "站点", "参数", "图类型", "点位ID", "实测值", "上限", "下限", "越界方向"]
         ],
         width="stretch",
         hide_index=True,

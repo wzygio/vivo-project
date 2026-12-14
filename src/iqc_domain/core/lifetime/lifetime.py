@@ -6,19 +6,27 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
+BATCH_COLUMN = '蒸镀批次'
 REPORT_FIELDS = {
     'product_group': '产品型号', 'product_id': '产品状态', 'wo_name': '量产',
-    'date_key': '批次号', 'panel_id': '样品编号', 'test_time': '测试时间',
+    'date_key': BATCH_COLUMN, 'panel_id': '样品编号', 'test_time': '测试时间',
     'bu': '测试画面', 'luminance': '亮度', 'lumi_decay': '亮度衰减',
     'cie_x': 'CIEx', 'cie_xy': 'CIEy', 'iss': 'Iss',
     'curr_decay': '电流衰减', 'efficiency': '效率', 'eff_decay': '效率衰减',
     'jncd': 'JNCD',
 }
-GROUP_COLUMNS = ['产品型号', '批次号', '测试画面']
+GROUP_COLUMNS = ['产品型号', BATCH_COLUMN, '测试画面']
 MEASUREMENT_COLUMNS = list(REPORT_FIELDS.values())[7:]
 SOURCE_GROUP = ['product_group', 'date_key', 'bu']
 FORECAST_ANCHOR_HOURS = (100, 200, 300, 400)
 FORECAST_TARGET_HOURS = 1200
+
+
+def normalize_batch_header(frame: pd.DataFrame) -> pd.DataFrame:
+    """Accept historical lifetime workbooks without changing batch values."""
+    if '批次号' in frame:
+        return frame.rename(columns={'批次号': BATCH_COLUMN})
+    return frame
 
 
 class LifetimeDataInvalid(ValueError):
@@ -95,7 +103,7 @@ def filter_report(
     statuses: list[str] | None = None,
 ) -> pd.DataFrame:
     mask = pd.Series(True, index=frame.index)
-    for column, values in [('产品型号', products), ('批次号', batches),
+    for column, values in [('产品型号', products), (BATCH_COLUMN, batches),
                            ('产品状态', statuses)]:
         if values:
             mask &= frame[column].isin(values)

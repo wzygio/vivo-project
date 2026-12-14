@@ -344,7 +344,7 @@ def test_refresh_data_without_product_scope_clears_cached_funcs(
 
 @pytest.mark.parametrize("scope,indicators", [
     ("M626", ()),
-    ("M626", ("aoi_tt_sheet_oos", "aoi_tt_sheet_ooc")),
+    ("M626", ("aoi_tt_oos", "aoi_tt_ooc")),
     (None, ()),
 ])
 @pytest.mark.parametrize("button", ["refresh", "clear"])

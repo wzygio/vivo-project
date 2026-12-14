@@ -1,17 +1,19 @@
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import pandas as pd
 
 from src.yield_domain.infrastructure.data_loader import load_excel_report
 from src.yield_domain.core.abnormal_detector import AbnormalDetector
 from src.yield_domain.application.alert_results import TREND_ALERT_SCOPES
+from src.yield_domain.core.sheet_lot.trace import encode_lots
 
 
 class AlertService:
     @staticmethod
     def get_dashboard_alert_history(
         mwd_group_data: Dict[str, pd.DataFrame], mwd_code_data: Dict[str, pd.DataFrame],
+        *, load_lots: Callable[[], dict[str, list[str]]] | None = None,
     ) -> List[Dict[str, Any]]:
         """Publish enabled ISO-week periods using the existing pairwise detector.
 
@@ -39,6 +41,10 @@ class AlertService:
                         continue
                     record = {**record, "period_scope": scope}
                     history.append({**record, "is_current": identity(record) in current})
+        if history and load_lots is not None:
+            lots = load_lots()
+            for record in history:
+                record["lot_ids"] = encode_lots(lots.get(record["time_period"], []))
         return history
 
     @staticmethod

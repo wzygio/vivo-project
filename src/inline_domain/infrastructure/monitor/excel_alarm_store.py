@@ -10,6 +10,7 @@ from typing import Mapping
 import pandas as pd
 import streamlit as st
 
+from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_identity
 from src.shared_kernel.utils import excel_tools
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.core.monitor.excel_contract import ExcelAlarmReadError
@@ -73,9 +74,11 @@ class ExcelAlarmStore:
             return None
         frame = sheets[product].copy()
         frame.columns = [str(column).strip() for column in frame.columns]
-        from src.inline_domain.core.shared.sheet_oos_decoration import get_decision_sheet_name
+        from src.inline_domain.core.shared.oos_decoration import get_decision_sheet_name
         from src.inline_domain.infrastructure.shared.alert_decisions import decision_rows
         from src.inline_domain.infrastructure.shared.oos_history_store import OosHistoryStore
+        if scope == "aoi_tt":
+            frame = normalize_tt_identity(frame)
         if not frame.empty and get_decision_sheet_name(product) in sheets:
             keys = list(OosHistoryStore.contract_for(scope).key_columns)
             latest = decision_rows(sheets, product, keys, True).set_index(keys)["flag"]

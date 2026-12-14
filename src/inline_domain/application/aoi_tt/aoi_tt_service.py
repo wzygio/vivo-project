@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import pandas as pd
 import streamlit as st
 
+from src.inline_domain.core.aoi_tt.alert_points import TT_ALERT_POLICY_VERSION
 from src.inline_domain.core.aoi_tt.stations import (
     PARAM_CLASSIFICATION_SIGNATURE,
 )
@@ -26,7 +27,7 @@ from src.inline_domain.application.shared.ooc_decoration_service import persist_
 from src.inline_domain.application.shared.throughput_persistence import (
     persist_throughput_facts,
 )
-from src.inline_domain.core.shared.sheet_ooc_decoration import (
+from src.inline_domain.core.shared.ooc_decoration import (
     AOI_TT_OOC_KEY_COLUMNS,
     build_aoi_tt_ooc_detail,
 )
@@ -121,6 +122,23 @@ def _build_indicators(tt_details_df: pd.DataFrame) -> pd.DataFrame:
         .reset_index(drop=True)
     )
     return indicators
+
+
+def evaluate_report_trend(details: pd.DataFrame, reference, version: str = "") -> pd.DataFrame:
+    """Evaluate Total and retain only the target-day members of triggered keys."""
+    from src.inline_domain.core.shared.aoi_trace import attach_members
+
+    target_day = pd.Timestamp(reference) - pd.Timedelta(days=1)
+    trend = build_period_trend_df(
+        details, reference,
+        daily_start_date=(target_day - pd.Timedelta(days=HISTORY_LOOKBACK_DAYS)).date(),
+        daily_end_date=target_day.date(),
+    )
+    candidates = details.loc[
+        details["particle_size"].eq("Total"), ["prod_code", *INDICATOR_KEYS]
+    ].drop_duplicates()
+    evaluation = evaluate_aoi_tt_trends(trend, candidates, reference_date=reference)
+    return attach_members("aoi_tt", reference, evaluation, details, version)
 
 
 class AoiTtReportService:
@@ -309,16 +327,7 @@ class AoiTtReportService:
                     tt_details_df = build_particle_size_details(tt_details_df, particle_counts_df)
             indicators_df = _build_indicators(tt_details_df)
             report_date = pd.Timestamp(query_config.end_date).date()
-            target_day = pd.Timestamp(report_date) - pd.Timedelta(days=1)
-            trend = build_period_trend_df(
-                tt_details_df, report_date,
-                daily_start_date=(target_day - pd.Timedelta(days=HISTORY_LOOKBACK_DAYS)).date(),
-                daily_end_date=target_day.date(),
-            )
-            trend_indicators = tt_details_df.loc[
-                tt_details_df["particle_size"].eq("Total"), ["prod_code", *INDICATOR_KEYS]
-            ].drop_duplicates()
-            evaluation = evaluate_aoi_tt_trends(trend, trend_indicators, reference_date=report_date)
+            evaluation = evaluate_report_trend(tt_details_df, report_date, snapshot_signature)
             return {
                 "tt_details_df": tt_details_df,
                 "spec_df": spec_df,
@@ -351,7 +360,7 @@ class AoiTtReportService:
         payload = AoiTtReportService.fetch_aoi_tt_report_payload(
             _data_port=_data_port,
             query_config_json=query_config_json,
-            snapshot_signature=f"{PARAM_CLASSIFICATION_SIGNATURE}:{station_suffixes!r}:{snapshot_signature}",
+            snapshot_signature=f"{TT_ALERT_POLICY_VERSION}:{PARAM_CLASSIFICATION_SIGNATURE}:{station_suffixes!r}:{snapshot_signature}",
             product_revision=product_revision,
             decision_signature=decision_signature,
             generate_particle_sizes=generated,

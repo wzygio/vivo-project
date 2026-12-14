@@ -23,7 +23,7 @@ from src.inline_domain.core.aoi_rs.aoi_rs_calculator import (
     build_sheet_point_df,
 )
 from src.inline_domain.core.shared.decoration_window import DecorationWindow, decoration_window_mask
-from src.inline_domain.core.shared.sheet_oos_decoration import (
+from src.inline_domain.core.shared.oos_decoration import (
     merge_detail_with_decoration_flags,
 )
 from src.inline_domain.core.aoi_rs.aoi_rs_decoration import (

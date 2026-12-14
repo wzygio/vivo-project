@@ -66,7 +66,7 @@ def test_scoped_hard_reset_loads_new_report_code_and_reuses_database_engine(tmp_
         page_header.SessionManager.load_and_set_config = staticmethod(lambda p: events.append(("config", p)))
         source.write_text("def value():\\n    return 309\\n# new implementation\\n", encoding="utf-8")
         process_id = os.getpid()
-        page_header.perform_hard_reset([], "Z517", ("aoi_tt_sheet_oos",))
+        page_header.perform_hard_reset([], "Z517", ("aoi_tt_oos",))
 
         assert "inline_domain.reload_probe" not in sys.modules
         after = importlib.import_module("inline_domain.reload_probe")
@@ -80,7 +80,7 @@ def test_scoped_hard_reset_loads_new_report_code_and_reuses_database_engine(tmp_
         assert db_handler.DatabaseManager() is manager
         assert connection_attempts == ["connect"]
         assert state == {}
-        assert events == [("aoi_tt_sheet_oos", "Z517"), ("config", "Z517")]
+        assert events == [("aoi_tt_oos", "Z517"), ("config", "Z517")]
     ''')
     result = subprocess.run(
         [sys.executable, "-c", script, str(tmp_path)], cwd=PROJECT_ROOT,
@@ -175,7 +175,7 @@ def test_detect_project_changes_only_records_the_initial_revision(monkeypatch):
 
 @pytest.mark.parametrize("cache_scope,indicators", [
     ("product", ()),
-    ("indicator_product", ("aoi_tt_sheet_oos",)),
+    ("indicator_product", ("aoi_tt_oos",)),
 ])
 def test_hard_reset_callback_reloads_code_and_config_and_clears_pending(monkeypatch, cache_scope, indicators):
     """刷新缓存按钮：缓存失效 + 代码重载 + 配置重读 + 清除变更提示标记。"""

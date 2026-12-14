@@ -201,7 +201,7 @@ def test_ctq_admin_panel_contains_only_the_namespaced_oos_modifier(monkeypatch) 
     )
     monkeypatch.setattr(
         ctq_dashboard,
-        "render_sheet_oos_decoration_admin",
+        "render_oos_decoration_admin",
         lambda result, **kwargs: captured.update({"result": result, **kwargs}),
     )
 

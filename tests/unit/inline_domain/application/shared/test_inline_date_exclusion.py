@@ -15,7 +15,7 @@ from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.infrastructure.shared.date_exclusion import apply_inline_date_exclusion
 from src.inline_domain.application.monitor.excel_alarm_reader import ExcelAlarmReader
 from src.inline_domain.application.monitor.oos_monitor_service import OosMonitorService
-from src.inline_domain.core.shared.sheet_oos_alerts import build_sheet_oos_alerts
+from src.inline_domain.core.shared.limit_alerts import build_limit_alerts
 from src.inline_domain.application.monitor.cpk_workbook_service import CpkWorkbookMonitorService
 from src.inline_domain.application.monitor.summary_workbook_service import MonitorSummaryWorkbookService
 from src.inline_domain.core.monitor.cpk_summary import normalize_cpk_records
@@ -142,7 +142,7 @@ def test_workbook_alarm_reader_filters_projection_and_keeps_source(inputs, alarm
 def test_shared_sheet_alerts_cannot_release_excluded_dates(inputs):
     _policy, rows, _specs, _root = inputs
     facts = rows.assign(flag=False)
-    alerts = build_sheet_oos_alerts(apply_inline_date_exclusion(facts, time_column="sheet_start_time"), time_column="sheet_start_time",
+    alerts = build_limit_alerts(apply_inline_date_exclusion(facts, time_column="sheet_start_time"), time_column="sheet_start_time",
                                    reference_date=pd.Timestamp("2026-10-06"))
     assert set(alerts.sheet_id) == {"A", "C"}
 

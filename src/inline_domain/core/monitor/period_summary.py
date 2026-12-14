@@ -106,6 +106,13 @@ def current_period_windows(end_date: pd.Timestamp) -> tuple[PeriodWindow, ...]:
     )
 
 
+def sheet_alerts(alerts: pd.DataFrame) -> pd.DataFrame:
+    """Lot alerts are separate events, never additional abnormal Sheets."""
+    if "chart_kind" not in alerts:
+        return alerts
+    return alerts.loc[~alerts["chart_kind"].eq("lot").fillna(False)]
+
+
 def _normalize_facts(
     alerts_df: pd.DataFrame, throughput_df: pd.DataFrame
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -119,7 +126,7 @@ def _normalize_facts(
         throughput["event_date"] = pd.to_datetime(
             throughput["event_date"], errors="coerce"
         )
-    return alerts, throughput
+    return sheet_alerts(alerts), throughput
 
 
 def _window_counts(

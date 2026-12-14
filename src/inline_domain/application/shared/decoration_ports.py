@@ -14,15 +14,15 @@ from typing import Protocol
 
 import pandas as pd
 
-from src.inline_domain.core.shared.sheet_oos_decoration import OOS_DECORATION_FILE_NAME, RefreshDecision
+from src.inline_domain.core.shared.oos_decoration import OOS_DECORATION_FILE_NAME, RefreshDecision
 from src.inline_domain.core.spc.cpk_decoration import CAPABILITY_METRIC_CPK
 
 
-class SheetOosDecorationReadError(RuntimeError):
+class AlertLedgerReadError(RuntimeError):
     """Existing user decisions could not be read safely; never infer empty."""
 
 
-class SheetOosDecorationWriteError(RuntimeError):
+class AlertLedgerWriteError(RuntimeError):
     """The decoration result could not be persisted."""
 
 
@@ -35,19 +35,19 @@ class CapabilityDecorationWriteError(RuntimeError):
 
 
 @dataclass(frozen=True)
-class SheetOosPersistOutcome:
+class AlertLedgerPersistOutcome:
     decoration_df: pd.DataFrame
     decisions_df: pd.DataFrame
     refresh_decision: RefreshDecision
 
 
-class SheetDecorationPort(Protocol):
-    def load_sheet_oos_decisions(
+class AlertLedgerPort(Protocol):
+    def load_alert_decisions(
         self, product_dir: Path, file_name: str = OOS_DECORATION_FILE_NAME,
         sheet_name: str | None = None, key_columns: Iterable[str] | None = None,
     ) -> pd.DataFrame: ...
 
-    def persist_sheet_oos_decoration_outcome(
+    def persist_alert_ledger_outcome(
         self, product_dir: Path, detail_df: pd.DataFrame,
         file_name: str = OOS_DECORATION_FILE_NAME, sheet_name: str | None = None,
         key_columns: Iterable[str] | None = None, *, scope: str | None = None,
@@ -58,7 +58,7 @@ class SheetDecorationPort(Protocol):
         default_flag: bool | None = None,
         parameter_column: str | None = None,
         exempt_param_name_contains: Iterable[str] | None = None,
-    ) -> SheetOosPersistOutcome: ...
+    ) -> AlertLedgerPersistOutcome: ...
 
 
 class CapabilityDecorationPort(Protocol):
@@ -82,7 +82,7 @@ class CapabilityDecorationPort(Protocol):
 class DecisionSignaturePort(Protocol):
     def get_decision_file_stat(self, workbook_path: Path) -> tuple[int, int] | None: ...
 
-    def load_sheet_oos_decisions(
+    def load_alert_decisions(
         self, product_dir: Path, file_name: str = OOS_DECORATION_FILE_NAME,
         sheet_name: str | None = None, key_columns: Iterable[str] | None = None,
     ) -> pd.DataFrame: ...
@@ -93,7 +93,7 @@ class DecorationResourcePort(Protocol):
 
 
 class DecorationPort(
-    SheetDecorationPort, CapabilityDecorationPort, DecisionSignaturePort,
+    AlertLedgerPort, CapabilityDecorationPort, DecisionSignaturePort,
     DecorationResourcePort, Protocol,
 ):
     """Composite used only for the production compatibility default."""

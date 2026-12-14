@@ -3,7 +3,7 @@ import hashlib
 import pandas as pd
 import pytest
 
-from src.inline_domain.core.shared.sheet_oos_decoration import OOS_KEY_COLUMNS, apply_sheet_oos_decoration
+from src.inline_domain.core.shared.oos_decoration import OOS_KEY_COLUMNS, apply_oos_decoration
 from src.inline_domain.core.spc.spc_point_decoration import apply_spc_point_decoration
 from src.inline_domain.application.shared.decorated_data import prepare_decorated_data
 
@@ -29,7 +29,7 @@ def test_shared_sheet_decoration_clips_2120a_with_only_usl():
         sheet_max=12., sheet_min=1., sheet_mean=6.5, usl=10., lsl=None,
     )
 
-    result = apply_sheet_oos_decoration(source, features)
+    result = apply_oos_decoration(source, features)
 
     assert result.param_value.iloc[0] == 1.
     assert 8.5 <= result.param_value.iloc[1] <= 9.5
@@ -108,7 +108,7 @@ def test_shared_lsl_only_decoration_respects_three_state_decisions(flag):
         sheet_max=12., sheet_min=1., sheet_mean=6.5, usl=None, lsl=10.,
     )
     decisions = features.assign(flag=flag)
-    result = apply_sheet_oos_decoration(source, features, decisions)
+    result = apply_oos_decoration(source, features, decisions)
     if flag == "Delete":
         assert result.empty
     elif flag is False:
@@ -133,7 +133,7 @@ def test_single_sided_special_does_not_create_an_opposite_boundary():
 
 def test_2120a_preparation_recomputes_features_from_single_sided_decorated_points(tmp_path):
     class Decisions:
-        def load_sheet_oos_decisions(self, *_args):
+        def load_alert_decisions(self, *_args):
             return pd.DataFrame()
 
     result = prepare_decorated_data(

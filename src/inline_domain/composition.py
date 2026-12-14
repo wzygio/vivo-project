@@ -47,7 +47,7 @@ from src.inline_domain.infrastructure.shared.resource_paths import (
 if TYPE_CHECKING:
     import pandas as pd
 
-    from src.inline_domain.application.monitor.sheet_alert_query import SheetAlertQuery
+    from src.inline_domain.application.monitor.limit_alert_query import LimitAlertQuery
     from src.inline_domain.application.ports.measurement_snapshot import MeasurementMetadataPort
     from src.inline_domain.application.shared.decoration_ports import DecorationPort
 
@@ -60,19 +60,33 @@ def build_decoration_port() -> DecorationPort:
     return ExcelDecorationStore()
 
 
-def build_trend_alert_results(scope: str):
+def build_trend_alert_results(scope: str, *, reader=None):
     """Bind independent evaluation publication and file-only display reads."""
     from src.inline_domain.application.monitor.trend_alert_results import TrendAlertResults, trend_policy_signature
     from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE
     from src.inline_domain.infrastructure.monitor.trend_alert_workbook import TrendAlertWorkbook
+    from src.inline_domain.infrastructure.monitor.aoi_trace_index import trace_directory
 
     path = ConfigLoader.get_domain_resource_path("inline_domain", f"{scope}_trend_alerts")
     policy = trend_policy_signature(ConfigLoader.get_inline_data_exclusion())
     if scope == "aoi_tt":
         policy = f"{policy}:{PARAM_CLASSIFICATION_SIGNATURE}:{ConfigLoader.get_aoi_tt_station_suffixes()!r}"
-    return TrendAlertResults(TrendAlertWorkbook(path), scope=scope,
+    store = TrendAlertWorkbook(path, trace_root=trace_directory(), **({"reader": reader} if reader else {}))
+    return TrendAlertResults(store, scope=scope,
         ttl_seconds=ConfigLoader.get_cache_ttl_seconds(),
         policy=policy)
+
+
+def query_aoi(product, domain, sheets, factories, today, reader):
+    """Read the released AOI day index, without refreshing any source."""
+    from src.inline_domain.application.monitor.aoi_trace import query_history
+    from src.inline_domain.infrastructure.monitor.aoi_trace_index import load_day, trace_directory
+
+    scope = domain.lower()
+    publisher = build_trend_alert_results(scope, reader=reader)
+    return query_history(product, scope, sheets, factories, today, publisher,
+                         partial(load_day, trace_directory()),
+                         release_replay=ConfigLoader.get_default_decoration_flag(f"{scope}_trend") is False)
 
 
 def build_alert_decision_workbook(scope: str, kind: str):
@@ -83,8 +97,8 @@ def build_alert_decision_workbook(scope: str, kind: str):
         if scope not in ("aoi_rs", "aoi_tt"):
             raise ValueError("Unsupported trend scope")
         path = ConfigLoader.get_domain_resource_path("inline_domain", f"{scope}_trend_alerts")
-        keys = ["prod_code", "factory", "step_id", "rs_code" if scope == "aoi_rs" else "tt_name", "target_date"]
-        return AlertDecisionWorkbook(path, keys, default=False)
+        from src.inline_domain.infrastructure.monitor.trend_alert_workbook import TrendAlertWorkbook
+        return TrendAlertWorkbook(path, indicator="rs_code" if scope == "aoi_rs" else "tt_name")
     return AlertDecisionWorkbook(scope_decoration_path(scope, kind),
                                  list(OosHistoryStore.contract_for(scope).key_columns), default=True)
 
@@ -166,16 +180,14 @@ def _build_ooc_history_service(
 ):
     from src.inline_domain.application.monitor.excel_alarm_reader import ExcelAlarmReader
     from src.inline_domain.infrastructure.monitor.excel_alarm_store import ExcelAlarmStore
-    from src.inline_domain.core.shared.sheet_ooc_decoration import (
-        SCOPE_OOC_DECORATION_FILE_NAME,
-    )
+    from src.inline_domain.core.shared.alert_ledger_names import OOC_WORKBOOK_NAMES
     from src.inline_domain.infrastructure.shared.resource_paths import decision_workbook_paths
 
     configured = decision_workbook_paths("ooc") if use_configured_paths else {}
 
     paths = configured or {
         scope: Path(resource_dir) / scope / name
-        for scope, name in SCOPE_OOC_DECORATION_FILE_NAME.items()
+        for scope, name in OOC_WORKBOOK_NAMES.items()
     }
     return ExcelAlarmReader(ExcelAlarmStore(paths), "ooc")
 
@@ -186,14 +198,14 @@ def _build_oos_history_service(
 ):
     from src.inline_domain.application.monitor.excel_alarm_reader import ExcelAlarmReader
     from src.inline_domain.infrastructure.monitor.excel_alarm_store import ExcelAlarmStore
-    from src.inline_domain.application.shared.oos_history_service import SCOPE_DECORATION_FILE_NAME
+    from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
     from src.inline_domain.infrastructure.shared.resource_paths import decision_workbook_paths
 
     configured = decision_workbook_paths("oos") if use_configured_paths else {}
 
     paths = configured or {
         scope: Path(resource_dir) / scope / name
-        for scope, name in SCOPE_DECORATION_FILE_NAME.items()
+        for scope, name in OOS_WORKBOOK_NAMES.items()
     }
     return ExcelAlarmReader(ExcelAlarmStore(paths), "oos")
 
@@ -526,16 +538,16 @@ def read_published_inline_alerts(product, scope, event, reference, *, workbook_r
                                reference=reference, start_date=start_date, end_date=end_date)
 
 
-def build_sheet_alert_query(
+def build_limit_alert_query(
     scope: str,
     event_type: str = "OOS",
     *,
     workbook_reader: Callable[[str, int, int], dict[str, pd.DataFrame]] | None = None,
     strict_empty: bool = False,
-) -> SheetAlertQuery:
+) -> LimitAlertQuery:
     """Assemble a published-only query; an injected reader bypasses UI caching."""
     from src.inline_domain.application.monitor.excel_alarm_reader import ExcelAlarmReader
-    from src.inline_domain.application.monitor.sheet_alert_query import SheetAlertQuery
+    from src.inline_domain.application.monitor.limit_alert_query import LimitAlertQuery
     from src.inline_domain.infrastructure.monitor.excel_alarm_store import ExcelAlarmStore
     from src.inline_domain.infrastructure.shared.resource_paths import scope_decoration_path
 
@@ -551,7 +563,7 @@ def build_sheet_alert_query(
         event_type,
         strict_empty=strict_empty,
     )
-    return SheetAlertQuery(
+    return LimitAlertQuery(
         reader,
         excluded_param_name_contains=(
             ConfigLoader.get_spc_sheet_oos_alert_param_exclusions() if scope == "spc" else ()

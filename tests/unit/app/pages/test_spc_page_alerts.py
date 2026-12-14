@@ -68,7 +68,7 @@ def test_spc_page_renders_filters_below_header_and_before_auto_warning(monkeypat
         indicators_df=indicator_df,
         sheet_features_df=sheet_features_df,
         raw_measurements_df=sheet_features_df.copy(),
-        sheet_oos_decoration_result=None,
+        oos_decoration_result=None,
     )
     saved = normalize_latest_cpk(pd.DataFrame([dict(
         prod_code="M673", factory="TP", step_id="41260", param_name="4PP_Rs",
@@ -90,7 +90,7 @@ def test_spc_page_renders_filters_below_header_and_before_auto_warning(monkeypat
         read_product=lambda product: read_product(metric, product),
     ))
     def read_saved_result(key, product, reference_date):
-        if key == "spc_sheet_oos":
+        if key == "spc_oos":
             return {"state": "no_data", "alerts": pd.DataFrame(columns=spc_dashboard.SPC_OOS_ALERT_COLUMNS)}
         metric = "cpk" if key == "spc_cpk_trend" else "cpm"
         try:

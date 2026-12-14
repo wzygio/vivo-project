@@ -31,12 +31,18 @@ def build_density_trend_alert_display(
 def render_density_trend_alert_center(
     evaluation: pd.DataFrame, *, reference_date: date,
     indicator_columns: dict[str, str], step_desc_map: dict[str, str] | None = None,
+    summary: dict | None = None,
 ) -> pd.DataFrame:
     """Render only business fields and return raw keys for module-owned charts."""
     target = reference_date - timedelta(days=1)
     alerts = evaluation.loc[evaluation["is_alert"].eq(True)] if not evaluation.empty else evaluation
+    summary = summary or {}
+    evaluated = summary.get("evaluation_count", len(evaluation))
+    evaluable = summary.get("evaluable_count")
+    if evaluable is None:
+        evaluable = not evaluation.empty and evaluation["daily_evaluable"].any()
     with st.expander(f"趋势预警中心（当日 {target.isoformat()}）", expanded=not alerts.empty):
-        if evaluation.empty:
+        if not evaluated:
             st.info("暂无趋势数据。")
         elif not alerts.empty:
             st.dataframe(
@@ -45,7 +51,7 @@ def render_density_trend_alert_center(
                 column_config={name: st.column_config.NumberColumn(format="%.4f")
                                for name in ("当日密度", "T-1密度", "T-2密度", "基线5日均值")},
             )
-        elif evaluation["daily_evaluable"].any():
+        elif evaluable:
             st.success("可评估项暂无预警。")
         else:
             st.info("数据不足。")

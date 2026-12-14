@@ -1,8 +1,8 @@
 """Unit tests for the shared decorated-feature pipeline (段2).
 
 Covers:
-- scope routing: ``ctq`` reads/writes ``ctq_sheet_oos_decoration.xlsx``,
-  ``spc`` uses ``spc_sheet_oos_decoration.xlsx``;
+- scope routing: ``ctq`` reads/writes ``ctq_oos_decoration.xlsx``,
+  ``spc`` uses ``spc_oos_decoration.xlsx``;
 - ``none`` scope skips decoration entirely (preprocess-only features);
 - cache key behaviour: (prod_code, scope, start, end, snapshot_signature).
 """
@@ -20,8 +20,8 @@ from src.inline_domain.application.shared.decorated_features import (
     InMemoryFeaturesSource,
     fetch_decorated_features,
 )
-from src.inline_domain.application.shared.sheet_oos_decoration_service import (
-    SheetOosDecorationResult,
+from src.inline_domain.application.shared.oos_decoration_service import (
+    OosDecorationResult,
 )
 from src.shared_kernel.config import ConfigLoader
 from tests.unit.inline_domain.application.resource_fixtures import write_inline_resource_config
@@ -142,8 +142,8 @@ def _write_decoration_workbook(
 # ---------------------------------------------------------------------------
 def test_ctq_scope_uses_ctq_decoration_workbook(decoration_root: Path) -> None:
     # CTQ workbook deletes the OOS sheet; SPC workbook would keep it (flag=False).
-    _write_decoration_workbook(decoration_root, "ctq_sheet_oos_decoration.xlsx", "Delete")
-    _write_decoration_workbook(decoration_root, "spc_sheet_oos_decoration.xlsx", False)
+    _write_decoration_workbook(decoration_root, "ctq_oos_decoration.xlsx", "Delete")
+    _write_decoration_workbook(decoration_root, "spc_oos_decoration.xlsx", False)
 
     payload = fetch_decorated_features(
         _source(), PROD, "ctq", START_DATE, END_DATE, "route-ctq"
@@ -152,15 +152,15 @@ def test_ctq_scope_uses_ctq_decoration_workbook(decoration_root: Path) -> None:
     # The Delete flag from the CTQ workbook removed the only sheet's points.
     assert payload["raw_measurements_df"].empty
     assert payload["sheet_features_df"].empty
-    decoration = payload["sheet_oos_decoration"]
-    assert decoration["decoration_path"].endswith("ctq_sheet_oos_decoration.xlsx")
+    decoration = payload["oos_decoration"]
+    assert decoration["decoration_path"].endswith("ctq_oos_decoration.xlsx")
     assert decoration["decoration_sheet"] == PROD
 
 
 def test_spc_scope_uses_spc_decoration_workbook(decoration_root: Path) -> None:
     # Inverse flags: SPC keeps the real OOS value, CTQ would delete it.
-    _write_decoration_workbook(decoration_root, "ctq_sheet_oos_decoration.xlsx", "Delete")
-    _write_decoration_workbook(decoration_root, "spc_sheet_oos_decoration.xlsx", False)
+    _write_decoration_workbook(decoration_root, "ctq_oos_decoration.xlsx", "Delete")
+    _write_decoration_workbook(decoration_root, "spc_oos_decoration.xlsx", False)
 
     payload = fetch_decorated_features(
         _source(), PROD, "spc", START_DATE, END_DATE, "route-spc"
@@ -168,8 +168,8 @@ def test_spc_scope_uses_spc_decoration_workbook(decoration_root: Path) -> None:
 
     # flag=False keeps the real OOS point value (no clipping, no deletion).
     assert payload["sheet_features_df"]["sheet_max"].tolist() == [100.0]
-    decoration = payload["sheet_oos_decoration"]
-    assert decoration["decoration_path"].endswith("spc_sheet_oos_decoration.xlsx")
+    decoration = payload["oos_decoration"]
+    assert decoration["decoration_path"].endswith("spc_oos_decoration.xlsx")
     assert decoration["decoration_sheet"] == PROD
 
 
@@ -177,7 +177,7 @@ def test_ctq_scope_missing_sheet_means_empty_decoration(decoration_root: Path) -
     # The CTQ workbook exists but has no sheet for this product:
     # the engine treats it as empty decoration semantics -> default clip (flag=True).
     pd.DataFrame(columns=DECORATION_COLUMNS).to_excel(
-        decoration_root / "ctq_sheet_oos_decoration.xlsx",
+        decoration_root / "ctq_oos_decoration.xlsx",
         sheet_name="OTHER_PROD",
         index=False,
         engine="openpyxl",
@@ -199,7 +199,7 @@ def test_none_scope_skips_decoration(decoration_root: Path) -> None:
 
     # Raw OOS value untouched; no decoration payload; no workbook written.
     assert payload["sheet_features_df"]["sheet_max"].tolist() == [100.0]
-    assert payload["sheet_oos_decoration"] is None
+    assert payload["oos_decoration"] is None
     assert payload["spec_empty"] is False
     assert list(decoration_root.glob("*.xlsx")) == []
 
@@ -220,7 +220,7 @@ def test_empty_measurements_return_empty_payload(decoration_root: Path) -> None:
 
     assert payload["sheet_features_df"].empty
     assert payload["raw_measurements_df"].empty
-    assert payload["sheet_oos_decoration"] is None
+    assert payload["oos_decoration"] is None
     assert payload["spec_empty"] is False
 
 
@@ -296,10 +296,10 @@ def test_fetch_threads_gate_params_to_prepare_decorated_data(
         return DecoratedData(
             raw_measurements_df=raw_df,
             sheet_features_df=pd.DataFrame(),
-            sheet_oos_decoration_result=SheetOosDecorationResult(
+            oos_decoration_result=OosDecorationResult(
                 raw_measurements_df=raw_df,
                 decoration_df=pd.DataFrame(),
-                decoration_path=Path("spc_sheet_oos_decoration.xlsx"),
+                decoration_path=Path("spc_oos_decoration.xlsx"),
                 decoration_sheet=str(kwargs["prod_code"]),
             ),
         )
@@ -361,7 +361,7 @@ def test_gate_params_default_to_legacy_behavior(decoration_root: Path) -> None:
     )
 
     assert payload["sheet_features_df"]["sheet_max"].tolist() == [100.0]
-    assert payload["sheet_oos_decoration"] is None
+    assert payload["oos_decoration"] is None
 
 
 # ---------------------------------------------------------------------------
@@ -370,9 +370,9 @@ def test_gate_params_default_to_legacy_behavior(decoration_root: Path) -> None:
 def test_payload_carries_decision_ledger_and_refresh_reason(
     decoration_root: Path,
 ) -> None:
-    """spc scope 下 payload 的 sheet_oos_decoration 必须含决策台账、决策 sheet 名
-    与刷新原因，否则 service 层重建的 SheetOosDecorationResult 会丢掉 decision_df。"""
-    workbook = decoration_root / "spc_sheet_oos_decoration.xlsx"
+    """spc scope 下 payload 的 oos_decoration 必须含决策台账、决策 sheet 名
+    与刷新原因，否则 service 层重建的 OosDecorationResult 会丢掉 decision_df。"""
+    workbook = decoration_root / "spc_oos_decoration.xlsx"
     pd.DataFrame(
         [
             {
@@ -389,7 +389,7 @@ def test_payload_carries_decision_ledger_and_refresh_reason(
         _source(), PROD, "spc", START_DATE, END_DATE, "payload-decision-ledger"
     )
 
-    decoration = payload["sheet_oos_decoration"]
+    decoration = payload["oos_decoration"]
     assert decoration["decision_sheet"] == f"{PROD}__flags"
     decision_df = decoration["decision_df"]
     assert isinstance(decision_df, pd.DataFrame)

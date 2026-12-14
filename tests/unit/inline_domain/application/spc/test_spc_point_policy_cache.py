@@ -20,7 +20,7 @@ def test_alert_span_config_change_invalidates_report_cache(tmp_path, monkeypatch
     def fetch_features(**kwargs):
         calls.append(1)
         return {"sheet_features_df": pd.DataFrame(), "raw_measurements_df": pd.DataFrame(),
-                "spec_empty": True, "sheet_oos_decoration": None}
+                "spec_empty": True, "oos_decoration": None}
 
     monkeypatch.setattr(spc_service, "fetch_decorated_features", fetch_features)
     SpcReportService.fetch_spc_report_payload.clear()

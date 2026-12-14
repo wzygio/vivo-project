@@ -227,7 +227,7 @@ def test_generation_loads_each_product_with_its_own_query_and_cache_signatures(i
     app.button(key="aoi_rs_weekly_ppt_generate").click().run()
     assert not app.exception
     assert repository_calls == ENABLED
-    assert signature_calls == [("aoi_rs_report_v1", product, ("aoi_rs_sheet_oos",)) for product in ENABLED]
+    assert signature_calls == [("aoi_rs_report_v1", product, ("aoi_rs_oos",)) for product in ENABLED]
     assert len(service_calls) == len(ENABLED)
     for call, product in zip(service_calls, ENABLED):
         assert call["_data_port"] is ports[product]
@@ -236,7 +236,7 @@ def test_generation_loads_each_product_with_its_own_query_and_cache_signatures(i
             "factory": None, "step_id": None, "rs_code": None,
         }
         assert call["snapshot_signature"] == f"snapshot:{product}"
-        assert call["product_revision"] == f"revision:aoi_rs_sheet_oos:{product}"
+        assert call["product_revision"] == f"revision:aoi_rs_oos:{product}"
         assert call["decision_signature"] == f"decision:aoi_rs:{product}"
 
 

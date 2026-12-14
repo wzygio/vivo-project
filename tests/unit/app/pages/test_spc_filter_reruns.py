@@ -1,4 +1,5 @@
 """Exercise the actual SPC page without database, workbook or chart side effects."""
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -157,13 +158,13 @@ def test_spc_product_switch_invalidates_chart_query_and_export(page, monkeypatch
     app.button(key="spc_pdf_generate").click().run()
     assert not app.exception
     assert exported == ["Z622"]
-    assert app.session_state[spc_export.EXPORT_STATUS_KEY]["data"] == b"fixture PDF"
+    assert app.session_state[spc_export.EXPORT_STATUS_KEY].get_export().data == b"fixture PDF"
 
     charts_before_switch = state["charts"]
     submit_product(app, "M626")
     assert not app.exception
     assert state["charts"] == charts_before_switch
-    assert app.session_state[spc_export.EXPORT_STATUS_KEY]["data"] is None
+    assert app.session_state[spc_export.EXPORT_STATUS_KEY].get_export() is None
     app.button(key="spc_pdf_generate").click().run()
     assert exported == ["Z622", "M626"]
     submit_product(app, "Z622")
@@ -213,3 +214,68 @@ def test_spc_unavailable_report_still_displays_saved_alerts(page, mode):
     assert state["charts"] == 0
     assert not app.multiselect
     assert all("private producer diagnostic" not in error.value for error in app.error)
+    assert not app.tabs and not app.get("download_button")
+
+
+def test_spc_console_before_query_and_after_switch(page, monkeypatch, tmp_path):
+    from src.shared_kernel.config import ConfigLoader
+
+    app, state = page
+    app.query_params["admin"] = "ture"
+    resolved = []
+
+    def ledger(domain, key):
+        resolved.append((domain, key))
+        return tmp_path / "custom.xlsx"
+
+    monkeypatch.setattr(ConfigLoader, "get_domain_resource_path", ledger)
+    app.run(timeout=15)
+    assert not app.exception
+    assert [tab.label for tab in app.tabs] == ["SPC 报告导出", "预警中心 · 台账维护", "点位明细导出"]
+    assert [exp.label for exp in app.expander].count("控制台") == 1
+    assert not resolved
+    assert app.selectbox(key="spc_ledger_type").options == ["OOS", "OOC", "CPK/CPM"]
+    app.selectbox(key="spc_ledger_type").select("CPK/CPM").run()
+    assert resolved[-1] == ("inline_domain", "spc_cpk_cpm_decoration")
+    assert not app.get("download_button")
+    (tmp_path / "custom.xlsx").write_bytes(b"entire workbook")
+    for kind in ["OOS", "OOC", "CPK/CPM"]:
+        app.selectbox(key="spc_ledger_type").select(kind).run()
+        assert len(app.get("download_button")) == 1
+    assert state["db_inits"] == state["loads"] == 0
+    submit_product(app, "Z622")
+    assert not app.exception
+    assert app.selectbox(key="spc_ledger_type").value == "CPK/CPM"
+    assert len(app.tabs) == 3 and len(app.get("download_button")) == 1
+    assert app.button(key="spc_pdf_generate")
+
+
+def test_point_export_scope_and_download_invalidation(page, monkeypatch):
+    from app.sections.inline_domain.spc import spc_console
+
+    app, state = page
+    calls = []
+    monkeypatch.setattr(spc_console, "build_point_archive", lambda *args: calls.append(args) or b"zip")
+    app.query_params["admin"] = "true"
+    app.run()
+    app.multiselect(key="spc_points_products").select("Z553").run()
+    end = datetime(2026, 1, 5, 12)
+    start = end - timedelta(days=6)
+    app.datetime_input(key="spc_points_start").set_value(start)
+    app.datetime_input(key="spc_points_end").set_value(end).run()
+    assert not calls
+    app.button(key="spc_points_generate").click().run()
+    assert not app.exception
+    assert calls == [(("Z553",), start, end)]
+    assert len(app.get("download_button")) == 1
+    app.datetime_input(key="spc_points_start").set_value(end + timedelta(minutes=1)).run()
+    assert not app.get("download_button") and app.error
+    assert state["db_inits"] == 0
+    app.datetime_input(key="spc_points_start").set_value(start)
+    app.multiselect(key="spc_points_products").set_value([]).run()
+    app.button(key="spc_points_generate").click().run()
+    assert calls[-1] == (("M626", "Z553", "Z622"), start, end)
+    app.query_params.clear()
+    app.run()
+    assert not app.tabs and not app.get("download_button")
+    assert "spc_points_generation_status" not in app.session_state

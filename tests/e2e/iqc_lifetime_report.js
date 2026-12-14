@@ -68,7 +68,7 @@ async page => {
   await page.getByRole('combobox', { name: '产品状态', exact: true }).click();
   await page.getByRole('option', { name: '屏体', exact: true }).click();
   await page.keyboard.press('Escape');
-  await page.getByRole('combobox', { name: '批次号', exact: true }).click();
+  await page.getByRole('combobox', { name: '蒸镀批次', exact: true }).click();
   await page.getByRole('option', { name: '2026/3/10', exact: true }).click();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '查询', exact: true }).click();

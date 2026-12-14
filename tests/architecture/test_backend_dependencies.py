@@ -111,7 +111,7 @@ def test_guard_rejects_core_outward_or_cross_domain_imports(source):
 
 def test_consumer_port_import_is_allowed():
     assert not forbidden_edges(
-        "from .decoration_ports import SheetDecorationPort",
+        "from .decoration_ports import AlertLedgerPort",
         "inline_domain/application/shared/example.py",
     )
 

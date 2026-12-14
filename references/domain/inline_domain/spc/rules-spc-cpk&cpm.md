@@ -38,7 +38,7 @@ prod_code + factory + step_id + param_name
 | Sheet 明细 `sheet_features` | `sheet_id`、`sheet_start_time`、`sheet_mean`、`usl`、`lsl` | 计算 μ、Sheet 均值备用标准差、Sheet 数、周期规格 |
 | 点位明细 `raw_measurements` | `sheet_id`、`sheet_start_time`、`param_value` | 当前配置下计算 σ 和点位数 |
 
-当前服务传入共享特征管线输出的**修饰后 Sheet 特征及修饰后点位**。虽然参数名叫 `raw_measurements`，这里并非直接使用未经处理的数据库原始值；前面的源校正、基础设施日期排除、清洗、最新点位去重、异常点过滤、Sheet OOS 修饰已经影响输入。日期排除先于去重、Sheet 判定和修饰，排除点不会参与 μ、σ 或能力计算，见 [Inline 日期排除规则](../shared/rules-inline-date-exclusion.md)。完整规则由 [SPC 数据流](data-flow-spc.md) 和 [Sheet OOS 规则](../shared/rules-sheet-oos-decoration.md) 维护。
+当前服务传入共享特征管线输出的**修饰后 Sheet 特征及修饰后点位**。虽然参数名叫 `raw_measurements`，这里并非直接使用未经处理的数据库原始值；前面的源校正、基础设施日期排除、清洗、最新点位去重、异常点过滤、Sheet OOS 修饰已经影响输入。日期排除先于去重、Sheet 判定和修饰，排除点不会参与 μ、σ 或能力计算，见 [Inline 日期排除规则](../shared/rules-inline-date-exclusion.md)。完整规则由 [SPC 数据流](data-flow-spc.md) 和 [Sheet OOS 规则](../shared/rules-inline-alert-decoration.md) 维护。
 
 2026-11-17修正跨周复测污染：SPC基础设施按ISO周分别保留每个Sheet／点位的最新测量；计算器先从最终点位截取上一完整周，再重建该周Sheet特征，不能先跨周汇总Sheet再以最早时间归周。本周复测不得替换上周点位或进入上周均值。服务在两种sigma模式下均传入最终点位，以保证周内均值一致；固定历史点和规则时，同周刷新或日期变化不改变CPK/CPM。
 
@@ -333,10 +333,10 @@ Cpm 的零标准差分支直接返回 `+inf`，不再计算偏移折减。无穷
 | 能力准入、Cpk/Cpm 公式、周期 μ/σ 和回退 | [spc_calculator.py](../../../../src/inline_domain/core/spc/spc_calculator.py)：`has_valid_capability_inputs()`、`calculate_cpk()`、`calculate_cpm()`、`_period_frame()`、`_build_period_measurement_stats()`、`normalize_period_sigma_source()`、`build_period_capability_report()` |
 | 点位去重、单片均值、Sheet 时间与规格关联 | [monitor_calculator.py](../../../../src/inline_domain/core/monitor/monitor_calculator.py)：`preprocess_sheet_features()` |
 | 修饰后 Sheet 与点位输入的组装 | [decorated_data.py](../../../../src/inline_domain/application/shared/decorated_data.py)：`_preprocess_sheet_features_by_type()`、`prepare_decorated_data()` |
-| OOS/OOC 清单分类与 SPC 点位改值 | [sheet_oos_decoration.py](../../../../src/inline_domain/core/shared/sheet_oos_decoration.py)：`build_sheet_oos_detail()`；[spc_point_decoration.py](../../../../src/inline_domain/core/spc/spc_point_decoration.py)：`normalize_spc_decisions()`、`apply_spc_point_decoration()`；[sheet_ooc_decoration.py](../../../../src/inline_domain/core/shared/sheet_ooc_decoration.py)：`build_sheet_ooc_detail()` |
+| OOS/OOC 清单分类与 SPC 点位改值 | [oos_decoration.py](../../../../src/inline_domain/core/shared/oos_decoration.py)：`build_sheet_oos_detail()`；[spc_point_decoration.py](../../../../src/inline_domain/core/spc/spc_point_decoration.py)：`normalize_spc_decisions()`、`apply_spc_point_decoration()`；[ooc_decoration.py](../../../../src/inline_domain/core/shared/ooc_decoration.py)：`build_sheet_ooc_detail()` |
 | 上一完整周、能力豁免、配置选择和后处理编排 | [spc_service.py](../../../../src/inline_domain/application/spc/spc_service.py)：`exclude_cpm_cpk_parameters()`、`SpcReportService.fetch_spc_report_payload()` |
 | 规格读取与覆盖 | [measurement_metadata_loader.py](../../../../src/inline_domain/infrastructure/shared/measurement_metadata_loader.py)：`load_parameter_specs()`；[measurement_preparation.py](../../../../src/inline_domain/infrastructure/shared/measurement_preparation.py)：`get_spec_limits()` |
 | 当前标准差口径 | [spc.yaml](../../../../config/domain/inline_domain/spc.yaml)：`spc.spc_cpk.period_sigma_source`；[config.py](../../../../src/shared_kernel/config.py)：`ConfigLoader.get_spc_period_sigma_source()` |
 | 能力值替换 | [cpk_decoration.py](../../../../src/inline_domain/core/spc/cpk_decoration.py)：`apply_capability_decoration()` |
 | 现有算法验证 | [test_spc_calculator.py](../../../../tests/unit/inline_domain/core/spc/test_spc_calculator.py) |
-| OOC 分类与 SPC 修饰验证 | [test_sheet_ooc_decoration.py](../../../../tests/unit/inline_domain/core/shared/test_sheet_ooc_decoration.py)、[test_decorated_data.py](../../../../tests/unit/inline_domain/application/shared/test_decorated_data.py) |
+| OOC 分类与 SPC 修饰验证 | [test_ooc_decoration.py](../../../../tests/unit/inline_domain/core/shared/test_ooc_decoration.py)、[test_decorated_data.py](../../../../tests/unit/inline_domain/application/shared/test_decorated_data.py) |

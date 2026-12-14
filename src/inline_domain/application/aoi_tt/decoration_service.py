@@ -15,15 +15,15 @@ from src.inline_domain.core.aoi_tt.aoi_tt_decoration import (
     apply_aoi_tt_decoration,
     build_aoi_tt_oos_detail,
 )
-from src.inline_domain.core.shared.sheet_oos_decoration import (
+from src.inline_domain.core.shared.oos_decoration import (
     merge_detail_with_decoration_flags,
 )
 from src.inline_domain.core.shared.auto_decoration import release_exempt_parameter_flags
 from src.inline_domain.application.shared.decoration_defaults import (
-    load_sheet_oos_decisions,
-    persist_sheet_oos_decoration_outcome,
+    load_alert_decisions,
+    persist_alert_ledger_outcome,
 )
-from src.inline_domain.application.shared.decoration_ports import SheetDecorationPort
+from src.inline_domain.application.shared.decoration_ports import AlertLedgerPort
 from src.inline_domain.core.aoi_tt.aoi_tt_special_decoration import DEFAULT_SHEET_SPEC_RATIOS
 from src.inline_domain.core.shared.decoration_window import DecorationWindow
 from src.shared_kernel.config import ConfigLoader
@@ -49,7 +49,7 @@ def prepare_aoi_tt_decoration(
     product_revision: str = "",
     decision_signature: str = "",
     now: datetime | None = None,
-    decoration_port: SheetDecorationPort | None = None,
+    decoration_port: AlertLedgerPort | None = None,
     workbook_path: Path | None = None,
     special_factories: Iterable[str] = (),
     decoration_window: DecorationWindow | None = None,
@@ -63,9 +63,9 @@ def prepare_aoi_tt_decoration(
     default_flag = ConfigLoader.get_default_decoration_flag("aoi_tt_oos")
     if persist:
         persist_outcome = (
-            decoration_port.persist_sheet_oos_decoration_outcome
+            decoration_port.persist_alert_ledger_outcome
             if decoration_port is not None
-            else persist_sheet_oos_decoration_outcome
+            else persist_alert_ledger_outcome
         )
         outcome = persist_outcome(
             product_dir,
@@ -85,9 +85,9 @@ def prepare_aoi_tt_decoration(
         decoration = outcome.decoration_df
     else:
         load_decisions = (
-            decoration_port.load_sheet_oos_decisions
+            decoration_port.load_alert_decisions
             if decoration_port is not None
-            else load_sheet_oos_decisions
+            else load_alert_decisions
         )
         decisions = load_decisions(
             product_dir,

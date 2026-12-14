@@ -20,7 +20,7 @@ from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
 from src.inline_domain.application.aoi_rs.weekly_report import build_weekly_rs_tables
 from src.inline_domain.application.shared.decision_signature import get_scope_decision_signature
 from src.inline_domain.composition import build_aoi_rs_repository
-from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
+from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
 from app.sections.inline_domain.shared.weekly_ppt_template import load_weekly_ppt_template as _load_template
 from src.shared_kernel.config import ConfigLoader
 
@@ -115,8 +115,8 @@ def render_aoi_rs_weekly_export(
                         _data_port=build_aoi_rs_repository(db_manager, product),
                         query_config_json=query.model_dump_json(),
                         snapshot_signature=build_indicator_product_cache_signature(
-                            "aoi_rs_report_v1", product, ("aoi_rs_sheet_oos",)),
-                        product_revision=get_indicator_product_revision("aoi_rs_sheet_oos", product),
+                            "aoi_rs_report_v1", product, ("aoi_rs_oos",)),
+                        product_revision=get_indicator_product_revision("aoi_rs_oos", product),
                         decision_signature=get_scope_decision_signature("aoi_rs", product),
                     )
 

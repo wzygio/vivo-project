@@ -28,7 +28,7 @@ from src.inline_domain.application.shared.ooc_decoration_service import persist_
 from src.inline_domain.application.shared.throughput_persistence import (
     persist_throughput_facts,
 )
-from src.inline_domain.core.shared.sheet_ooc_decoration import (
+from src.inline_domain.core.shared.ooc_decoration import (
     OOC_KEY_COLUMNS,
     build_sheet_ooc_detail,
 )
@@ -83,7 +83,7 @@ def _empty_features_payload(spec_empty: bool = True, source_coverage: dict | Non
         "sheet_features_df": pd.DataFrame(),
         "raw_measurements_df": pd.DataFrame(),
         "spec_empty": spec_empty,
-        "sheet_oos_decoration": None,
+        "oos_decoration": None,
         "spc_source_coverage": source_coverage,
     }
 
@@ -123,8 +123,8 @@ def fetch_decorated_features(
     变化（页头刷新缓存）都会产生新缓存条目，从而触发当前明细重建。
 
     ``scope`` selects the decoration calibre:
-    - ``"spc"``: ``resources/inline_domain/spc_sheet_oos_decoration.xlsx`` (sheet = product);
-    - ``"ctq"``: ``resources/inline_domain/ctq_sheet_oos_decoration.xlsx`` (sheet = product,
+    - ``"spc"``: ``resources/inline_domain/spc/spc_oos_decoration.xlsx`` (sheet = product);
+    - ``"ctq"``: ``resources/inline_domain/ctq/ctq_oos_decoration.xlsx`` (sheet = product,
       missing sheet = empty decoration semantics, handled by the engine);
     - ``"none"``: decoration skipped entirely, only preprocess feature
       computation (same exemption as aoi_tt).
@@ -257,7 +257,7 @@ def fetch_decorated_features(
             "sheet_features_df": features_df,
             "raw_measurements_df": measurements_df,
             "spec_empty": spec_df.empty,
-            "sheet_oos_decoration": None,
+            "oos_decoration": None,
             "spc_source_coverage": source_coverage,
         }
 
@@ -273,7 +273,7 @@ def fetch_decorated_features(
         **({"spc_point_policy": spc_point_policy} if normalized_scope == SCOPE_SPC else {}),
         **({"spc_decoration_exemptions": spc_decoration_exemptions} if spc_exemption_kwargs else {}),
     )
-    decoration_result = decorated_data.sheet_oos_decoration_result
+    decoration_result = decorated_data.oos_decoration_result
     product_dir = resolve_product_resource_dir(prod_code, scope=normalized_scope)
     if not spec_df.empty and persist_shared_history:
         persist_ooc_facts(
@@ -325,7 +325,7 @@ def fetch_decorated_features(
         "sheet_features_df": decorated_data.sheet_features_df,
         "raw_measurements_df": decorated_data.raw_measurements_df,
         "spec_empty": spec_df.empty,
-        "sheet_oos_decoration": {
+        "oos_decoration": {
             "decoration_df": decoration_result.decoration_df,
             "decoration_path": str(decoration_result.decoration_path),
             "decoration_sheet": decoration_result.decoration_sheet,

@@ -42,12 +42,12 @@ PRODUCTS = ["M678", "Z571"]
 # alert 单元格附带 alert_factories（厂别细分切片用），yield 行不支持厂别细分。
 ALERT_CELLS = [
     ("qtime_sheet_oos", "M678", ["OLED"]),
-    ("spc_sheet_oos", "M678", ["ARRAY", "TP"]),
+    ("spc_oos", "M678", ["ARRAY", "TP"]),
     ("spc_cpk_trend", "M678", ["TP"]),
     ("spc_cpm_trend", "M678", ["TP"]),
     ("yield_trend_fluctuation", "M678", []),
 ]
-NO_DATA_CELL = ("ctq_sheet_oos", "M678")
+NO_DATA_CELL = ("ctq_oos", "M678")
 ERROR_CELL = ("yield_lot_oos", "Z571")
 ERROR_MESSAGE = "修饰工作簿读取失败，请确认文件可正常打开且未被锁定"
 NO_DATA_MESSAGE = "修饰工作簿不存在"

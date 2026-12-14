@@ -60,7 +60,7 @@ def test_omitted_event_is_valid_for_other_domains(capability_files, domain):
 
 def test_partial_failure_names_specific_event_and_preserves_other_events(capability_files):
     files = capability_files
-    files.paths[('inline_domain', 'spc_sheet_ooc_decoration')].unlink()
+    files.paths[('inline_domain', 'spc_ooc_decoration')].unlink()
     with TestClient(files.app()) as client:
         response = client.get('/api/v1/sheet-anomalies', headers=HEADERS, params={'sub_domain': 'SPC'})
     assert response.status_code == 200, response.text

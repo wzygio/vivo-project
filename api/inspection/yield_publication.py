@@ -73,7 +73,18 @@ def publish_product(product: str, *, analysis_start_date: str = "", analysis_end
     failed_kinds = (set(result["errors"]) | set(result["publication_errors"])
                     | {kind for kind, state in states.items() if state not in {"ready", "no_data"}})
     failed = bool(failed_kinds)
+    trace_lots = None
+    if not failed and not analysis_start_date and result.get("lot_data") is not None:
+        from api.yield_trace.publication import publish_sheets
+        try:
+            trace_lots = publish_sheets(
+                YieldAnalysisService, config, product_dir, context, result["source_signature"],
+                result["health"]["lot"], manager=manager)
+        except Exception as exc:
+            # A trace failure must not suppress the existing report or its weekly email.
+            logging.error("YIELD_TRACE_UNAVAILABLE product=%s type=%s", product, type(exc).__name__)
     return {"product": product, "status": "partial" if failed else "success",
+            "trace_lots": trace_lots,
             "failed_kinds": sorted(failed_kinds), "result_states": states,
             "analysis_start_date": analysis_start_date or context["analysis_start_date"],
             "baseline_start_date": context["analysis_start_date"],

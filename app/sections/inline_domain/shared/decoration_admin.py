@@ -12,17 +12,17 @@ from io import BytesIO
 import pandas as pd
 import streamlit as st
 
-from app.sections.inline_domain.shared.sheet_oos_admin import (
+from app.sections.inline_domain.shared.oos_admin import (
     build_decision_download_sheets,
     handle_decision_upload,
 )
 from src.shared_kernel.core.decoration_revision import VERSION_SHEET
-from src.inline_domain.core.shared.sheet_oos_decoration import (
+from src.inline_domain.core.shared.oos_decoration import (
     DELETE_ACTION,
     get_decision_sheet_name,
 )
-from src.inline_domain.application.shared.sheet_oos_decoration_service import (
-    SheetOosDecorationResult,
+from src.inline_domain.application.shared.oos_decoration_service import (
+    OosDecorationResult,
 )
 
 
@@ -38,8 +38,8 @@ def excel_bytes(sheet_map: dict[str, pd.DataFrame]) -> bytes:
     return output.getvalue()
 
 
-def render_sheet_oos_decoration_admin(
-    decoration_result: SheetOosDecorationResult,
+def render_oos_decoration_admin(
+    decoration_result: OosDecorationResult,
     *,
     show_expander: bool = True,
     report_name: str = "SPC",

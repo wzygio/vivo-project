@@ -8,14 +8,14 @@ from typing import TYPE_CHECKING
 import pandas as pd
 import streamlit as st
 from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE
-from src.inline_domain.core.shared.sheet_oos_decoration import SHEET_POINT_DECORATION_SIGNATURE
+from src.inline_domain.core.shared.oos_decoration import SHEET_POINT_DECORATION_SIGNATURE
 
 from src.inline_domain.application.shared.decorated_features import (
     fetch_decorated_features,
 )
 from src.inline_domain.core.ctq.indicator_chart import assign_ctq_indicator_chart_type
-from src.inline_domain.application.shared.sheet_oos_decoration_service import (
-    SheetOosDecorationResult,
+from src.inline_domain.application.shared.oos_decoration_service import (
+    OosDecorationResult,
 )
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.shared_kernel.config import ConfigLoader
@@ -38,7 +38,7 @@ class CtqReportViewModel:
     sheet_features_df: pd.DataFrame
     raw_measurements_df: pd.DataFrame
     indicators_df: pd.DataFrame
-    sheet_oos_decoration_result: SheetOosDecorationResult | None = None
+    oos_decoration_result: OosDecorationResult | None = None
 
 
 class CtqReportService:
@@ -50,7 +50,7 @@ class CtqReportService:
             "sheet_features_df": pd.DataFrame(),
             "raw_measurements_df": pd.DataFrame(),
             "indicators_df": pd.DataFrame(),
-            "sheet_oos_decoration": None,
+            "oos_decoration": None,
         }
 
     @staticmethod
@@ -58,7 +58,7 @@ class CtqReportService:
         sheet_features_df = payload.get("sheet_features_df")
         raw_measurements_df = payload.get("raw_measurements_df")
         indicators_df = payload.get("indicators_df")
-        decoration_payload = payload.get("sheet_oos_decoration")
+        decoration_payload = payload.get("oos_decoration")
 
         sheet_features_df = (
             sheet_features_df if isinstance(sheet_features_df, pd.DataFrame) else pd.DataFrame()
@@ -72,7 +72,7 @@ class CtqReportService:
         if isinstance(decoration_payload, dict):
             decoration_df = decoration_payload.get("decoration_df")
             decision_df = decoration_payload.get("decision_df")
-            decoration_result = SheetOosDecorationResult(
+            decoration_result = OosDecorationResult(
                 raw_measurements_df=raw_measurements_df,
                 decoration_df=(
                     decoration_df if isinstance(decoration_df, pd.DataFrame) else pd.DataFrame()
@@ -88,7 +88,7 @@ class CtqReportService:
             sheet_features_df=sheet_features_df,
             raw_measurements_df=raw_measurements_df,
             indicators_df=indicators_df,
-            sheet_oos_decoration_result=decoration_result,
+            oos_decoration_result=decoration_result,
         )
 
     @staticmethod
@@ -117,7 +117,7 @@ class CtqReportService:
             raise CtqReportBuildError("CTQ query config is invalid.") from exc
 
         try:
-            # 共享修饰+特征管线（scope='ctq'）：使用 ctq_sheet_oos_decoration.xlsx。
+            # 共享修饰+特征管线（scope='ctq'）：使用 ctq_oos_decoration.xlsx。
             features_payload = fetch_decorated_features(
                 _features_source=_data_port,
                 prod_code=query_config.prod_code,
@@ -151,7 +151,7 @@ class CtqReportService:
                 "sheet_features_df": sheet_features_df,
                 "raw_measurements_df": raw_measurements_df,
                 "indicators_df": indicators_df,
-                "sheet_oos_decoration": features_payload["sheet_oos_decoration"],
+                "oos_decoration": features_payload["oos_decoration"],
             }
         except Exception as exc:
             logger.error("[CTQ] report generation failed: %s", exc, exc_info=True)

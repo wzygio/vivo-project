@@ -68,10 +68,10 @@ def acquired_publications(capability_files, tmp_path, monkeypatch):
         path.write_bytes(stage[key])
 
     def inline(scope):
-        from src.inline_domain.composition import build_sheet_alert_query, build_capability_alert_query, build_trend_alert_results
+        from src.inline_domain.composition import build_limit_alert_query, build_capability_alert_query, build_trend_alert_results
         for event in ('oos', 'ooc'):
-            restore(('inline_domain', f'{scope}_sheet_{event}_decoration'))
-            result = build_sheet_alert_query(scope, event, strict_empty=True).read(scope, 'P1', NOW.date())
+            restore(('inline_domain', f'{scope}_{event}_decoration'))
+            result = build_limit_alert_query(scope, event, strict_empty=True).read(scope, 'P1', NOW.date())
             assert result['state'] in ('alert', 'ok')
         if scope == 'spc':
             restore(('inline_domain', 'spc_cpk_cpm_decoration'))

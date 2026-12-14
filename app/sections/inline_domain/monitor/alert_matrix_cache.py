@@ -58,7 +58,7 @@ from app.sections.inline_domain.monitor.published_alert_snapshots import (
 
 logger = logging.getLogger(__name__)
 
-# 矩阵内 sheet OOS 行对应的 inline scope
+# 矩阵内 Inline OOS 行对应的 inline scope
 MATRIX_INLINE_SCOPES: tuple[str, ...] = ("spc", "ctq", "aoi_tt", "aoi_rs")
 QTIME_SHOPS: tuple[str, ...] = ("ARRAY", "OLED", "TP")
 # 同一指标 revision 同步失效；只读/资源版本等参数相同才复用 L2 条目。

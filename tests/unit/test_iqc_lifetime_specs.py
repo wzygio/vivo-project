@@ -12,7 +12,7 @@ from src.iqc_domain.infrastructure.lifetime.workbooks import LifetimeAlertWorkbo
 
 def curves():
     return pd.DataFrame({
-        '产品型号': 'M678', '测试画面': 'W', '批次号': 'B01', '样品编号': 1,
+        '产品型号': 'M678', '测试画面': 'W', '蒸镀批次': 'B01', '样品编号': 1,
         '测试时间': [100, 200, 300, 400],
         '效率衰减': [1, 0.96, 0.98, 0.97], '亮度衰减': [0.95] * 4,
         'JNCD': [0.2] * 4,
@@ -83,15 +83,16 @@ def test_suppressed_sample_survives_recovery_missing_data_and_relapse(tmp_path):
     store = LifetimeAlertWorkbook(tmp_path / 'alerts.xlsx')
     params = dict(store=store, reference_date=date.today(), products=('M678',))
     specs = {('M678', 'W'): 660}
-    source = curves().assign(批次号='001', 效率衰减=0.94)
+    source = curves().assign(蒸镀批次='001', 效率衰减=0.94)
     assert len(publish_lifetime_alerts(source, specs, **params)) == 1
     # Simulate a decision saved while the next run is preparing its measurements.
-    rows = pd.read_excel(store.path, sheet_name='寿命预警', dtype={'批次号': str})
+    rows = pd.read_excel(store.path, sheet_name='寿命预警', dtype={'蒸镀批次': str})
     rows['Flag'] = True
     edited = BytesIO()
     payload, version = store.download()
     with pd.ExcelWriter(edited) as writer:
-        rows.to_excel(writer, sheet_name='寿命预警', index=False)
+        # A previously downloaded ledger still identifies the same sample.
+        rows.rename(columns={'蒸镀批次': '批次号'}).to_excel(writer, sheet_name='寿命预警', index=False)
         pd.read_excel(BytesIO(payload), sheet_name='决策版本').to_excel(writer, sheet_name='决策版本', index=False)
     store.replace_uploaded(edited.getvalue(), products=('M678',), expected_digest=version)
 
@@ -101,8 +102,8 @@ def test_suppressed_sample_survives_recovery_missing_data_and_relapse(tmp_path):
         (source.assign(效率衰减=0.93), '超规', 0.93),
     ]:
         assert publish_lifetime_alerts(report, specs, **params).empty
-        sheets = pd.read_excel(store.path, sheet_name=None, dtype={'批次号': str})
-        assert sheets['寿命预警'][['批次号', '本期状态', '规格点数值', 'Flag']].values.tolist() == [
+        sheets = pd.read_excel(store.path, sheet_name=None, dtype={'蒸镀批次': str})
+        assert sheets['寿命预警'][['蒸镀批次', '本期状态', '规格点数值', 'Flag']].values.tolist() == [
             ['001', expected_state, value, True],
         ]
         assert sheets['__meta__'][['ledger_count', 'alert_count']].values.tolist() == [[1, 0]]

@@ -1,8 +1,8 @@
-"""Inline 报表共享的单片异常（Sheet OOS）预警中心组件。
+"""Inline 报表共享的 Sheet 和 Lot 超规预警中心组件。
 
 四个 Inline 监控报表（SPC / CTQ / AOI_TT / AOI_RS）共用的预警 UI 与按键过滤逻辑：
 - 预警口径：`flag == FALSE` 且时间 ∈ 上一 ISO 周（后端见
-  ``src/inline_domain/core/shared/sheet_oos_alerts.py``）；
+  ``src/inline_domain/core/shared/limit_alerts.py``）；
 - 展示：预警中心 Expander 有警自动展开，无警显示正常态，数据不可用显示降级提示；
 - 出图：``filter_report_by_alert_keys`` 按预警指标键精确过滤报表数据，
   供"自动预警指标图像" Expander 复用各模块既有图表渲染。
@@ -46,7 +46,7 @@ def filter_report_by_alert_keys(
     return report_df.loc[report_key_index.isin(alert_key_index)].copy().reset_index(drop=True)
 
 
-def build_sheet_oos_alert_display(
+def build_oos_alert_display(
     alerts_df: pd.DataFrame,
     *,
     column_map: dict[str, str],
@@ -61,18 +61,19 @@ def build_sheet_oos_alert_display(
     return display[columns].copy()
 
 
-def render_sheet_oos_alert_center(
+def render_oos_alert_center(
     alerts_df: pd.DataFrame,
     *,
     title: str,
     has_source_data: bool,
+    alert_label: str = "单片异常",
     step_desc_map: dict[str, str] | None = None,
 ) -> None:
-    """渲染单片异常预警中心 Expander（有警自动展开）。"""
+    """渲染超规预警中心，有警时自动展开。"""
     has_alerts = not alerts_df.empty
     with st.expander(title, expanded=has_alerts):
         if has_alerts:
-            st.error(f"检测到 {len(alerts_df)} 条单片异常预警，请关注。")
+            st.error(f"检测到 {len(alerts_df)} 条{alert_label}预警，请关注。")
             display_alerts_df = alerts_df
             if step_desc_map and "站点" in alerts_df.columns:
                 display_alerts_df = alerts_df.copy()
@@ -81,6 +82,6 @@ def render_sheet_oos_alert_center(
                 )
             st.dataframe(display_alerts_df, hide_index=True, use_container_width=True)
         elif has_source_data:
-            st.success("上一周未发现超规的单片异常。")
+            st.success(f"上一周未发现{alert_label}。")
         else:
-            st.info("当前产品暂无单片异常明细数据。")
+            st.info(f"当前产品暂无{alert_label}明细数据。")

@@ -4,8 +4,8 @@ import pandas as pd
 
 from src.inline_domain.application.shared.ooc_history_service import OocHistoryService
 from src.inline_domain.infrastructure.shared.ooc_history_store import OocHistoryStore
-from src.inline_domain.infrastructure.shared.oos_decision_repository import (
-    OosDecisionWorkbookRepository,
+from src.inline_domain.infrastructure.shared.alert_decision_repository import (
+    AlertDecisionWorkbookRepository,
 )
 
 
@@ -22,14 +22,14 @@ def test_ooc_history_is_durable_and_false_decision_releases_alert(tmp_path) -> N
             "lcl": 46.0, "ooc_type": "UCL",
         }]
     )
-    service = OocHistoryService(store, OosDecisionWorkbookRepository(resources))
+    service = OocHistoryService(store, AlertDecisionWorkbookRepository(resources))
     store.update(
         "spc", "M626", facts,
         coverage_start=pd.Timestamp("2026-09-01"),
         coverage_end=pd.Timestamp("2026-09-03"),
     )
     decision = facts[["prod_code", "step_id", "param_name", "sheet_id"]].assign(flag=False)
-    with pd.ExcelWriter(resources / "spc_sheet_ooc_decoration.xlsx") as writer:
+    with pd.ExcelWriter(resources / "spc_ooc_decoration.xlsx") as writer:
         decision.to_excel(writer, sheet_name="M626__flags", index=False)
 
     result = service.read_product("spc", "M626")
@@ -60,7 +60,7 @@ def test_ooc_admin_prefills_new_facts_with_default_true_decision(tmp_path) -> No
             }
         ]
     )
-    service = OocHistoryService(store, OosDecisionWorkbookRepository(resources))
+    service = OocHistoryService(store, AlertDecisionWorkbookRepository(resources))
     store.update(
         "spc", "M626", facts,
         coverage_start=pd.Timestamp("2026-09-01"),

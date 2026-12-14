@@ -576,7 +576,7 @@ def test_generation_loads_each_product_with_its_own_query_and_cache_signatures(m
         return f"snapshot:{product}"
 
     def revision(scope, product):
-        assert scope == "aoi_rs_sheet_oos"
+        assert scope == "aoi_rs_oos"
         return f"revision:{product}"
 
     def decision(scope, product):
@@ -614,7 +614,7 @@ def test_generation_loads_each_product_with_its_own_query_and_cache_signatures(m
     assert admin_ui.status.get_export().data == b"complete pdf"
     assert repository_calls == [(manager, "M999"), (manager, "M678")]
     assert signature_calls == [
-        ("aoi_rs_report_v1", product, ("aoi_rs_sheet_oos",)) for product in ports
+        ("aoi_rs_report_v1", product, ("aoi_rs_oos",)) for product in ports
     ]
     assert all(actual is reports[product] for actual, product in zip(returned_reports, ports))
     assert len(service_calls) == 2

@@ -32,7 +32,7 @@ def install_inline_page_fakes(scope, monkeypatch):
         indicators_df=frame.copy(), sheet_features_df=frame.copy(), raw_measurements_df=frame.copy(),
         rs_details_df=frame.copy(), tt_details_df=frame.assign(particle_size="Total"),
         spec_df=pd.DataFrame(), pass_through_df=frame.copy(), lot_points_df=frame.copy(),
-        sheet_points_df=frame.copy(), trend_evaluation_df=pd.DataFrame(), sheet_oos_decoration_result=None,
+        sheet_points_df=frame.copy(), trend_evaluation_df=pd.DataFrame(), oos_decoration_result=None,
     )
 
     def load(**kwargs):
@@ -130,8 +130,8 @@ def test_saved_alert_display_can_read_without_republishing_report(monkeypatch, s
     monkeypatch.setattr(alert_results, "read_alert_result", lambda *args: {
         "state": "no_data", "alerts": pd.DataFrame(), "records": pd.DataFrame(),
     })
-    monkeypatch.setattr(dashboard, "render_sheet_oos_alert_center", lambda *args, **kwargs: None)
-    monkeypatch.setattr(dashboard, f"render_{scope}_sheet_oos_alert_indicator_sections", lambda *args, **kwargs: None)
+    monkeypatch.setattr(dashboard, "render_oos_alert_center", lambda *args, **kwargs: None)
+    monkeypatch.setattr(dashboard, f"render_{scope}_oos_alert_indicator_sections", lambda *args, **kwargs: None)
     monkeypatch.setattr(trend, f"render_{scope}_trend_alerts", lambda *args, **kwargs: None)
     report = SimpleNamespace(**{name: pd.DataFrame() for name in (
         "trend_evaluation_df", "rs_details_df", "pass_through_df", "spec_df", "indicators_df",

@@ -25,7 +25,7 @@ from app.components.indicator_cache import (
     get_indicator_product_revision,
 )
 
-PRODUCT_CACHE_INDICATORS = ("aoi_rs_sheet_oos",)
+PRODUCT_CACHE_INDICATORS = ("aoi_rs_oos",)
 
 from app.components.page_header import (
     extract_cached_funcs,
@@ -49,8 +49,8 @@ from src.inline_domain.application.aoi_rs.aoi_rs_service import (
 from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
 from src.inline_domain.application.shared.decision_signature import get_scope_decision_signature
 from src.inline_domain.composition import build_aoi_rs_repository, refresh_aoi_rs_snapshots
-from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
-    SheetOosDecorationReadError,
+from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
+    AlertLedgerReadError,
 )
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
@@ -118,10 +118,10 @@ render_aoi_rs_weekly_export(
 
 # Phase 4 门控：共享产品 revision + 两阶段决策签名进入 L2 缓存键；
 # 决策表读取失败时显式失败（不降级为空决策）。
-product_revision = get_indicator_product_revision("aoi_rs_sheet_oos", current_product)
+product_revision = get_indicator_product_revision("aoi_rs_oos", current_product)
 try:
     decision_signature = get_scope_decision_signature("aoi_rs", current_product)
-except SheetOosDecorationReadError:
+except AlertLedgerReadError:
     logging.getLogger(__name__).exception("AOI RS report inputs could not be read")
     st.error(
         "AOI_RS 数据读取失败，请稍后重试。"

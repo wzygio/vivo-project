@@ -197,7 +197,7 @@ def test_published_member_files_reach_real_http_caller_and_complete_exports(capa
         sheets[name] = pd.concat([rows, rows.iloc[[0]].assign(param_name='SECOND')], ignore_index=True)
     _write(workbook, sheets)
     files.publish_membership(points)
-    oos_path = files.paths[('inline_domain', 'spc_sheet_oos_decoration')]
+    oos_path = files.paths[('inline_domain', 'spc_oos_decoration')]
     oos_rows = pd.read_excel(oos_path, sheet_name='P1', dtype=object)
     _write(oos_path, {'P1': pd.concat([
         oos_rows,

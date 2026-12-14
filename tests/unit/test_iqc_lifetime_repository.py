@@ -243,3 +243,18 @@ def test_public_cache_uses_inspection_numbering_revision(monkeypatch, tmp_path):
         assert fetch_number() == 2
     finally:
         dashboard.fetch_report_payload.clear()
+
+
+def test_legacy_batch_header_preserves_registered_sample_numbers(tmp_path):
+    from openpyxl import load_workbook
+    from src.iqc_domain.infrastructure.lifetime.sample_numbers import NUMBER_SHEET
+    from src.iqc_domain.infrastructure.lifetime.workbooks import LifetimeAlertWorkbook
+
+    store = LifetimeAlertWorkbook(tmp_path / 'numbers.xlsx')
+    identities = pd.DataFrame([['M678', '001', 'W', 'a'], ['M678', '001', 'W', 'b']])
+    assert store.reserve_sample_numbers(identities).tolist() == [1, 2]
+    workbook = load_workbook(store.path)
+    workbook[NUMBER_SHEET]['B1'] = '批次号'
+    workbook.save(store.path)
+    workbook.close()
+    assert store.sample_numbers(identities.iloc[[1]]).tolist() == [2]

@@ -55,3 +55,29 @@ def test_yield_refused_refresh_does_not_publish(yield_runtime,monkeypatch):
     monkeypatch.setattr(yield_runtime.analysis,'safe_refresh_snapshots',lambda *args:False)
     with pytest.raises(ValueError,match='SOURCE_REFRESH_FAILED'):yield_runtime.publish('P1')
     assert not yield_runtime.events
+
+
+@pytest.mark.parametrize('broken', [False, True])
+def test_inspection_publishes_trace_without_changing_alert_outcome(yield_runtime, monkeypatch, broken, caplog):
+    from api.yield_trace import publication
+    from src.yield_domain.application import alert_publication
+
+    def save(*args, **kwargs):
+        yield_runtime.events.append('trace')
+        assert args[4] == 'generation'
+        if broken:
+            raise ValueError('fixture')
+        return 3
+
+    def generate(**kwargs):
+        yield_runtime.events.append('publish')
+        return {'errors': {}, 'publication_errors': {}, 'lot_data': {'details': True},
+                'source_signature': 'generation', 'health': {'lot': {'status': 'fresh'}}}
+
+    monkeypatch.setattr(alert_publication, 'generate_yield_alert_publications', generate)
+    monkeypatch.setattr(publication, 'publish_sheets', save)
+    result = yield_runtime.publish('P1')
+    assert result['status'] == 'success'
+    assert result['trace_lots'] == (None if broken else 3)
+    assert ('YIELD_TRACE_UNAVAILABLE' in caplog.text) is broken
+    assert yield_runtime.events == ['refresh', 'publish', 'trace']

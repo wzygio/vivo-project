@@ -645,7 +645,7 @@ def test_generation_loads_each_product_with_its_own_query_and_cache_signatures(m
     assert admin_ui.status.get_export().data == b"complete pdf"
     assert repository_calls == [(manager, "M999"), (manager, "M678")]
     assert signature_calls == [
-        ("spc_database_target_v4", product, ("spc_sheet_oos", "spc_cpk_trend")) for product in ports
+        ("spc_database_target_v4", product, ("spc_oos", "spc_cpk_trend")) for product in ports
     ]
     assert all(actual is reports[product] for actual, product in zip(returned_reports, ports))
     assert len(service_calls) == 2

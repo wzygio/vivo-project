@@ -8,7 +8,7 @@ import streamlit as st
 
 from app.components.product_labels import get_product_label_formatter
 from app.charts.iqc_domain.evaporation import (
-    TREND_CHARACTERISTICS, build_evaporation_figure, prepare_evaporation_points,
+    build_evaporation_figure, prepare_evaporation_points,
 )
 from src.iqc_domain.application.eva_materials.evaporation import EvaporationReportService
 from src.iqc_domain.application.eva_materials.alerts import (
@@ -42,11 +42,9 @@ def fetch_report_payload(
 
 
 def _render_results(frame: pd.DataFrame) -> None:
-    st.caption(f"共 {len(frame)} 条记录 · 左右滚动查看全部测点和检验结果")
     if frame.empty:
         st.info("没有符合筛选条件的记录，请调整筛选条件。")
         return
-    st.caption("IQC／COA结果按测点判定：任一测点为NG则为NG，否则为OK；缺失测点按OK处理。")
     _render_point_trends(frame)
     st.subheader('检验明细', anchor=False)
     _render_report_table(frame)
@@ -55,11 +53,9 @@ def _render_results(frame: pd.DataFrame) -> None:
 @st.fragment
 def _render_point_trends(frame: pd.DataFrame) -> None:
     st.subheader('IQC／COA 测点趋势', anchor=False, text_alignment='center')
-    st.caption(f'展示特性项目：{"、".join(TREND_CHARACTERISTICS)}')
-    st.caption('按物料号、特性项目分组，按检验时间升序排列，每次检验等间距展示；缺测不补零。')
     points = prepare_evaporation_points(frame)
     if points.empty:
-        st.info('所选范围内暂无上述特性项目的 IQC-1 或 COA-1 检验测点。')
+        st.info('所选范围内暂无可绘制趋势的 IQC-1 或 COA-1 检验测点。')
         return
     for index, (material, details) in enumerate(points.groupby('物料号', sort=True, dropna=False)):
         descriptions = details['物料描述'].dropna().astype(str).unique()

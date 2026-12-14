@@ -15,7 +15,7 @@ from src.inline_domain.core.aoi_tt.aoi_tt_calculator import (
     PARTICLE_SIZE_OPTIONS, build_period_trend_df, attach_spec_values,
 )
 from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask, spc_ppa_mask
-from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
+from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
 from src.shared_kernel.config import ConfigLoader
 
 ARRAY_TT_LAYERS = {"11620": "3layer", "12620": "M1", "13620": "M2", "15620": "M3", "18620": "M4"}

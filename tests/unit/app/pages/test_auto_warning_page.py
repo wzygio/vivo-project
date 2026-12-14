@@ -533,7 +533,7 @@ def test_oos_data_refresh_preserves_other_board_state(monkeypatch) -> None:
 
 @pytest.mark.parametrize('selected_row,expected_db_calls', [
     ('', 0), ('ijp_aa_oos', 0), ('ijp_hole_oos', 0), ('parts_oos', 0),
-    ('iqc_evaporation_ng', 0), ('spc_sheet_oos', 1),
+    ('iqc_evaporation_ng', 0), ('spc_oos', 1),
 ])
 def test_page_renders_filter_bar_once_and_passes_selection_when_matrix_loaded(
     monkeypatch, selected_row, expected_db_calls,

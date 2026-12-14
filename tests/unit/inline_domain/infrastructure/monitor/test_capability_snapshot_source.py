@@ -62,7 +62,7 @@ def _frames():
 
 
 def _source(tmp_path, metadata, **kwargs):
-    decisions = SimpleNamespace(load_sheet_oos_decisions=lambda *args: pd.DataFrame())
+    decisions = SimpleNamespace(load_alert_decisions=lambda *args: pd.DataFrame())
     return SnapshotCapabilitySource(tmp_path, lambda product: metadata,
                                     decoration_port=decisions, outlier_rules=pd.DataFrame(), **kwargs)
 
@@ -168,8 +168,8 @@ def _cached_source(tmp_path, monkeypatch, metadata):
 
     monkeypatch.setattr(ConfigLoader, "get_project_root", lambda: tmp_path)
     monkeypatch.setattr(source_module._Preparation, "_apply_outlier_filters", lambda self, frame, product: frame.copy())
-    from src.inline_domain.application.shared import sheet_oos_decoration_service
-    monkeypatch.setattr(sheet_oos_decoration_service, "load_sheet_oos_decisions", lambda *args, **kwargs: pd.DataFrame())
+    from src.inline_domain.application.shared import oos_decoration_service
+    monkeypatch.setattr(oos_decoration_service, "load_alert_decisions", lambda *args, **kwargs: pd.DataFrame())
     source_module._cached_totals.clear()
     provider = Provider()
     return SnapshotCapabilitySource(tmp_path, provider), provider
@@ -221,7 +221,7 @@ def test_injected_decisions_or_outlier_rules_bypass_production_cache(tmp_path, p
     source, provider = _cached_source(tmp_path, monkeypatch, metadata)
     # Even a signed provider must not cache caller-owned injected policy inputs.
     if injected == "decoration_port":
-        source.decoration_port = SimpleNamespace(load_sheet_oos_decisions=lambda *args: pd.DataFrame())
+        source.decoration_port = SimpleNamespace(load_alert_decisions=lambda *args: pd.DataFrame())
     else:
         source.outlier_rules = pd.DataFrame()
     kwargs = dict(metric="cpk", as_of="2026-11-17")

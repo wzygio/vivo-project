@@ -4,14 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from src.inline_domain.core.shared.alert_ledger_names import SCOPE_RESOURCE_KEYS
 from src.shared_kernel.config import ConfigLoader
 
-SCOPE_RESOURCE_KEYS = {
-    "spc": {"oos": "spc_sheet_oos_decoration", "ooc": "spc_sheet_ooc_decoration"},
-    "ctq": {"oos": "ctq_sheet_oos_decoration", "ooc": "ctq_sheet_ooc_decoration"},
-    "aoi_tt": {"oos": "aoi_tt_sheet_oos_decoration", "ooc": "aoi_tt_sheet_ooc_decoration"},
-    "aoi_rs": {"oos": "aoi_rs_sheet_oos_decoration", "ooc": "aoi_rs_sheet_ooc_decoration"},
-}
 MONITOR_SUMMARY_FILE_NAME = "北极星报警率汇总.xlsx"
 
 
@@ -19,8 +14,7 @@ def scope_decoration_path(scope: str, alarm_type: str = "oos") -> Path:
     normalized_scope = str(scope).strip().lower()
     normalized_alarm = str(alarm_type).strip().lower()
     key = SCOPE_RESOURCE_KEYS[normalized_scope][normalized_alarm]
-    default_name = f"{normalized_scope}_sheet_{normalized_alarm}_decoration.xlsx"
-    return ConfigLoader.get_domain_resource_path("inline_domain", key, default_name)
+    return ConfigLoader.get_domain_resource_path("inline_domain", key, f"{key}.xlsx")
 
 
 def scope_resource_dir(scope: str, alarm_type: str = "oos") -> Path:

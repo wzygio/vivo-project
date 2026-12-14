@@ -67,6 +67,30 @@ def test_missing_or_wrong_sheet_does_not_silently_enable_compliance(tmp_path):
         manager.load_matrix_config(path)
 
 
+@pytest.mark.parametrize("prefix", ["AOI_RS", "AOI_TT"])
+def test_aoi_legacy_visibility_survives_warmup_and_edits(tmp_path, prefix):
+    name = f"{prefix} Sheet/Lot 超规"
+    from src.shared_kernel.infrastructure.matrix_decisions import SHEET_NAME, update_matrix_decisions
+
+    path = tmp_path / "matrix.xlsx"
+    original = pd.DataFrame({"监控参数": [f"{prefix} 单片异常"], "M626": ["Delete"], "M678": [False]})
+    original.to_excel(path, sheet_name=SHEET_NAME, index=False)
+    stored = path.read_bytes()
+    update_matrix_decisions(path, [name], ["M626", "M678"])
+    assert path.read_bytes() == stored
+    assert manager.load_matrix_config(path) == {
+        (name, "M626"): "Delete", (name, "M678"): False,
+    }
+    update_matrix_decisions(path, [name], ["M626", "M678"],
+                            edit=(name, "M678", True), expected=False)
+    assert manager.load_matrix_config(path) == {
+        (name, "M626"): "Delete", (name, "M678"): True,
+    }
+    duplicate = pd.concat([original, original.assign(监控参数=name)], ignore_index=True)
+    with pytest.raises(ValueError, match="重复"):
+        manager.parse_matrix_config(duplicate)
+
+
 def test_matrix_ledger_retains_edits_and_historical_cells_on_warmup(tmp_path, monkeypatch):
     from src.shared_kernel.config import ConfigLoader
     from src.shared_kernel.infrastructure.matrix_decisions import update_matrix_decisions

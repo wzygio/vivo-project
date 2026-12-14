@@ -55,7 +55,7 @@ def test_ctq_page_loads_once_and_renders_only_filters_and_distributions(monkeypa
             ]
         ),
         raw_measurements_df=pd.DataFrame(),
-        sheet_oos_decoration_result=None,
+        oos_decoration_result=None,
     )
 
     monkeypatch.setattr(ctq_dashboard.st, "set_page_config", lambda **_kwargs: None)

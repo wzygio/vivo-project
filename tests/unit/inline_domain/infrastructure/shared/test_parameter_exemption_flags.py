@@ -8,8 +8,8 @@ from src.inline_domain.application.aoi_tt.decoration_service import prepare_aoi_
 from src.inline_domain.application.aoi_rs.decoration_service import prepare_aoi_rs_decoration
 from src.inline_domain.application.shared.ooc_decoration_service import persist_ooc_facts
 from src.inline_domain.application.monitor.excel_alarm_reader import ExcelAlarmReader
-from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import (
-    persist_sheet_oos_decoration_outcome,
+from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
+    persist_alert_ledger_outcome,
 )
 from src.shared_kernel.config import ConfigLoader
 
@@ -27,7 +27,7 @@ def test_persisted_exempt_flags_preserve_delete_and_manual_decisions(
     path = tmp_path / "custom.xlsx"
     decisions.to_excel(path, sheet_name="M__flags", index=False)
     stored_decisions = pd.read_excel(path, sheet_name="M__flags")
-    outcome = persist_sheet_oos_decoration_outcome(
+    outcome = persist_alert_ledger_outcome(
         tmp_path, detail, "custom.xlsx", "M", keys,
         parameter_column=parameter_column, exempt_param_name_contains=[" pPa ", "A.B"],
     )
@@ -44,14 +44,14 @@ def test_exemption_change_rewrites_detail_inside_ttl_and_can_be_disabled(tmp_pat
     kwargs = dict(scope="aoi_tt", product_revision="R1", decision_signature="manual-sig",
                   parameter_column="tt_name", key_columns=list(detail.columns), sheet_name="M",
                   file_name="custom.xlsx")
-    first = persist_sheet_oos_decoration_outcome(tmp_path, detail, now=now, exempt_param_name_contains=[], **kwargs)
+    first = persist_alert_ledger_outcome(tmp_path, detail, now=now, exempt_param_name_contains=[], **kwargs)
     assert first.decoration_df["flag"].tolist() == [True]
-    released = persist_sheet_oos_decoration_outcome(tmp_path, detail, now=now+timedelta(minutes=1), exempt_param_name_contains=["PPA"], **kwargs)
+    released = persist_alert_ledger_outcome(tmp_path, detail, now=now+timedelta(minutes=1), exempt_param_name_contains=["PPA"], **kwargs)
     assert released.refresh_decision.should_write
     assert pd.read_excel(tmp_path/"custom.xlsx", sheet_name="M")["flag"].tolist() == [True]
-    same = persist_sheet_oos_decoration_outcome(tmp_path, detail, now=now+timedelta(minutes=2), exempt_param_name_contains=["ppa"], **kwargs)
+    same = persist_alert_ledger_outcome(tmp_path, detail, now=now+timedelta(minutes=2), exempt_param_name_contains=["ppa"], **kwargs)
     assert not same.refresh_decision.should_write
-    disabled = persist_sheet_oos_decoration_outcome(tmp_path, detail, now=now+timedelta(minutes=3), exempt_param_name_contains=[], **kwargs)
+    disabled = persist_alert_ledger_outcome(tmp_path, detail, now=now+timedelta(minutes=3), exempt_param_name_contains=[], **kwargs)
     assert disabled.refresh_decision.should_write
     assert pd.read_excel(tmp_path/"custom.xlsx", sheet_name="M")["flag"].tolist() == [True]
 
@@ -69,16 +69,16 @@ def test_aoi_tt_returned_and_saved_exempt_details_are_released(
         details, specs, tmp_path, "M", persist=persist,
         exempt_param_name_contains=exemptions,
     )
-    assert result.decoration_df["flag"].tolist() == [False]
+    assert result.decoration_df["flag"].tolist() == [False, False]
     assert result.tt_details_df["tt_qty"].tolist() == [9.0]
     if persist:
-        assert pd.read_excel(result.decoration_path, sheet_name="M")["flag"].tolist() == [False]
+        assert pd.read_excel(result.decoration_path, sheet_name="M")["flag"].tolist() == [False, False]
 
         class Store:
             def read(self, scope: str, product: str) -> dict[str, pd.DataFrame]:
                 return {"frame": pd.read_excel(result.decoration_path, sheet_name=product),
                         "refresh_meta": pd.DataFrame()}
-        assert len(ExcelAlarmReader(Store()).read_product("aoi_tt", "M").alerts_df) == 1
+        assert set(ExcelAlarmReader(Store()).read_product("aoi_tt", "M").alerts_df.item_id) == {"L1", "S1"}
     else:
         assert not list(tmp_path.iterdir())
 
@@ -115,24 +115,24 @@ def test_spc_ooc_exemption_is_independent_of_other_scopes(
     result=persist_ooc_facts(scope=scope,prod_code="M",detail_df=detail,key_columns=list(detail.columns),
                              product_dir=tmp_path,coverage_start=pd.Timestamp("2026-09-01"),coverage_end=pd.Timestamp("2026-09-02"))
     assert bool(result.iloc[0]["flag"]) is expected
-    assert bool(pd.read_excel(tmp_path/f"{scope}_sheet_ooc_decoration.xlsx",sheet_name="M").iloc[0]["flag"]) is expected
+    assert bool(pd.read_excel(tmp_path/f"{scope}_ooc_decoration.xlsx",sheet_name="M").iloc[0]["flag"]) is expected
 
 
 @pytest.mark.parametrize("kind", ["oos", "ooc"])
 def test_spc_effective_exemption_preserves_manual_true_and_delete(tmp_path, kind):
     keys = ["prod_code", "step_id", "param_name", "sheet_id"]
     detail = pd.DataFrame([("M", "100", "PPA_X", "S1"), ("M", "100", "ppa_Y", "S2")], columns=keys)
-    filename = f"spc_sheet_{kind}_decoration.xlsx"
+    filename = f"spc_{kind}_decoration.xlsx"
     path = tmp_path / filename
     detail.assign(flag=[True, "Delete"]).to_excel(path, sheet_name="M__flags", index=False)
     kwargs = dict(product_dir=tmp_path, detail_df=detail, file_name=filename, sheet_name="M",
                   key_columns=keys, scope="spc", alarm_type=kind, parameter_column="param_name")
 
-    exempt = persist_sheet_oos_decoration_outcome(**kwargs, exempt_param_name_contains=("ppa",))
+    exempt = persist_alert_ledger_outcome(**kwargs, exempt_param_name_contains=("ppa",))
     assert exempt.decoration_df.flag.tolist() == [False, "Delete"]
     assert pd.read_excel(path, sheet_name="M").flag.tolist() == [False, "Delete"]
     assert pd.read_excel(path, sheet_name="M__flags").flag.tolist() == [True, "Delete"]
-    restored = persist_sheet_oos_decoration_outcome(**kwargs, exempt_param_name_contains=())
+    restored = persist_alert_ledger_outcome(**kwargs, exempt_param_name_contains=())
     assert restored.decoration_df.flag.tolist() == [True, "Delete"]
 
 

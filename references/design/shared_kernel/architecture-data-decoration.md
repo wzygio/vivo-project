@@ -137,7 +137,8 @@ Infrastructure；必须有独立策略版本和回归测试，不能借“源校
 | 领域 | Core 规则 | Application 编排 | Infrastructure 适配 |
 |---|---|---|---|
 | Q-Time | `core/qtime/decoration.py` | `application/qtime/service.py`、`decoration_service.py` | `infrastructure/qtime/decoration_repository.py` |
-| Inline Sheet OOS | `core/shared/sheet_oos_decoration.py` | `application/shared/sheet_oos_decoration_service.py` | `infrastructure/shared/sheet_oos_decoration_repository.py` |
+| Inline OOS（SPC、CTQ） | `core/shared/oos_decoration.py` | `application/shared/oos_decoration_service.py` | `infrastructure/shared/alert_ledger_repository.py` |
+| Inline OOC | `core/shared/ooc_decoration.py` | `application/shared/ooc_decoration_service.py` | `infrastructure/shared/alert_ledger_repository.py` |
 | AOI-TT/RS | `core/aoi_tt`、`core/aoi_rs` 纯规则 | 各自 `application/*/decoration_service.py` | 复用 Inline 共享工作簿适配器 |
 | CPK/CPM | `core/spc/cpk_decoration.py` | `application/spc/capability_decoration_service.py` | `infrastructure/spc/capability_decoration_repository.py` |
 | Yield MWD | `core/mwd_trend/modifier_table.py` | `application/modifier_table_service.py` | `infrastructure/modifier_table_repository.py` |
@@ -148,7 +149,7 @@ Infrastructure；必须有独立策略版本和回归测试，不能借“源校
 
 | 所属子域 | 台账或发布对象 | 主要消费者 |
 |---|---|---|
-| Inline SPC、CTQ、AOI_TT、AOI_RS | Sheet/Lot OOS 与 OOC 各自的稳定对象键；AOI 两域另有周期趋势决定 | 报表、巡检；矩阵和 API 按各自已支持的事件取数 |
+| Inline SPC、CTQ、AOI_TT、AOI_RS | Sheet/Lot OOS 与 OOC 各自的稳定对象键；AOI 日密度趋势按目标日保留曾触发项，flag 与明细同一行，见[趋势台账](architecture-published-alert-display.md#aoi趋势预警台账) | 报表、巡检；矩阵和 API 按各自已支持的事件取数 |
 | SPC 能力 | CPK 与 CPM 分项，以产品、参数、站点及统计周期识别 | SPC 报表、矩阵、巡检、能力事件 API |
 | Yield | Lot 超规，Group/Code 的周期趋势波动 | Yield 报表、矩阵、巡检；Lot 同时供 API 使用 |
 | Q-Time | 产品、站点段、批次及时间键对应的超时记录 | Q-Time 报表、矩阵、巡检、API |

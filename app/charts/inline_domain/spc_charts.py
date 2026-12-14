@@ -15,7 +15,7 @@ from app.charts.inline_domain import (
     resolve_chart_type,
 )
 from app.utils.step_labels import format_step_label
-from src.inline_domain.core.shared.sheet_oos_alerts import previous_iso_week_range
+from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
 
 
 @dataclass(frozen=True)

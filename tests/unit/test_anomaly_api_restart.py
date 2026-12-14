@@ -34,6 +34,29 @@ def test_first_launch_does_not_require_existing_state(deployment):
     assert calls == ['start']
 
 
+@pytest.mark.parametrize('damaged', [bytes(572), b'', b'{"supervisor":', b'\xff'],
+                         ids=['zero-filled', 'empty', 'truncated', 'invalid-utf8'])
+def test_restart_recovers_unreadable_state_without_stopping_processes(deployment, damaged, monkeypatch):
+    state, _, calls, profile = deployment
+    monkeypatch.setattr(host, 'check_port_available', lambda _: calls.append('check_port'))
+    state.write_bytes(damaged)
+    assert host.restart(profile)['status'] == 'ready'
+    assert calls == ['check_port', 'start']
+    assert not state.exists()
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows process lock')
+def test_corrupt_state_cannot_override_live_host_lock(tmp_path, monkeypatch):
+    monkeypatch.setattr(host, 'LOGS', tmp_path)
+    monkeypatch.setattr(host, 'STATE', tmp_path / 'service.json')
+    monkeypatch.setattr(host, 'load_profile', lambda _: {'host': '127.0.0.1', 'port': 18090})
+    monkeypatch.setattr(host, 'start', lambda *args: pytest.fail('Unexpected start'))
+    host.STATE.write_bytes(bytes(572))
+    with host.host_lock(), pytest.raises(OSError):
+        host.restart(tmp_path / 'profile.json')
+    assert host.STATE.read_bytes() == bytes(572)
+
+
 def test_equivalent_profile_path_does_not_block_restart(deployment):
     state, config, calls, profile = deployment
     state.write_text(json.dumps(config), encoding='utf-8')

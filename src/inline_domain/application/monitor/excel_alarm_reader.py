@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-import pandas as pd
 from typing import Protocol
+
+import pandas as pd
+
+from src.inline_domain.core.aoi_tt.alert_points import TT_ALERT_POLICY_VERSION, normalize_tt_identity
 
 from src.inline_domain.application.shared.ooc_history_service import OocHistoryService
 from src.inline_domain.application.shared.oos_history_service import OosHistoryService, OosProductRead
@@ -42,6 +45,8 @@ class ExcelAlarmReader:
             self._store.source_signature(products, scopes),
             repr(ConfigLoader.get_inline_data_exclusion()),
         ]
+        if "aoi_tt" in scopes:
+            parts.append(TT_ALERT_POLICY_VERSION)
         return ":".join(parts)
 
     def read_product(self, scope: str, prod_code: str) -> OosProductRead:
@@ -50,8 +55,6 @@ class ExcelAlarmReader:
             empty = self._projector.project_detail(scope, pd.DataFrame())
             return OosProductRead(empty, empty.copy(), "missing", None)
         projected = self._projector.project_detail(scope, frame)
-        if scope == "aoi_rs" and "chart_kind" in frame:
-            projected["chart_kind"] = frame["chart_kind"].reindex(projected.index).to_numpy()
         mask = projected["flag"].map(self._projector._is_false_flag)
         alerts = projected.loc[mask.astype(bool)].reset_index(drop=True)
         return OosProductRead(projected, alerts, "excel", frame.attrs.get("refreshed_at"))
@@ -65,6 +68,8 @@ class ExcelAlarmReader:
         frame.columns = [str(column).strip() for column in frame.columns]
         if "Flag" in frame.columns and "flag" not in frame.columns:
             frame = frame.rename(columns={"Flag": "flag"})
+        if scope == "aoi_tt":
+            frame = normalize_tt_identity(frame)
         self._validate(scope, prod_code, frame)
         if "flag" in frame:
             frame = frame.loc[frame["flag"].ne("Delete")].copy()
@@ -89,7 +94,7 @@ class ExcelAlarmReader:
             required |= {"param_name", "sheet_id", "sheet_start_time"}
             required |= {"sheet_max", "sheet_min", "usl", "lsl", "oos_type"} if self.alarm_type == "OOS" else {"sheet_mean", "ucl", "lcl", "ooc_type"}
         elif scope == "aoi_tt":
-            required |= {"tt_name", "sheet_id", "start_time", "tt_qty"}
+            required |= {"tt_name", "chart_kind", "point_id", "start_time", "tt_qty"}
             required |= {"usl"} if self.alarm_type == "OOS" else {"ucl", "ooc_type"}
         else:
             required |= {"rs_code", "point_id", "sheet_start_time", "value"}

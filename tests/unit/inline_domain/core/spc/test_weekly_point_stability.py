@@ -82,7 +82,7 @@ def test_fixed_point_decisions_and_weekly_membership_ignore_later_reinspections(
         dict(prod_code="M678", step_id="S", param_name="THK", sheet_id="A", flag=False),
         dict(prod_code="M678", step_id="S", param_name="THK", sheet_id="B", flag=True),
     ])
-    port = SimpleNamespace(load_sheet_oos_decisions=lambda *args: decisions.copy())
+    port = SimpleNamespace(load_alert_decisions=lambda *args: decisions.copy())
     def prepare(frame, reference):
         return prepare_decorated_data(frame, specs(), "M678", "spc", product_dir=tmp_path,
             persist=False, decoration_port=port, sheet_features_start_date="2026-11-09",

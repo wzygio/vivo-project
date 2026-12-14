@@ -16,12 +16,12 @@ def default_decoration_port() -> DecorationPort:
     return build_decoration_port()
 
 
-def load_sheet_oos_decisions(*args, **kwargs):
-    return default_decoration_port().load_sheet_oos_decisions(*args, **kwargs)
+def load_alert_decisions(*args, **kwargs):
+    return default_decoration_port().load_alert_decisions(*args, **kwargs)
 
 
-def persist_sheet_oos_decoration_outcome(*args, **kwargs):
-    return default_decoration_port().persist_sheet_oos_decoration_outcome(*args, **kwargs)
+def persist_alert_ledger_outcome(*args, **kwargs):
+    return default_decoration_port().persist_alert_ledger_outcome(*args, **kwargs)
 
 
 def load_capability_decoration(*args, **kwargs):

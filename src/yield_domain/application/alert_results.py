@@ -142,7 +142,7 @@ class YieldAlertResults:
                 has_data: bool, health: Mapping, calculation_signature: str,
                 lot_reference_date: str | None = None) -> bool:
         required_columns = RESULT_COLUMNS[kind]
-        columns = required_columns + (["is_current"] if kind == "trend" else LOT_ATTRIBUTION_COLUMNS)
+        columns = required_columns + (["is_current", "lot_ids"] if kind == "trend" else LOT_ATTRIBUTION_COLUMNS)
         lot_scope = self._lot_scope(product)
         allowed_lots = set(lot_scope.split(",")) if lot_scope is not None else None
         rows = []
@@ -158,6 +158,7 @@ class YieldAlertResults:
                 if record.get("is_current", True) not in (True, False):
                     raise ValueError("Invalid current trend marker")
                 row["is_current"] = bool(record.get("is_current", True))
+                row["lot_ids"] = record.get("lot_ids")
             if isinstance(row.get("rules"), (list, tuple)):
                 row["rules"] = json.dumps(row["rules"], ensure_ascii=False)
             rows.append(row)
@@ -248,8 +249,9 @@ class YieldAlertResults:
         monday = reference_date - timedelta(days=reference_date.weekday())
         required_start = monday - timedelta(days=7) if select_week else reference_date
         required_end = monday - timedelta(days=1) if select_week else reference_date
-        if kind != "lot" and any(value is not None for value in (start_date, end_date, time_period)):
-            raise ValueError("Date selections apply only to Lot results")
+        if kind != "lot" and (time_period is not None or (
+                not trend_history and (start_date is not None or end_date is not None))):
+            raise ValueError("Explicit weekly selection requires published history")
         if time_period is not None:
             if isinstance(time_period, bool) or not isinstance(time_period, int) or time_period < 0:
                 raise ValueError("Invalid Lot time period")
@@ -259,10 +261,13 @@ class YieldAlertResults:
             required_start = required_end - timedelta(days=time_period)
         elif start_date is not None or end_date is not None:
             if start_date is None or end_date is None:
-                raise ValueError("Lot selection needs both start and end dates")
+                raise ValueError("Selection needs both start and end dates")
             required_start, required_end = date.fromisoformat(start_date), date.fromisoformat(end_date)
             if required_start > required_end:
-                raise ValueError("Invalid Lot selection window")
+                raise ValueError("Invalid selection window")
+            if trend_history and (required_start.weekday() != 0 or required_end.weekday() != 6
+                                  or required_end >= monday):
+                raise ValueError("Trend selection requires complete ended weeks")
         windows = [[pd.Timestamp(meta[key]).date().isoformat() for key in ("coverage_start", "coverage_end")]]
         if kind == "lot" and meta.get("release_schema_version") == 2:
             windows = meta.get("coverage_windows", windows)
@@ -279,8 +284,8 @@ class YieldAlertResults:
         if kind == "trend":
             frame = frame.loc[frame["period_scope"].isin(TREND_ALERT_SCOPES)].reset_index(drop=True)
         if trend_history:
-            year, week, _ = required_start.isocalendar()
-            frame = frame.loc[frame["time_period"].eq(f"{year}-W{week:02d}")
+            frame = frame.loc[frame["time_period"].between(required_start.strftime("%G-W%V"),
+                                                          required_end.strftime("%G-W%V"))
                               & frame[TREND_HISTORY_ELIGIBLE].eq(True)]
         elif kind == "trend" and "is_current" in frame:
             if not frame["is_current"].isin([True, False]).all():

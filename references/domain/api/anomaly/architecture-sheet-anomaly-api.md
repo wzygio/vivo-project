@@ -1,6 +1,6 @@
 # 异常片／Lot API 程序介绍
 
-更新日期：2026-11-11。说明当前实现的功能、架构和处理流程，适用 API 1.4.0。
+更新日期：2026-12-14。说明当前实现的功能、架构和处理流程，适用 API 1.5.0。
 
 部署操作见 [服务部署说明](interaction-sheet-anomaly-api-deployment.md)，参数、字段及实测步骤见 [调用说明](interaction-sheet-anomaly-api-client.md)。架构决定见 [ADR-0037](../../../../docs/ADR/0037-published-anomaly-api.md)。
 
@@ -133,6 +133,17 @@ Windows 托管包含一个监督进程和单个 Uvicorn worker。worker 异常�
 
 API Key 是本项目选择的认证方式，用于绑定调用方、数据授权和独立限流，并非 HTTP 本身的必需组件。当前保留必填校验；查询程序从 `API_KEY`／`VIVO_API_KEY` 进程环境自动读取或使用窗口手动输入，不使无密钥请求变成匿名成功，不把真实密钥写入代码、导出或默认配置。客户端及上述启动命令不会自动加载项目 `.env`。
 
+### 6.1 运行状态写入与恢复
+
+[Windows 托管工具](../../../../api/anomaly/anomaly_api_service.py) 在两个时点处理故障。运行期间，`supervise()` 发现工作进程退出后，清理已核实的残留子进程，按累计重启次数依次等待 2 秒、4 秒、6 秒，最长 30 秒，重新校验部署配置后启动工作进程。启动期间，`start()` 和 `restart()` 通过 `previous_state()` 检查上次留下的 `service.json`。
+
+1. **写入保护。** `save()` 在目标目录写入唯一临时文件，先执行 `flush()` 和 `os.fsync()`，再用 `os.replace()` 原子替换。遇到 Windows 共享冲突引起的 `PermissionError` 时，每隔 50 毫秒重试，最多尝试 20 次。最终失败会抛出错误并清理临时文件。
+2. **识别损坏。** 只有读取运行状态触发 `UnicodeDecodeError` 或 `JSONDecodeError` 时，才尝试恢复。能解析但字段有误的 JSON、权限错误和部署配置错误不在此路径内。程序不会根据损坏的内容推断进程归属。
+3. **排除并发写入。** 取得监督进程持有的 `host.lock` 后复读文件。若复读成功，使用该记录继续正常流程。若仍无法解码或解析，`check_port_available()` 会在 Windows 上尝试独占绑定配置地址和端口。锁或绑定失败时保留原状态，不结束未知进程。
+4. **重建与验收。** 通过检查后仅删除损坏的 `service.json` 并输出警告。启动前再次检查端口，新监督进程写入新状态。启动器核对本次 `launch_id`、工作进程的监听归属及 `/health/ready`，避免将其它实例的响应判为启动成功。
+
+运行状态重建仅在启动时触发。故障处理与业务验收见[部署说明第 3.6 节](interaction-sheet-anomaly-api-deployment.md#36-运行状态自动恢复)。
+
 ## 7. 代码入口与验证
 
 | 目的 | 入口 |
@@ -144,11 +155,12 @@ API Key 是本项目选择的认证方式，用于绑定调用方、数据授权
 | 验证真实临时文件到 HTTP | [文件集成测试](../../../../tests/integration/test_anomaly_api_files.py) |
 | 验证查询选项 | [HTTP 查询测试](../../../../tests/unit/api/test_query_options_http.py) |
 | 验证一键启动入口 | [启动脚本测试](../../../../tests/unit/test_start_anomaly_api.py) |
-| 验证真实重启及清理 | [隔离健康页面生命周期测试](../../../../tests/integration/test_anomaly_api_launcher_restart.py)，覆盖正常重启、失败、中断和其它程序占用端口 |
+| 验证状态写入与恢复条件 | [状态写入测试](../../../../tests/unit/test_anomaly_api_host_state.py)、[重启前置检查](../../../../tests/unit/test_anomaly_api_restart.py)，覆盖共享冲突、全零、空文件、截断、无效编码和锁占用 |
+| 验证真实重启及清理 | [隔离健康页面生命周期测试](../../../../tests/integration/test_anomaly_api_launcher_restart.py)，覆盖正常重启、两种入口重建全零状态、失败、中断和其它程序占用端口 |
 
 单元与夹具验证不等于正式业务工作簿或其它设备已经验证。部署验收仍需健康检查、凭证调用、来源完整性和真实记录核对。
 
-此前 1.3.0 的片号、分页及导出验证见 [片号优化验收记录](../../../../docs/ADR/0042-api-sheet-membership-delivery-2026-11-04.md)。当前正式版本为 1.4.0，省略事件时的真实结果已与 OOS／OOC／CPK／CPM 四次查询逐项对照；API／客户端回归 378 项、默认全选专项 10 项通过（有交集，不相加），见 [默认全选验收记录](../../../../docs/ADR/0041-api-default-events-delivery-2026-11-04.md)。此后按用户要求移除查询启动器及其专用测试，统一直接运行 Python 客户端。另一台设备的数据查询需在该设备运行调用程序验证。
+此前 1.3.0 的片号、分页及导出验证见 [片号优化验收记录](../../../../docs/ADR/0042-api-sheet-membership-delivery-2026-11-04.md)。1.4.0 发布时，省略事件的真实结果已与 OOS／OOC／CPK／CPM 四次查询逐项对照；API／客户端回归 378 项、默认全选专项 10 项通过（有交集，不相加），见 [默认全选验收记录](../../../../docs/ADR/0041-api-default-events-delivery-2026-11-04.md)。此后按用户要求移除查询启动器及其专用测试，统一直接运行 Python 客户端。另一台设备的数据查询需在该设备运行调用程序验证。
 
 ## 8. 后续扩展方向（尚未实现）
 

@@ -33,7 +33,7 @@ _VERIFICATION_CODES = {
     "SPC logical preparation policy changed during production": "INLINE_MEMBERSHIP_POLICY_CHANGED",
 }
 _WORKBOOK_READ_BOUNDARIES = {
-    "CapabilityDecorationReadError", "SheetOosDecorationReadError", "ExcelAlarmReadError",
+    "CapabilityDecorationReadError", "AlertLedgerReadError", "ExcelAlarmReadError",
     "WorkbookReadError", "OutlierFilterConfigurationError",
 }
 
@@ -300,14 +300,14 @@ class InlineProductionSession:
     def _publish_empty_oos(self, scope: str, specifications: pd.DataFrame) -> None:
         """Existing report early returns do not always commit a zero generation."""
         from src.inline_domain.infrastructure.shared.resource_paths import scope_decoration_path
-        from src.inline_domain.application.shared.sheet_oos_decoration_service import prepare_sheet_oos_decoration
+        from src.inline_domain.application.shared.oos_decoration_service import prepare_oos_decoration
         from src.inline_domain.application.aoi_tt.decoration_service import prepare_aoi_tt_decoration
         from src.inline_domain.application.aoi_rs.decoration_service import prepare_aoi_rs_decoration
 
         path = scope_decoration_path(scope, "OOS")
         common = {"scope": scope, "prod_code": self.product, "product_revision": self.revision}
         if scope in ("spc", "ctq"):
-            prepare_sheet_oos_decoration(pd.DataFrame(), pd.DataFrame(), path.parent,
+            prepare_oos_decoration(pd.DataFrame(), pd.DataFrame(), path.parent,
                                         decoration_file_name=path.name, decoration_sheet_name=self.product,
                                         force=True, **common)
         elif scope == "aoi_tt":
@@ -318,9 +318,9 @@ class InlineProductionSession:
                                      workbook_path=path, **common)
 
     def _verify_ledgers(self, scope: str) -> dict:
-        from src.inline_domain.composition import build_sheet_alert_query
+        from src.inline_domain.composition import build_limit_alert_query
         from src.inline_domain.infrastructure.shared.resource_paths import scope_decoration_path
-        from src.inline_domain.infrastructure.shared.sheet_oos_decoration_repository import load_refresh_meta
+        from src.inline_domain.infrastructure.shared.alert_ledger_repository import load_refresh_meta
 
         counts = {}
         for event in ("OOS", "OOC"):
@@ -328,7 +328,7 @@ class InlineProductionSession:
             meta = load_refresh_meta(path.parent, path.name, scope, self.product)
             if not meta or meta.get("product_revision") != self.revision:
                 raise ValueError("Generated alarm ledger is not from this production run")
-            result = build_sheet_alert_query(scope, event, strict_empty=True, workbook_reader=self._readback).read(
+            result = build_limit_alert_query(scope, event, strict_empty=True, workbook_reader=self._readback).read(
                 scope, self.product, self.reference)
             if result["state"] not in ("ok", "alert"):
                 raise ValueError("Generated alarm ledger did not validate")
