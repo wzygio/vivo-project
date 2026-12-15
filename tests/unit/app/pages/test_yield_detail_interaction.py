@@ -11,7 +11,8 @@ from streamlit.testing.v1 import AppTest
 
 @pytest.fixture
 def detail_page(monkeypatch, tmp_path):
-    from app.components import indicator_cache, page_header
+    from src.shared_kernel.infrastructure import indicator_cache
+    from app.components import page_header
     from src.shared_kernel.config import ConfigLoader
     from src.shared_kernel.infrastructure import db_handler
 

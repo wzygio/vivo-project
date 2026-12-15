@@ -1,8 +1,9 @@
 import pandas as pd
 import pytest
 
-from src.inline_domain.core.monitor.cpk_summary import (
-    build_current_cpk_detail, build_current_cpk_records,
+from src.inline_domain.core.monitor.cpk_summary import build_current_cpk_detail, CPK_THRESHOLD
+from src.alert_domain.core.capability.cpk_summary import (
+    build_current_cpk_records,
     build_cpk_summary_from_records, normalize_cpk_records,
 )
 from src.inline_domain.core.spc.spc_calculator import calculate_cpk
@@ -66,7 +67,7 @@ def test_cpk_threshold_and_invalid_inputs_have_distinct_counts():
         "cpk": [1.33, 1.32, float("inf"), float("nan")],
     })
     rows = build_current_cpk_records(
-        detail, products=["M626"], factory_key="ALL", end_date=pd.Timestamp("2026-09-07"),
+        detail, threshold=CPK_THRESHOLD, products=["M626"], factory_key="ALL", end_date=pd.Timestamp("2026-09-07"),
     )
     year = rows.iloc[0]
     assert year["CPK总项目数"] == 3
@@ -84,3 +85,38 @@ def test_year_boundary_includes_iso_week_from_previous_year():
     result = build_current_cpk_detail(frame, end_date=pd.Timestamp("2026-01-01"))
     assert result[result.period_type.eq("week")].iloc[0].sample_count == 2
     assert result[result.period_type.eq("year")].iloc[0].sample_count == 1
+
+
+@pytest.mark.parametrize("metric", ["cpk", "cpm"])
+def test_monthly_history_uses_product_start_dates_and_preserves_gaps(metric):
+    from src.alert_domain.core.capability.capability_trend import normalize_capability_history
+
+    rows = normalize_capability_history(pd.DataFrame([
+        {"产品": product, "周期类型": "月度", "时间标签": label,
+         f"{metric.upper()}总项目数": count, "达标项目数": count, "预警项目数": 0,
+         f"{metric.capitalize()}≥1.33达标率": 1.0}
+        for product, label, count in [
+            ("A", "2026-04", 0), ("A", "2026-05", 8), ("A", "2026-07", 4),
+            ("A", "2026-08", 0), ("A", "2026-09", 6), ("A", "2026-11", 1),
+            ("B", "2026-07", 5), ("B", "2026-08", 0), ("B", "2026-10", 7),
+        ]
+    ]), metric=metric)
+    kwargs = dict(metric=metric, end_date=pd.Timestamp("2026-10-15"), week_count=4)
+    result = build_cpk_summary_from_records(rows, expected_products=["A", "B"], **kwargs)
+    assert list(result.columns) == ["指标", "Y26", "M5", "M6", "M7", "M8", "M9", "M10",
+                                    "W39", "W40", "W41", "W42"]
+    assert result.iloc[0, 2:8].tolist() == [8, "—", 9, 0, "—", "—"]
+    own = build_cpk_summary_from_records(rows[rows["产品"].eq("B")], expected_products=["B"], **kwargs)
+    assert own.columns[2] == "M7"
+    assert own.M10.tolist() == [7, 7, 0, "100.00%"]
+
+
+def test_month_labels_across_years_are_unambiguous():
+    rows = normalize_cpk_records(pd.DataFrame([
+        {"产品": "A", "周期类型": "月度", "时间标签": label, "显示标签": "M12",
+         "CPK总项目数": total, "Cpk≥1.33达标率": 1}
+        for label, total in [("2025-12", 5), ("2026-12", 9)]
+    ]))
+    result = build_cpk_summary_from_records(rows, end_date=pd.Timestamp("2026-12-15"))
+    assert result["M12 (2025)"].iloc[0] == 5
+    assert result["M12 (2026)"].iloc[0] == 9

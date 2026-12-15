@@ -16,7 +16,8 @@ from app.components import page_header
 from app.manager.session_manager import SessionManager
 from app.utils.app_setup import AppSetup
 from src.inline_domain import composition
-from src.inline_domain.application.monitor.cpk_monitor_service import CpkMonitorViewModel
+from src.alert_domain import composition as alert_composition
+from src.alert_domain.application.capability.views import CpkMonitorViewModel
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
@@ -36,7 +37,10 @@ class Service:
         if st.session_state.fixture_scenario == "failure":
             raise OSError("PRIVATE_SOURCE_PATH admin=true flag")
         frame = {"指标": [f"{self.metric.upper()}总项目数", "达标项目数", "预警项目数", f"{self.metric.capitalize()}≥1.33达标率"]}
-        for label, total in (("Y26", 100), ("Q4", 40), ("M9", 10), ("M10", 20), ("M11", 10), ("W44", 8), ("W45", 10), ("W46", 0), ("W47", 0)):
+        for label, total in (
+            ("Y26", 150), ("M7", 100), ("M8", 10), ("M9", 10), ("M10", 20), ("M11", 10),
+            ("W44", 8), ("W45", 10), ("W46", 0), ("W47", 0),
+        ):
             if st.session_state.fixture_scenario == "empty":
                 frame[label] = ["—", "—", "—", "—"]
             else:
@@ -44,6 +48,15 @@ class Service:
         summary = pd.DataFrame(frame)
         product_summaries = {}
         for product in products:
+            if product == "Z571" and st.session_state.fixture_scenario == "normal":
+                product_summaries[product] = pd.DataFrame({
+                    "指标": frame["指标"], "Y26": [211, 198, 13, "93.84%"],
+                    "M5": [8, 8, 0, "100%"], "M6": [21, 21, 0, "100%"],
+                    "M7": [22, 22, 0, "100%"], "M8": [32, 32, 0, "100%"],
+                    "M9": [82, 70, 12, "85.37%"], "M10": [34, 33, 1, "97.06%"],
+                    "M11": [12, 12, 0, "100%"],
+                })
+                continue
             own = summary.copy(deep=True)
             for label in own.columns[1:]:
                 if st.session_state.fixture_scenario != "empty":
@@ -63,10 +76,10 @@ class Service:
 AppSetup.initialize_app = staticmethod(lambda: None)
 page_header.render_page_header = lambda **kwargs: st.title(kwargs["title"])
 DatabaseManager.__init__ = forbid_db
-ConfigLoader.get_enabled_products = staticmethod(lambda: ["M626", "M678"])
-SessionManager.AVAILABLE_PRODUCTS = ["M626", "M678"]
-composition.build_cpk_monitor_service = lambda: Service("cpk")
-composition.build_cpm_monitor_service = lambda: Service("cpm")
+ConfigLoader.get_enabled_products = staticmethod(lambda: ["M626", "M678", "Z571"])
+SessionManager.AVAILABLE_PRODUCTS = ["M626", "M678", "Z571"]
+alert_composition.build_cpk_monitor_service = lambda: Service("cpk")
+alert_composition.build_cpm_monitor_service = lambda: Service("cpm")
 composition.build_aoi_rs_monitor_service = lambda: SimpleNamespace(read_catalog=lambda *args: pd.DataFrame(columns=["step_id", "rs_code"]))
 
 st.session_state.fixture_page_runs = st.session_state.get("fixture_page_runs", 0) + 1

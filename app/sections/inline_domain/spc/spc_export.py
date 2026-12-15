@@ -20,7 +20,7 @@ from app.components.report_export import clear_report_export, render_report_expo
 from app.charts.inline_domain.indicator_pdf import IndicatorPdfReport, format_spc_pdf_figure
 from app.charts.inline_domain.spc_charts import iter_spc_chart_groups
 from app.charts.report_pdf import ReportExportError
-from app.components.indicator_cache import build_indicator_product_cache_signature
+from src.shared_kernel.infrastructure.indicator_cache import build_indicator_product_cache_signature
 from app.sections.inline_domain.shared.constants import INLINE_FACTORY_OPTIONS
 from src.inline_domain.application.shared.decision_signature import (
     get_scope_decision_signature,

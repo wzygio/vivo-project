@@ -14,6 +14,20 @@ AOI_TT_ALERT_NAME = "AOI_TT Sheet/Lot 超规"
 AOI_RS_ALERT_NAME = "AOI_RS Sheet/Lot 超规"
 
 
+DISPLAY_NAMES = {
+    "SPC": "SPC 单片异常",
+    "CTQ": "CTQ 单片异常",
+    "AOI_TT": AOI_TT_ALERT_NAME,
+    "AOI_RS": AOI_RS_ALERT_NAME,
+    "Yield": "Yield 单片异常（Lot 超规）",
+    "Q-Time": "Q-Time 单片异常",
+}
+CAPABILITY_DISPLAY_NAMES = {
+    "CPK": "SPC 趋势波动（CPK）",
+    "CPM": "SPC 趋势波动（CPM）",
+}
+
+
 def matrix_row_names(frame: pd.DataFrame) -> pd.Series:
     """Resolve old visibility decisions before checking for duplicate rows."""
     return frame[ROW_COLUMN].astype("string").str.strip().replace(

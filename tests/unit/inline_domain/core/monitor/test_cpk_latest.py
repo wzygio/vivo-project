@@ -1,8 +1,9 @@
 import pandas as pd
 import pytest
 
-from src.inline_domain.core.monitor.cpk_latest import normalize_latest_cpk, plan_latest_cpk
-from src.inline_domain.core.monitor.cpk_summary import normalize_cpk_records
+from src.inline_domain.core.monitor.cpk_latest import normalize_latest_cpk
+from src.alert_domain.core.capability.latest import plan_latest_cpk
+from src.alert_domain.core.capability.cpk_summary import normalize_cpk_records
 
 
 def test_missing_calendar_baselines_are_completed_with_zero_without_inventing_denominator():

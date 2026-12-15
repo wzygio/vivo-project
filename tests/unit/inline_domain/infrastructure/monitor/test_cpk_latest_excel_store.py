@@ -1,7 +1,7 @@
 import pandas as pd
 
 from src.inline_domain.infrastructure.monitor.cpk_latest_excel_store import CpkLatestExcelStore
-from src.inline_domain.infrastructure.monitor.cpk_summary_workbook_store import CpkSummaryWorkbookStore
+from src.alert_domain.infrastructure.capability.cpk_summary_workbook_store import CpkSummaryWorkbookStore
 from src.inline_domain.core.monitor.cpk_latest import normalize_latest_cpk
 
 

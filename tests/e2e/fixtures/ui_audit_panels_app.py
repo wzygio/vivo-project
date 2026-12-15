@@ -23,8 +23,8 @@ def install(mode):
         document_dirs.__wrapped__(scratch,patch)
     else:
         from tests.unit.app.pages.test_warning_page_split import isolated_pages
-        from app.sections.inline_domain.monitor import cpk_monitor_dashboard as cpk, cpm_monitor_dashboard as cpm
-        from src.inline_domain import composition
+        from app.sections.alert_domain.capability import cpk_monitor_dashboard as cpk, cpm_monitor_dashboard as cpm
+        from src.alert_domain import composition
         isolated_pages.__wrapped__(patch)
 
         class Service:

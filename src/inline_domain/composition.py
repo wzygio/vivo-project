@@ -41,7 +41,7 @@ from src.shared_kernel.snapshot_paths import (
     inline_measurement_directory, aoi_rs_snapshot_directory,
 )
 from src.inline_domain.infrastructure.shared.resource_paths import (
-    monitor_summary_workbook_path, capability_summary_workbook_path,
+    monitor_summary_workbook_path,
 )
 
 if TYPE_CHECKING:
@@ -142,26 +142,6 @@ def build_throughput_history_service(resource_dir: Path | None = None):
     return _build_throughput_history_service(str(snapshot_dir))
 
 
-def build_monitor_summary_workbook_service(resource_dir: Path | None = None):
-    """Assemble the automatic-warning Excel read model."""
-    workbook_path = monitor_summary_workbook_path(resource_dir)
-    return _build_monitor_summary_workbook_service(str(workbook_path))
-
-
-@lru_cache(maxsize=16)
-def _build_monitor_summary_workbook_service(workbook_path: str):
-    from src.inline_domain.application.monitor.summary_workbook_service import (
-        MonitorSummaryWorkbookService,
-    )
-    from src.inline_domain.infrastructure.monitor.summary_workbook_store import (
-        MonitorSummaryWorkbookStore,
-    )
-
-    return MonitorSummaryWorkbookService(
-        MonitorSummaryWorkbookStore(Path(workbook_path))
-    )
-
-
 @lru_cache(maxsize=16)
 def _build_throughput_history_service(snapshot_dir: str):
     from src.inline_domain.application.shared.throughput_history_service import (
@@ -246,30 +226,14 @@ def build_live_throughput_reader():
     return LiveThroughputReader(build_live_monitor_source())
 
 
-def build_cpk_monitor_service(resource_dir: Path | None = None):
-    return _build_capability_monitor_service(resource_dir, metric="cpk")
-
-
-def build_cpm_monitor_service(resource_dir: Path | None = None):
-    return _build_capability_monitor_service(resource_dir, metric="cpm")
-
-
-def _build_capability_monitor_service(resource_dir: Path | None, *, metric: str):
-    from src.inline_domain.application.monitor.cpk_workbook_service import CpkWorkbookMonitorService
-    from src.inline_domain.infrastructure.monitor.capability_summary_store import CapabilitySummaryStore
+def build_capability_weekly_source():
+    """Provide per-week SPC project membership without exposing raw points to consumers."""
     from src.inline_domain.infrastructure.monitor.capability_snapshot_source import SnapshotCapabilitySource
     from src.inline_domain.infrastructure.monitor.capability_metadata_snapshot import CapabilityMetadataSnapshot
 
-    workbook_path = capability_summary_workbook_path(metric, resource_dir)
-
-    return CpkWorkbookMonitorService(
-        CapabilitySummaryStore(workbook_path, metric=metric),
-        latest_reader=build_capability_latest_reader(metric, resource_dir, require_workbook=True),
-        metric=metric,
-        weekly_source=SnapshotCapabilitySource(
-            inline_measurement_directory(ConfigLoader.get_project_root() / "data"),
-            CapabilityMetadataSnapshot(),
-        ),
+    return SnapshotCapabilitySource(
+        inline_measurement_directory(ConfigLoader.get_project_root() / "data"),
+        CapabilityMetadataSnapshot(),
     )
 
 

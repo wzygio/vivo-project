@@ -12,7 +12,7 @@ from app.utils.admin_mode import is_admin_mode
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.config_model import AppConfig
 from app.manager.session_manager import SessionManager
-from app.components.indicator_cache import bump_indicator_product_revision
+from src.shared_kernel.infrastructure.indicator_cache import bump_indicator_product_revision
 from app.components.product_labels import get_product_label_formatter
 
 DEFAULT_CACHE_TTL = 4 * 60 * 60  # 4 Hours

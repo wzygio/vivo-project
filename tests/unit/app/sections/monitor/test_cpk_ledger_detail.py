@@ -6,8 +6,8 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from app.sections.inline_domain.monitor import alert_matrix_detail as detail
-from app.sections.inline_domain.monitor.alert_matrix_service import build_latest_capability_alerts
+from app.sections.alert_domain.matrix import alert_matrix_detail as detail
+from src.alert_domain.infrastructure.adapters.matrix_replay import build_latest_capability_alerts
 from app.sections.shared import alert_results
 from src.inline_domain.core.monitor.cpk_latest import normalize_latest_cpk
 
@@ -53,7 +53,7 @@ def load_bundle(monkeypatch):
 
 def render_bundle(bundle):
     def app(bundle):
-        from app.sections.inline_domain.monitor.alert_matrix_detail import _render_detail_bundle
+        from app.sections.alert_domain.matrix.alert_matrix_detail import _render_detail_bundle
         _render_detail_bundle(bundle, row_key="spc_cpk_trend", prod_code="P1",
                               week_label="2026-W01", step_desc_map=None, memo_base="test")
     return AppTest.from_function(app, args=(bundle,)).run(timeout=20)

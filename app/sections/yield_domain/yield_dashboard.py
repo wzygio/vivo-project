@@ -7,7 +7,7 @@ from inspect import signature
 from typing import Any, Dict, List, Optional, Sequence
 import plotly.graph_objects as go
 
-from app.components.indicator_cache import build_indicator_product_cache_signature
+from src.shared_kernel.infrastructure.indicator_cache import build_indicator_product_cache_signature
 from app.components.code_selector import DEFAULT_MONTHLY_RATE_THRESHOLD, build_batch_code_options_by_group
 from app.manager.render_gate import RenderGate
 from app.sections.yield_domain.resource_config import get_array_time_query_enabled

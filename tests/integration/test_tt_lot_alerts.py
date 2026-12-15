@@ -9,7 +9,7 @@ from src.inline_domain.application.monitor.limit_alert_query import LimitAlertQu
 from src.inline_domain.application.monitor.published_alert_rows import read_published_rows
 from src.inline_domain.core.aoi_tt.aoi_tt_decoration import build_aoi_tt_oos_detail
 from src.inline_domain.core.aoi_tt.alert_points import TT_POINT_KEYS, TT_SHEET_KEYS
-from src.inline_domain.core.monitor.weekly_replacement import _count
+from src.alert_domain.core.history.weekly_replacement import _count
 from src.inline_domain.core.shared.ooc_decoration import build_aoi_tt_ooc_detail
 from src.inline_domain.infrastructure.monitor.excel_alarm_store import ExcelAlarmStore
 from src.inline_domain.infrastructure.monitor.published_alert_rows import release_controls

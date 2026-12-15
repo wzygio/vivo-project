@@ -20,7 +20,7 @@ from app.components.report_export import clear_report_export, render_report_expo
 from app.charts.inline_domain.aoi_rs_charts import iter_aoi_rs_chart_groups
 from app.charts.inline_domain.aoi_rs_pdf import AoiRsPdfReport, format_aoi_rs_pdf_figure
 from app.charts.report_pdf import ReportExportError
-from app.components.indicator_cache import (
+from src.shared_kernel.infrastructure.indicator_cache import (
     build_indicator_product_cache_signature,
     get_indicator_product_revision,
 )

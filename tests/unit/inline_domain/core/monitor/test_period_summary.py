@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from src.inline_domain.core.monitor.period_summary import (
+from src.alert_domain.core.history.period_summary import (
     MONITOR_SUMMARY_COLUMNS,
     build_current_period_records,
     build_period_summary,

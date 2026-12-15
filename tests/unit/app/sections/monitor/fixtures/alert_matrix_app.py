@@ -22,11 +22,11 @@ for import_path in (project_root, project_root / "src"):
     if path_text not in sys.path:
         sys.path.insert(0, path_text)
 
-from app.sections.inline_domain.monitor.alert_matrix import render_alert_matrix_section
-from app.sections.inline_domain.monitor.alert_matrix_detail import (
+from app.sections.alert_domain.matrix.alert_matrix import render_alert_matrix_section
+from app.sections.alert_domain.matrix.alert_matrix_detail import (
     render_alert_matrix_detail,
 )
-from app.sections.inline_domain.monitor.alert_matrix_service import (
+from src.alert_domain.application.matrix.alert_matrix_service import (
     CELL_STATE_ALERT,
     CELL_STATE_ERROR,
     CELL_STATE_NO_DATA,
@@ -101,7 +101,7 @@ payload = {
 
 if st.session_state.get("fixture_mode") == "board":
     # 整板入口模式：验证 payload 加载失败时的 warning 降级
-    from app.sections.inline_domain.monitor.alert_matrix import (
+    from app.sections.alert_domain.matrix.alert_matrix import (
         render_alert_matrix_board,
     )
 

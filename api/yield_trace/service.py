@@ -129,7 +129,7 @@ class TraceService:
 
 
 def build_trace_service(reader: BoundedWorkbookCache) -> TraceService:
-    from api.anomaly.composition import DISPLAY_NAMES, hidden_row
+    from src.shared_kernel.infrastructure.public_visibility import DISPLAY_NAMES, hidden_row
     from src.yield_domain.composition import build_yield_alert_results
 
     names = {'lot': DISPLAY_NAMES['Yield'], 'trend': 'Yield 趋势波动'}

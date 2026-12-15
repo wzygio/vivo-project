@@ -1,7 +1,8 @@
 from src.inline_domain import composition
+from src.alert_domain import composition as alert_composition
 from src.inline_domain.application.monitor.excel_alarm_reader import ExcelAlarmReader
-from src.inline_domain.application.monitor.cpk_workbook_service import CpkWorkbookMonitorService
-from src.inline_domain.infrastructure.monitor.capability_summary_store import CapabilitySummaryStore
+from src.alert_domain.application.capability.cpk_workbook_service import CpkWorkbookMonitorService
+from src.alert_domain.infrastructure.capability.capability_summary_store import CapabilitySummaryStore
 from src.inline_domain.infrastructure.monitor.capability_snapshot_source import SnapshotCapabilitySource
 from tests.unit.inline_domain.application.resource_fixtures import write_inline_resource_config
 
@@ -19,9 +20,9 @@ def test_warning_builders_never_construct_live_source(monkeypatch, tmp_path):
     assert isinstance(ooc, ExcelAlarmReader)
     assert oos.read_product("spc", "M626").source == "missing"
     assert ooc.read_product("spc", "M626").source == "missing"
-    cpk = composition.build_cpk_monitor_service(tmp_path)
+    cpk = alert_composition.build_cpk_monitor_service(tmp_path)
     assert isinstance(cpk, CpkWorkbookMonitorService)
-    cpm = composition.build_cpm_monitor_service(tmp_path)
+    cpm = alert_composition.build_cpm_monitor_service(tmp_path)
     assert isinstance(cpm, CpkWorkbookMonitorService)
     assert isinstance(cpk._store, CapabilitySummaryStore)
     assert isinstance(cpm._store, CapabilitySummaryStore)
@@ -48,16 +49,16 @@ def test_warning_builders_use_independent_configured_summary_workbooks(monkeypat
     capability_paths = {metric: tmp_path / "configured" / f"{metric}-summary.xlsx"
                         for metric in ("cpk", "cpm")}
     monkeypatch.setattr(
-        composition, "monitor_summary_workbook_path", lambda resource_dir=None: configured
+        alert_composition, "monitor_summary_workbook_path", lambda resource_dir=None: configured
     )
-    monkeypatch.setattr(composition, "capability_summary_workbook_path",
+    monkeypatch.setattr(alert_composition, "capability_summary_workbook_path",
                         lambda metric, resource_dir=None: capability_paths[metric])
     monkeypatch.setattr(composition.ConfigLoader, "get_project_root", lambda: tmp_path)
-    composition._build_monitor_summary_workbook_service.cache_clear()
+    alert_composition._build_monitor_summary_workbook_service.cache_clear()
 
-    alarm = composition.build_monitor_summary_workbook_service()
-    cpk = composition.build_cpk_monitor_service()
-    cpm = composition.build_cpm_monitor_service()
+    alarm = alert_composition.build_monitor_summary_workbook_service()
+    cpk = alert_composition.build_cpk_monitor_service()
+    cpm = alert_composition.build_cpm_monitor_service()
 
     assert alarm._store.workbook_path == configured
     assert cpk._store.workbook_path == capability_paths["cpk"]
@@ -71,7 +72,7 @@ def test_spc_and_monitor_read_the_same_configured_capability_file(monkeypatch, t
     monkeypatch.setattr(composition.ConfigLoader, "get_domain_resource_path", lambda *args: path)
     for metric in ["cpk", "cpm"]:
         reader = composition.build_capability_latest_reader(metric)
-        monitor = (composition.build_cpk_monitor_service if metric == "cpk"
-                   else composition.build_cpm_monitor_service)()
+        monitor = (alert_composition.build_cpk_monitor_service if metric == "cpk"
+                   else alert_composition.build_cpm_monitor_service)()
         assert reader.path == monitor._latest_reader.path == path
         assert reader.metric == monitor._latest_reader.metric == metric

@@ -103,8 +103,8 @@ def main(argv: Sequence[str] | None = None, *, reader: Callable | None = None,
             print(json.dumps({"status": "checked", "products": products}))
         return 0
     if reader is None:
-        from app.sections.shared.alert_results import read_alert_result
-        reader = read_alert_result
+        from src.alert_domain.composition import build_published_alert_query
+        reader = build_published_alert_query().read
     if yield_producer is None:
         from api.inspection.yield_publication import publish_product
         yield_producer = publish_product

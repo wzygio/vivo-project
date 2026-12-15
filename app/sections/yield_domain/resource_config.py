@@ -8,7 +8,7 @@ import streamlit as st
 from src.shared_kernel.config_model import AppConfig
 from src.shared_kernel.config import ConfigLoader
 from app.components.code_selector import DEFAULT_MONTHLY_RATE_THRESHOLD
-from yield_domain.application.excel_service import ExcelService
+from src.yield_domain.infrastructure.publication_inputs import config_with_mapping
 from yield_domain.application.yield_service import YieldAnalysisService
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
@@ -50,13 +50,14 @@ def get_dashboard_resource_config(
     """Read Mapping once per product/revision without mutating the session config."""
     state_key = f"yield_dashboard_mapping_config_{config.data_source.product_code}"
     snapshot = st.session_state.get(state_key)
-    result = config.model_copy(deep=True)
     if snapshot is None or snapshot["revision"] != resource_revision:
-        ExcelService.inject_mapping_config_to_config(result)
+        result = config_with_mapping(config)
         snapshot = {
             "revision": resource_revision,
             "scripts": deepcopy(result.processing.get("mapping_hotspot_script", [])),
         }
         st.session_state[state_key] = snapshot
+    else:
+        result = config.model_copy(deep=True)
     result.processing["mapping_hotspot_script"] = deepcopy(snapshot["scripts"])
     return result

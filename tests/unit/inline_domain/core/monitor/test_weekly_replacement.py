@@ -1,7 +1,7 @@
 import pandas as pd
 
-from src.inline_domain.core.monitor.period_summary import current_period_windows
-from src.inline_domain.core.monitor.weekly_replacement import plan_weekly_replacement
+from src.alert_domain.core.history.period_summary import current_period_windows
+from src.alert_domain.core.history.weekly_replacement import plan_weekly_replacement
 
 
 def baseline():
@@ -126,7 +126,7 @@ def test_invalid_old_contribution_is_not_masked_by_new_large_count():
 
 
 def test_cross_month_week_requires_explicit_period_contribution_and_never_edits_closed_month():
-    from src.inline_domain.core.monitor.weekly_replacement import WEEK_MARKER, CONTRIBUTION_COLUMNS
+    from src.alert_domain.core.history.weekly_replacement import WEEK_MARKER, CONTRIBUTION_COLUMNS
     current = baseline()
     for index, window in enumerate(current_period_windows(pd.Timestamp("2026-09-03"))):
         current.loc[index, ["周期类型", "时间标签", "显示标签"]] = [window.period_type, window.time_label, window.display_label]

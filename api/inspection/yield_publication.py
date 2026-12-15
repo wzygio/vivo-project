@@ -19,9 +19,10 @@ for import_path in (ROOT, ROOT / "src"):
 
 def publish_product(product: str, *, analysis_start_date: str = "", analysis_end_date: str = "",
                     kinds: tuple[str, ...] = ("trend", "lot"), force_source_refresh: bool = True) -> dict:
-    from app.components.indicator_cache import build_indicator_product_cache_signature
-    from app.sections.yield_domain.group_trend_data import YIELD_SNAPSHOT_SIGNATURE_BASE, build_yield_source_signature
-    from app.sections.yield_domain.resource_config import get_dashboard_resource_config
+    from src.shared_kernel.infrastructure.indicator_cache import build_indicator_product_cache_signature
+    from src.yield_domain.infrastructure.publication_inputs import (
+        YIELD_SNAPSHOT_SIGNATURE_BASE, build_yield_source_signature, config_with_mapping,
+    )
     from src.shared_kernel.config import ConfigLoader
     from src.shared_kernel.infrastructure.db_handler import DatabaseManager
     from src.yield_domain.application.alert_publication import generate_yield_alert_publications
@@ -33,14 +34,16 @@ def publish_product(product: str, *, analysis_start_date: str = "", analysis_end
     lot_signature = build_indicator_product_cache_signature(
         YIELD_SNAPSHOT_SIGNATURE_BASE, product, ("yield_lot_oos",))
     source_signature = build_yield_source_signature(product)
-    config = get_dashboard_resource_config(ConfigLoader.load_config(product), source_signature)
+    config = config_with_mapping(ConfigLoader.load_config(product))
     manager = DatabaseManager()
     refresh_started = datetime.now()
     if force_source_refresh:
         if not YieldAnalysisService.safe_refresh_snapshots(manager, config):
             raise ValueError('YIELD_INSPECTION_SOURCE_REFRESH_FAILED')
-        source_signature = build_yield_source_signature(product)
-        config = get_dashboard_resource_config(ConfigLoader.load_config(product), source_signature)
+        refreshed_signature = build_yield_source_signature(product)
+        if refreshed_signature != source_signature:
+            source_signature = refreshed_signature
+            config = config_with_mapping(ConfigLoader.load_config(product))
     product_dir = ConfigLoader.get_domain_resource_dir("yield_domain") / product
     context = YieldAnalysisService.build_cache_context(
         config, product_dir, resource_revision=source_signature)

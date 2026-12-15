@@ -4,13 +4,14 @@ from unittest.mock import Mock
 
 from streamlit.testing.v1 import AppTest
 
-from app.sections.inline_domain.monitor import cpk_monitor_dashboard, refresh_controls
+from app.sections.alert_domain.capability import cpk_monitor_dashboard
+from app.sections.alert_domain import refresh_controls
 from src.inline_domain.infrastructure.monitor import excel_alarm_store
 
 
 def _cpk_app():
     import streamlit as st
-    from app.sections.inline_domain.monitor.cpk_monitor_dashboard import render_cpk_monitor_section
+    from app.sections.alert_domain.capability.cpk_monitor_dashboard import render_cpk_monitor_section
 
     class Service:
         def build_dashboard(self, **kwargs):

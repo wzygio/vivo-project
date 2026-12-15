@@ -17,21 +17,22 @@ for search_path in (PROJECT_ROOT, PROJECT_ROOT / "src"):
 
 from app.components import page_header
 from app.manager.session_manager import SessionManager
-from app.sections.inline_domain.monitor import alert_matrix, alert_matrix_cache
+from app.sections.alert_domain.matrix import alert_matrix, alert_matrix_cache
 from app.sections.yield_domain import all_product_board as yield_board
 from app.utils import app_setup, reloader
 from src.inline_domain.application.monitor.excel_alarm_reader import ExcelAlarmReader
-from src.inline_domain.application.monitor.cpk_workbook_service import CpkWorkbookMonitorService
+from src.alert_domain.application.capability.cpk_workbook_service import CpkWorkbookMonitorService
 from src.inline_domain.application.monitor.live_source import LiveMonitorSource
-from src.inline_domain.application.monitor.summary_workbook_service import MonitorSummaryWorkbookService
-from src.inline_domain.core.monitor.period_summary import current_period_windows
+from src.alert_domain.application.history.summary_workbook_service import MonitorSummaryWorkbookService
+from src.alert_domain.core.history.period_summary import current_period_windows
 from src.inline_domain.infrastructure.monitor.excel_alarm_store import ExcelAlarmStore
-from src.inline_domain.infrastructure.monitor.summary_workbook_store import MonitorSummaryWorkbookStore
-from src.inline_domain.infrastructure.monitor.cpk_summary_workbook_store import CpkSummaryWorkbookStore
+from src.alert_domain.infrastructure.history.summary_workbook_store import MonitorSummaryWorkbookStore
+from src.alert_domain.infrastructure.capability.cpk_summary_workbook_store import CpkSummaryWorkbookStore
 from src.inline_domain.infrastructure.monitor.cpk_latest_excel_store import CpkLatestExcelStore
-from src.inline_domain.infrastructure.monitor.cpm_summary_workbook_store import CpmSummaryWorkbookStore
+from src.alert_domain.infrastructure.capability.cpm_summary_workbook_store import CpmSummaryWorkbookStore
 from src.inline_domain.infrastructure.monitor.cpm_latest_excel_store import CpmLatestExcelStore
 import src.inline_domain.composition as composition
+from src.alert_domain import composition as alert_composition
 import src.shared_kernel.infrastructure.db_handler as db_handler
 
 if "fixture_directory" not in st.session_state:
@@ -150,9 +151,9 @@ cpk_store = CpkSummaryWorkbookStore(summary_path)
 cpm_store = CpmSummaryWorkbookStore(summary_path)
 composition.build_oos_history_service = lambda resource_dir=None: service
 composition.build_ooc_history_service = lambda resource_dir=None: ooc_service
-composition.build_monitor_summary_workbook_service = lambda resource_dir=None: MonitorSummaryWorkbookService(summary_store)
-composition.build_cpk_monitor_service = lambda: CpkWorkbookMonitorService(cpk_store, latest_reader=CpkLatestExcelStore(cpk_latest_path))
-composition.build_cpm_monitor_service = lambda: CpkWorkbookMonitorService(
+alert_composition.build_monitor_summary_workbook_service = lambda resource_dir=None: MonitorSummaryWorkbookService(summary_store)
+alert_composition.build_cpk_monitor_service = lambda: CpkWorkbookMonitorService(cpk_store, latest_reader=CpkLatestExcelStore(cpk_latest_path))
+alert_composition.build_cpm_monitor_service = lambda: CpkWorkbookMonitorService(
     cpm_store, latest_reader=CpmLatestExcelStore(cpk_latest_path), metric="cpm",
 )
 composition.build_capability_latest_reader = lambda metric, resource_dir=None, **kwargs: (

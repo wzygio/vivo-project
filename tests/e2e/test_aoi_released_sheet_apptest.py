@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from app.components import indicator_cache
+from src.shared_kernel.infrastructure import indicator_cache
 from app.sections.shared import alert_results
 from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
 from src.shared_kernel.config import ConfigLoader

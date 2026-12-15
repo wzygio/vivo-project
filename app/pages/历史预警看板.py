@@ -24,82 +24,19 @@ import pandas as pd
 from app.manager.session_manager import SessionManager
 from app.components.page_header import render_page_header
 from app.utils.app_setup import AppSetup
-from app.sections.inline_domain.monitor.oos_monitor_dashboard import (
-    MONITOR_QUERY_SIGNATURE_KEY,
-    render_oos_monitor_control_panel,
-    render_oos_monitor_results,
-    render_oos_refresh_status,
-    render_monitor_query_button,
-    render_monitor_query_gate,
-    selected_scopes,
+from app.sections.alert_domain.history.query_cache import (
+    get_cached_query_window, get_cached_oos_monitor_payload, read_cached_alarm_workbook,
 )
-from app.sections.inline_domain.monitor.refresh_controls import (
-    clear_oos_source_cache,
-    render_board_refresh_controls,
-)
-from src.inline_domain.application.monitor.oos_monitor_service import (
-    OosMonitorService,
-    OosMonitorViewModel,
-)
-from app.sections.inline_domain.monitor.oos_monitor_panel import render_oos_monitor_panel
-from app.sections.inline_domain.monitor.cpk_monitor_dashboard import render_cpk_monitor_section
-from app.sections.inline_domain.monitor.cpm_monitor_dashboard import render_cpm_monitor_section
+from app.sections.alert_domain.history.oos_monitor_panel import render_oos_monitor_panel
+from app.sections.alert_domain.capability.cpk_monitor_dashboard import render_cpk_monitor_section
+from app.sections.alert_domain.capability.cpm_monitor_dashboard import render_cpm_monitor_section
 from app.sections.inline_domain.monitor.aoi_rs_monitor_dashboard import render_aoi_rs_monitor_section
 from app.sections.yield_domain.all_product_board import render_all_product_yield_board
-from src.inline_domain.composition import (
-    build_monitor_summary_workbook_service,
-    build_ooc_history_service,
-    build_oos_history_service,
-    build_cpk_monitor_service,
-    build_cpm_monitor_service,
-    build_aoi_rs_monitor_service,
-)
+from src.alert_domain.composition import build_cpk_monitor_service, build_cpm_monitor_service
+from src.inline_domain.composition import build_aoi_rs_monitor_service
 from src.shared_kernel.config import ConfigLoader
-from src.inline_domain.infrastructure.monitor.excel_alarm_store import read_cached_alarm_workbook
 
-MONITOR_FACTORY_OPTIONS = ["ARRAY", "OLED", "TP"]
-
-
-@st.cache_data(show_spinner=False, ttl=ConfigLoader.get_cache_ttl_seconds())
-def get_cached_query_window(current_date: str) -> tuple[str, str]:
-    """Include the whole current ISO week; the date key advances after midnight."""
-    today = pd.Timestamp(current_date).normalize()
-    week_start = today - pd.Timedelta(days=today.weekday())
-    start = min(today.replace(month=1, day=1), week_start)
-    return start.date().isoformat(), today.date().isoformat()
-
-
-@st.cache_data(show_spinner=False, ttl=ConfigLoader.get_cache_ttl_seconds(), max_entries=16)
-def get_cached_oos_monitor_payload(
-    products: tuple[str, ...],
-    scopes: tuple[str, ...],
-    factories: tuple[str, ...],
-    start_date: str,
-    end_date: str,
-    source_signature: str,
-    summary_workbook_signature: str,
-    period_layout_version: str = "year-quarter-3month-4week-v1",
-) -> dict[str, pd.DataFrame]:
-    del source_signature, summary_workbook_signature, period_layout_version
-    view = OosMonitorService(
-        build_oos_history_service(),
-        ooc_reader=build_ooc_history_service(),
-        summary_workbook=build_monitor_summary_workbook_service(),
-    ).build_dashboard(
-        products=products,
-        scopes=scopes,
-        factories=factories,
-        start_date=start_date,
-        end_date=end_date,
-    )
-    return {
-        "detail_df": view.detail_df,
-        "summary_df": view.summary_df,
-        "trend_df": view.trend_df,
-        "station_df": view.station_df,
-        "refresh_status_df": view.refresh_status_df,
-        "period_summary_df": view.period_summary_df,
-    }
+from src.alert_domain.core.shared.scope import FACTORIES as MONITOR_FACTORY_OPTIONS
 
 
 st.set_page_config(page_title="历史预警看板", layout="wide", initial_sidebar_state="collapsed")

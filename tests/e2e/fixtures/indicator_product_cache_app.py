@@ -15,10 +15,11 @@ for path in (ROOT, ROOT / "src"):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from app.components import indicator_cache
+from src.shared_kernel.infrastructure import indicator_cache
 from app.manager import compliance_manager
-from app.sections.inline_domain.monitor import alert_matrix, alert_matrix_cache, alert_matrix_detail
-from app.sections.inline_domain.monitor.alert_matrix_service import AlertMatrixContext, MATRIX_ROWS
+from app.sections.alert_domain.matrix import alert_matrix, alert_matrix_cache, alert_matrix_detail
+from src.alert_domain.infrastructure.adapters.matrix_replay import ReplayMatrixContext
+from src.alert_domain.application.matrix.alert_matrix_service import MATRIX_ROWS
 from src.inline_domain.infrastructure.monitor.cpk_latest_excel_store import CpkLatestExcelStore
 
 st.set_page_config(page_title="指标产品缓存隔离验收", layout="wide")
@@ -81,7 +82,7 @@ def source_signature(indicator, product):
 
 
 def context_factory():
-    return AlertMatrixContext(
+    return ReplayMatrixContext(
         reference_date=reference_date,
         oos_product_loader=lambda *args: SimpleNamespace(decorated_df=pd.DataFrame()),
         spc_cpk_loader=cpk_loader,

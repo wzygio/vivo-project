@@ -24,17 +24,17 @@ for import_path in (project_root, project_root / "src"):
     if path_text not in sys.path:
         sys.path.insert(0, path_text)
 
-from app.sections.inline_domain.monitor.alert_matrix import render_alert_matrix_section
-from app.sections.inline_domain.monitor.alert_matrix_detail import (
+from app.sections.alert_domain.matrix.alert_matrix import render_alert_matrix_section
+from app.sections.alert_domain.matrix.alert_matrix_detail import (
     render_alert_matrix_detail,
 )
-from app.sections.inline_domain.monitor.alert_matrix_service import (
+from src.alert_domain.infrastructure.adapters.matrix_replay import ReplayMatrixContext
+from src.alert_domain.application.matrix.alert_matrix_service import (
     CELL_STATE_ALERT,
     CELL_STATE_ERROR,
     CELL_STATE_NO_DATA,
     CELL_STATE_OK,
     MATRIX_ROWS,
-    AlertMatrixContext,
 )
 
 st.set_page_config(page_title="alert-matrix-e2e", layout="wide")
@@ -127,12 +127,12 @@ def _qtime_detail_loader(prod_code: str, reference_date: date) -> dict:
 
 if st.query_params.get("mode") == "cache":
     # 缓存重建模式：真实 st.cache_data 包装 + 假 context（全部单元格 no_data）
-    from app.sections.inline_domain.monitor.alert_matrix_cache import (
+    from app.sections.alert_domain.matrix.alert_matrix_cache import (
         get_cached_alert_matrix,
     )
 
-    def _context_factory() -> AlertMatrixContext:
-        return AlertMatrixContext(
+    def _context_factory() -> ReplayMatrixContext:
+        return ReplayMatrixContext(
             reference_date=date(2026, 9, 2),
             inline_resource_dir=Path("output/tmp/alert-matrix-e2e-nonexistent"),
         )

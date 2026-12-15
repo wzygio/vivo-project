@@ -9,17 +9,9 @@ from typing import Iterable
 import pandas as pd
 
 from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
+from src.shared_kernel.core.capability_facts import CPK_KEY_COLUMNS
 
 CPK_DECORATION_FILE_NAME = "spc_cpk_cpm_decoration.xlsx"
-CPK_KEY_COLUMNS = [
-    "prod_code",
-    "factory",
-    "step_id",
-    "param_name",
-    "period_type",
-    "period_label",
-]
-
 CAPABILITY_METRIC_CPK = "cpk"
 CAPABILITY_METRIC_CPM = "cpm"
 SUPPORTED_CAPABILITY_METRICS = (CAPABILITY_METRIC_CPK, CAPABILITY_METRIC_CPM)

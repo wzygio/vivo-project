@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from app.components import indicator_cache
+from src.shared_kernel.infrastructure import indicator_cache
 from app.sections.yield_domain import yield_dashboard
 from app.sections.inline_domain.spc import spc_dashboard
 from app.manager import render_gate

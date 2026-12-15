@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from app.sections.inline_domain.monitor import alert_matrix_detail
+from app.sections.alert_domain.matrix import alert_matrix_detail
 from app.sections.shared import alert_results
 from src.inline_domain.infrastructure.monitor import excel_alarm_store
 from src.inline_domain.infrastructure.shared import resource_paths

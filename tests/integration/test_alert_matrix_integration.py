@@ -15,9 +15,9 @@ import pandas as pd
 import pytest
 
 from app.components.alert_center import compute_lot_oos_records
-from app.sections.inline_domain.monitor.alert_matrix_service import (
+from src.alert_domain.infrastructure.adapters.matrix_replay import ReplayMatrixContext
+from src.alert_domain.application.matrix.alert_matrix_service import (
     MATRIX_ROW_MAP,
-    AlertMatrixContext,
     build_alert_matrix_payload,
 )
 from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
@@ -136,7 +136,7 @@ def _qtime_alert(prodcode: str, timekey: str) -> dict:
     }
 
 
-def _build_simulated_context(resource_dir: Path) -> AlertMatrixContext:
+def _build_simulated_context(resource_dir: Path) -> ReplayMatrixContext:
     cpk_by_prod = {"M678": _capability_df("M678", 1.10), "Z571": _capability_df("Z571", 1.50)}
     lot_by_prod = {
         "M678": (_lot_data("20260826"), WARNING_LINES),  # 上周超规
@@ -159,7 +159,7 @@ def _build_simulated_context(resource_dir: Path) -> AlertMatrixContext:
     )
     for frame in qtime_frames:
         attach_data_health(frame, make_data_health("fresh"))
-    return AlertMatrixContext(
+    return ReplayMatrixContext(
         reference_date=REFERENCE_DATE,
         inline_resource_dir=resource_dir,
         spc_cpk_loader=lambda prod: cpk_by_prod.get(prod),
@@ -256,7 +256,7 @@ def test_matrix_degrades_missing_product_without_blocking_others(tmp_path: Path)
         "spc",
         {"M678": [_spc_decoration_row("M678", "S1", False, "2026-08-26 10:00:00")]},
     )
-    context = AlertMatrixContext(
+    context = ReplayMatrixContext(
         reference_date=REFERENCE_DATE,
         inline_resource_dir=resource_dir,
     )
@@ -293,7 +293,7 @@ def test_existing_ppa_workbooks_alert_only_in_spc_matrix_row(tmp_path, mixed_tt)
     pd.DataFrame(rows).to_excel(tt_path, sheet_name=product, index=False)
     before = {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in (spc_path, tt_path)}
     reader = ExcelAlarmReader(ExcelAlarmStore({"spc": spc_path, "aoi_tt": tt_path}))
-    context = AlertMatrixContext(
+    context = ReplayMatrixContext(
         reference_date=date(2026, 9, 14),
         oos_product_loader=lambda scope, prod, _directory: reader.read_product(scope, prod),
     )

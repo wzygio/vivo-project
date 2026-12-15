@@ -7,11 +7,13 @@ import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 from app.manager.session_manager import SessionManager
-from app.sections.inline_domain.monitor import alert_matrix, alert_matrix_snapshot
+from app.sections.alert_domain.matrix import alert_matrix
+from src.alert_domain.infrastructure.matrix import alert_matrix_snapshot
 from app.sections.yield_domain import all_product_board
 from app.utils.app_setup import AppSetup
 from src.inline_domain import composition
-from src.inline_domain.application.monitor.oos_monitor_service import OosMonitorService
+from src.alert_domain import composition as alert_composition
+from src.alert_domain.application.history.oos_monitor_service import OosMonitorService
 
 
 PAGES = Path(__file__).parents[4] / "app/pages"
@@ -73,8 +75,8 @@ def test_matrix_route_has_no_summary_service_dependency(isolated_pages, monkeypa
     def forbidden(*args, **kwargs):
         raise AssertionError("Matrix route must not construct summary services")
 
-    monkeypatch.setattr(composition, "build_cpk_monitor_service", forbidden)
-    monkeypatch.setattr(composition, "build_cpm_monitor_service", forbidden)
+    monkeypatch.setattr(alert_composition, "build_cpk_monitor_service", forbidden)
+    monkeypatch.setattr(alert_composition, "build_cpm_monitor_service", forbidden)
     monkeypatch.setattr(composition, "build_oos_history_service", forbidden)
     monkeypatch.setattr(all_product_board, "render_all_product_yield_board", forbidden)
     app = AppTest.from_file(str(PAGES / "自动预警看板.py")).run()

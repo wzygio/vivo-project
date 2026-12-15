@@ -7,16 +7,7 @@ import re
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator, model_validator
 
 
-def normalize_sheet_ids(value: object) -> list[str]:
-    """Preserve textual Sheet identity while canonicalizing an entire membership."""
-    if not isinstance(value, list) or not value:
-        raise ValueError('Capability Sheet membership is required')
-    members: set[str] = set()
-    for item in value:
-        if not isinstance(item, str) or not item.strip() or len(item.strip()) > 128:
-            raise ValueError('Invalid capability Sheet identity')
-        members.add(item.strip())
-    return sorted(members)
+from src.alert_domain.core.shared.events import normalize_sheet_ids
 
 
 def public_record_sort_key(record: dict) -> tuple[str, ...]:

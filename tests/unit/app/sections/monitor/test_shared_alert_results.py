@@ -50,11 +50,12 @@ def test_two_callers_share_selection_cache_and_receive_safe_copies(saved_spc, mo
     from app.sections.shared import alert_results as saved
     saved._cached_alert_result.clear()
     calls = []
-    actual = saved._read_inline
+    from src.alert_domain.infrastructure.adapters import published
+    actual = published._read_inline
     def read(*args):
         calls.append(args)
         return actual(*args)
-    monkeypatch.setattr(saved, '_read_inline', read)
+    monkeypatch.setattr(published, '_read_inline', read)
     day = date(2026, 10, 27)
     first = saved.read_alert_result('spc_oos', 'M678', day)
     first['alerts'].loc[:, '参数名称'] = 'changed'
@@ -65,8 +66,8 @@ def test_two_callers_share_selection_cache_and_receive_safe_copies(saved_spc, mo
 
 def test_matrix_state_and_details_use_common_saved_selection(saved_spc, monkeypatch):
     from app.sections.shared.alert_results import read_alert_result
-    from app.sections.inline_domain.monitor.alert_matrix_service import AlertMatrixContext, MATRIX_ROWS
-    from app.sections.inline_domain.monitor import alert_matrix_detail as details
+    from src.alert_domain.application.matrix.alert_matrix_service import AlertMatrixContext, MATRIX_ROWS
+    from app.sections.alert_domain.matrix import alert_matrix_detail as details
     day = date(2026, 10, 27)
     context = AlertMatrixContext(day, alert_result_loader=read_alert_result)
     row = next(item for item in MATRIX_ROWS if item.row_key == 'spc_oos')
@@ -98,7 +99,7 @@ def test_changed_detail_is_committed_before_ttl(tmp_path):
 
 
 def test_qtime_saved_table_precedes_optional_chart_failure(monkeypatch):
-    from app.sections.inline_domain.monitor import alert_matrix_detail as detail
+    from app.sections.alert_domain.matrix import alert_matrix_detail as detail
     from app.sections.indicator_domain.qtime import alert_center
     calls = []
     rows = pd.DataFrame([dict(step_desc='PATH', lot_id='L1')])

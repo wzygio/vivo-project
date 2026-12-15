@@ -5,8 +5,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from src.inline_domain.infrastructure.monitor import summary_workbook_store as store_module
-from src.inline_domain.infrastructure.monitor.summary_workbook_store import (
+from src.alert_domain.infrastructure.history import summary_workbook_store as store_module
+from src.alert_domain.infrastructure.history.summary_workbook_store import (
     MonitorSummaryWorkbookStore,
 )
 from src.shared_kernel.utils.excel_tools import WorkbookWriteResult
@@ -259,7 +259,7 @@ def test_non_openpyxl_workbook_uses_preserving_com_writer(tmp_path, monkeypatch)
 def test_service_rollover_persists_zero_periods_and_preserves_history(
     tmp_path, monkeypatch, factories, excluded
 ) -> None:
-    from src.inline_domain.application.monitor.summary_workbook_service import MonitorSummaryWorkbookService
+    from src.alert_domain.application.history.summary_workbook_service import MonitorSummaryWorkbookService
     from src.shared_kernel.config import ConfigLoader
 
     path = tmp_path / "summary.xlsx"
@@ -301,7 +301,7 @@ def test_service_rollover_persists_zero_periods_and_preserves_history(
 def test_excluded_week_keeps_year_quarter_month_values_in_workbook_and_display(
     tmp_path, monkeypatch
 ) -> None:
-    from src.inline_domain.application.monitor.summary_workbook_service import MonitorSummaryWorkbookService
+    from src.alert_domain.application.history.summary_workbook_service import MonitorSummaryWorkbookService
     from src.shared_kernel.config import ConfigLoader
 
     path = tmp_path / "summary.xlsx"

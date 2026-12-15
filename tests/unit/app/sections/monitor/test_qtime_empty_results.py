@@ -38,9 +38,9 @@ def test_qtime_matrix_uses_passing_empty_tables_without_sql(tmp_path, monkeypatc
     monkeypatch.setattr(pd, "read_sql", lambda *_a, **_k: pytest.fail("Q-Time display queried SQL"))
     app = AppTest.from_string('''
 from datetime import date
-from app.sections.inline_domain.monitor.alert_matrix import render_alert_matrix_section
-from app.sections.inline_domain.monitor.alert_matrix_cache import build_default_matrix_context
-from app.sections.inline_domain.monitor.alert_matrix_service import MATRIX_ROW_MAP
+from app.sections.alert_domain.matrix.alert_matrix import render_alert_matrix_section
+from app.sections.alert_domain.matrix.alert_matrix_cache import build_default_matrix_context
+from src.alert_domain.application.matrix.alert_matrix_service import MATRIX_ROW_MAP
 products = ["M678", "M626"]
 context = build_default_matrix_context(products, reference_date=date(2026, 11, 10))
 row = MATRIX_ROW_MAP["qtime_sheet_oos"]

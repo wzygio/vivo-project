@@ -9,7 +9,7 @@ from datetime import date, timedelta
 import streamlit as st
 
 from app.charts.inline_domain.aoi_tt_weekly_ppt import build_weekly_tt_ppt
-from app.components.indicator_cache import (
+from src.shared_kernel.infrastructure.indicator_cache import (
     build_indicator_product_cache_signature,
     get_indicator_product_revision,
 )

@@ -7,7 +7,8 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from app.components import indicator_cache, page_header
+from src.shared_kernel.infrastructure import indicator_cache
+from app.components import page_header
 from app.manager.session_manager import SessionManager
 from app.sections.yield_domain import resource_config
 from app.utils.app_setup import AppSetup

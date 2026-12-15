@@ -1,4 +1,4 @@
-from app.components import indicator_cache
+from src.shared_kernel.infrastructure import indicator_cache
 """AOI_RS 页面测试：加载链路、固定时间窗、渲染顺序、门户注册。"""
 
 from contextlib import nullcontext

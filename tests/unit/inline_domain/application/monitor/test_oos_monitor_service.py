@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from src.inline_domain.application.monitor.oos_monitor_service import OosMonitorService
+from src.alert_domain.application.history.oos_monitor_service import OosMonitorService
 
 
 class _Reader:

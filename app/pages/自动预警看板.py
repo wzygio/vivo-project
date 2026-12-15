@@ -20,16 +20,16 @@ import pandas as pd
 
 from app.manager.session_manager import SessionManager
 from app.utils.app_setup import AppSetup
-from app.sections.inline_domain.monitor.matrix_decision_admin import render_matrix_decision_admin
+from app.sections.alert_domain.matrix.matrix_decision_admin import render_matrix_decision_admin
 from app.utils.step_labels import get_cached_step_description_map
-from app.sections.inline_domain.monitor.alert_matrix import (
+from app.sections.alert_domain.matrix.alert_matrix import (
     MATRIX_SELECTION_STATE_KEY,
     render_alert_matrix_board,
     render_alert_matrix_filter_bar,
     render_matrix_refresh_controls,
 )
-from app.sections.inline_domain.monitor.alert_matrix_snapshot import has_daily_matrix_snapshot
-from app.sections.inline_domain.monitor.published_alert_snapshots import PUBLISHED_ALERT_ROWS
+from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import has_daily_matrix_snapshot
+from app.sections.shared.published_alert_snapshots import PUBLISHED_ALERT_ROWS
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
 st.set_page_config(page_title="自动预警看板", layout="wide", initial_sidebar_state="collapsed")

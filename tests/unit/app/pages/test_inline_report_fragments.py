@@ -11,7 +11,8 @@ from streamlit.testing.v1 import AppTest
 
 
 def install_inline_page_fakes(scope, monkeypatch):
-    from app.components import indicator_cache, page_header
+    from src.shared_kernel.infrastructure import indicator_cache
+    from app.components import page_header
     from app.utils import step_labels
     from app.utils.app_setup import AppSetup
     from src.inline_domain import composition

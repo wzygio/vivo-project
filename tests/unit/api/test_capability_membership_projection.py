@@ -11,6 +11,7 @@ import pytest
 from api.anomaly.main import create_app
 from api.anomaly.schemas import AnomalyQuery
 from api.anomaly.service import PublishedAnomalyService
+from src.alert_domain.core.shared.events import PublicEventFilter
 from api.anomaly.settings import ApiClient, ApiSettings
 
 
@@ -74,7 +75,10 @@ def test_member_filter_returns_complete_sorted_project_and_preserves_leading_zer
     assert len(rows) == 1 and rows[0]['对象类型'] == 'capability'
     assert rows[0]['对象编号'] == ['00001', '00002']
     assert rows[0]['命中边界'] == 'spec'
-    assert calls[0][0] == query and calls[0][1]['period_label'] == '2026-W44'
+    assert calls[0][0] == PublicEventFilter(
+        product=query.product, sub_domain=query.sub_domain, event_type=event, entity_id="00002",
+    )
+    assert calls[0][1]["period_label"] == "2026-W44"
 
 
 def test_unknown_member_returns_no_project_instead_of_changing_the_membership():

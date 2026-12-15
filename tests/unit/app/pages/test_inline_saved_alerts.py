@@ -23,7 +23,8 @@ import pytest
 def test_saved_alerts_remain_visible_when_producer_fails(
     monkeypatch, scope, label, service, method, keys, failure,
 ):
-    from app.components import page_header, indicator_cache
+    from app.components import page_header
+    from src.shared_kernel.infrastructure import indicator_cache
     from app.manager.session_manager import SessionManager
     from app.sections.shared import alert_results
     from app.utils.app_setup import AppSetup

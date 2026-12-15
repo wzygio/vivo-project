@@ -44,19 +44,20 @@ import streamlit as st
 from app.components import page_header
 from app.manager import compliance_manager
 from app.manager.session_manager import SessionManager
+from app.sections.alert_domain.matrix import alert_matrix
 from app.sections.inline_domain.monitor import (
-    alert_matrix,
     monitor_dashboard,
     ooc_decision_admin,
-    oos_monitor_dashboard,
 )
+from app.sections.alert_domain.history import oos_monitor_dashboard
 from app.utils import step_labels
 from app.utils.app_setup import AppSetup
 from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
-from src.inline_domain.application.monitor.oos_monitor_service import OosMonitorService
+from src.alert_domain.application.history.oos_monitor_service import OosMonitorService
 from src.inline_domain.application.shared.oos_history_service import OosHistoryService
 from src.inline_domain.application.shared import decision_signature
 from src.inline_domain import composition
+from src.alert_domain import composition as alert_composition
 from src.shared_kernel.infrastructure import db_handler
 
 MATRIX_PAGE_PATH = Path(__file__).parents[4] / "app/pages/自动预警看板.py"
@@ -70,9 +71,9 @@ MATRIX_FILTER_KEYS = (
 
 
 def _stub_page_dependencies(monkeypatch, clicked_keys: frozenset = frozenset()) -> dict:
-    from app.sections.inline_domain.monitor import (
-        oos_monitor_panel, cpk_monitor_dashboard, cpm_monitor_dashboard, aoi_rs_monitor_dashboard,
-    )
+    from app.sections.alert_domain.history import oos_monitor_panel
+    from app.sections.alert_domain.capability import cpk_monitor_dashboard, cpm_monitor_dashboard
+    from app.sections.inline_domain.monitor import aoi_rs_monitor_dashboard
     for module, name in (
         (oos_monitor_panel, "render_oos_monitor_panel"),
         (cpk_monitor_dashboard, "render_cpk_monitor_section"),
@@ -90,7 +91,7 @@ def _stub_page_dependencies(monkeypatch, clicked_keys: frozenset = frozenset()) 
     # fragment bodies directly; browser tests cover actual rerun isolation.
     monkeypatch.setattr(st, "fragment", lambda func: func)
     st.cache_data.clear()
-    from app.sections.inline_domain.monitor import alert_matrix_snapshot
+    from src.alert_domain.infrastructure.matrix import alert_matrix_snapshot
     monkeypatch.setattr(alert_matrix_snapshot, "has_daily_matrix_snapshot", lambda: False)
     trackers = {
         "header_kwargs": {},
@@ -225,7 +226,7 @@ def _stub_page_dependencies(monkeypatch, clicked_keys: frozenset = frozenset()) 
     reader = SimpleNamespace(source_signature=_signature)
     monkeypatch.setattr(composition, "build_oos_history_service", lambda: reader)
     monkeypatch.setattr(composition, "build_ooc_history_service", lambda: reader)
-    monkeypatch.setattr(composition, "build_monitor_summary_workbook_service", lambda: SimpleNamespace(source_signature=lambda: "summary-excel"))
+    monkeypatch.setattr(alert_composition, "build_monitor_summary_workbook_service", lambda: SimpleNamespace(source_signature=lambda: "summary-excel"))
 
     def _forbidden(*args, **kwargs):
         raise AssertionError("The warning page must not construct a live raw-data source")
@@ -507,7 +508,8 @@ def test_shared_header_cache_refresh_clears_all_board_queries(monkeypatch, admin
 
 
 def test_oos_data_refresh_preserves_other_board_state(monkeypatch) -> None:
-    from app.sections.inline_domain.monitor import refresh_controls, cpk_monitor_dashboard
+    from app.sections.alert_domain import refresh_controls
+    from app.sections.alert_domain.capability import cpk_monitor_dashboard
 
     st.session_state.clear()
     st.query_params["admin"] = "true"

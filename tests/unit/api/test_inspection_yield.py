@@ -12,15 +12,15 @@ def yield_runtime(monkeypatch, tmp_path):
     from src.shared_kernel.infrastructure import db_handler
     from src.yield_domain import composition
     from src.yield_domain.application import alert_publication
-    from app.components import indicator_cache
-    from app.sections.yield_domain import group_trend_data, resource_config
+    from src.shared_kernel.infrastructure import indicator_cache
+    from src.yield_domain.infrastructure import publication_inputs
     events=[]
     config=SimpleNamespace(data_source=SimpleNamespace(product_code='P1'))
     monkeypatch.setattr(ConfigLoader,'load_config',lambda product:config)
     monkeypatch.setattr(ConfigLoader,'get_domain_resource_dir',lambda domain:tmp_path)
     monkeypatch.setattr(indicator_cache,'build_indicator_product_cache_signature',lambda *args:'fixture')
-    monkeypatch.setattr(group_trend_data,'build_yield_source_signature',lambda *args:'fixture-source')
-    monkeypatch.setattr(resource_config,'get_dashboard_resource_config',lambda *args:config)
+    monkeypatch.setattr(publication_inputs,'build_yield_source_signature',lambda *args:'fixture-source')
+    monkeypatch.setattr(publication_inputs,'config_with_mapping',lambda *args:config)
     monkeypatch.setattr(db_handler,'DatabaseManager',lambda:object())
     monkeypatch.setattr(YieldAnalysisService,'build_cache_context',lambda *args,**kw:{
         'analysis_start_date':'2026-10-01','analysis_end_date':'2026-11-12',

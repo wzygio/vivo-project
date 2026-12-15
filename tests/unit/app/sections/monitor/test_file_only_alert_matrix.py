@@ -4,8 +4,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from app.sections.inline_domain.monitor import alert_matrix_cache as cache
-from app.sections.inline_domain.monitor import alert_matrix_service as matrix
+from app.sections.alert_domain.matrix import alert_matrix_cache as cache
+from src.alert_domain.application.matrix import alert_matrix_service as matrix
 from src.shared_kernel.config import ConfigLoader
 
 
@@ -67,10 +67,9 @@ def test_default_inline_reads_each_workbook_once_for_all_products(tmp_path, monk
     paths = {scope: tmp_path / f"{scope}.xlsx" for scope in ("aoi_rs", "aoi_tt", "spc", "ctq")}
     for path in paths.values():
         pd.DataFrame().to_excel(path)
-    monkeypatch.setattr(cache, "scope_decoration_path", lambda scope: paths[scope])
     monkeypatch.setattr("src.inline_domain.infrastructure.shared.resource_paths.scope_decoration_path", lambda scope, alarm_type="oos": paths[scope])
     monkeypatch.setattr("src.inline_domain.infrastructure.shared.resource_paths.decision_workbook_paths", lambda alarm_type: paths)
-    monkeypatch.setattr(matrix, "load_alert_ledger", lambda *a, **k: pytest.fail("per-product Excel read"))
+    monkeypatch.setattr(legacy, "load_alert_ledger", lambda *a, **k: pytest.fail("per-product Excel read"))
     calls = []
     def read(path, *args, **kwargs):
         assert kwargs.get("sheet_name") is None

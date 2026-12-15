@@ -6,11 +6,13 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from app.components import indicator_cache, page_header
+from src.shared_kernel.infrastructure import indicator_cache
+from app.components import page_header
 from app.manager.session_manager import SessionManager
-from app.sections.inline_domain.monitor import alert_matrix, alert_matrix_cache
-from app.sections.inline_domain.monitor import alert_matrix_service, cpk_monitor_dashboard
-from app.sections.inline_domain.monitor import alert_matrix_snapshot
+from app.sections.alert_domain.matrix import alert_matrix, alert_matrix_cache
+from src.alert_domain.application.matrix import alert_matrix_service
+from app.sections.alert_domain.capability import cpk_monitor_dashboard
+from src.alert_domain.infrastructure.matrix import alert_matrix_snapshot
 from app.utils import step_labels
 from app.utils.app_setup import AppSetup
 from src.shared_kernel.config import ConfigLoader
@@ -117,7 +119,7 @@ def test_normal_and_admin_sessions_reuse_cells_and_targeted_refresh(matrix_sessi
 
 @pytest.mark.parametrize("indicator", ["spc_cpk_trend", "spc_cpm_trend"])
 def test_matrix_data_refresh_reloads_target_and_preserves_other_boards(matrix_sessions, monkeypatch, indicator):
-    from app.sections.inline_domain.monitor import refresh_controls
+    from app.sections.alert_domain import refresh_controls
 
     cleared = []
     monkeypatch.setattr(refresh_controls, "clear_cpk_source_cache", lambda: cleared.append("cpk"))

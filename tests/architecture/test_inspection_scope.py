@@ -2,7 +2,7 @@
 
 
 def test_registry_covers_dashboard_and_api_events():
-    from app.sections.inline_domain.monitor.alert_matrix_service import MATRIX_ROWS
+    from src.alert_domain.application.matrix.alert_matrix_service import MATRIX_ROWS
     from api.inspection.application import MODULES
     owners = {
         'spc_oos':'spc','ctq_oos':'ctq','aoi_tt_oos':'aoi_tt','aoi_rs_oos':'aoi_rs',

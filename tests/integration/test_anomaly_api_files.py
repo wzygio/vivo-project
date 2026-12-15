@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 import pandas as pd
 import pytest
 
-from api.anomaly.composition import DISPLAY_NAMES
+from src.shared_kernel.core.alert_visibility import DISPLAY_NAMES
 from api.anomaly.main import create_app
 from api.anomaly.settings import ApiClient
 from src.indicator_domain.application.qtime.alert_results import QTimeAlertResults

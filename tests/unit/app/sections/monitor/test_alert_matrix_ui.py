@@ -20,8 +20,8 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from app.sections.inline_domain.monitor import alert_matrix, alert_matrix_detail
-from app.sections.inline_domain.monitor.alert_matrix import (
+from app.sections.alert_domain.matrix import alert_matrix, alert_matrix_detail
+from app.sections.alert_domain.matrix.alert_matrix import (
     MATRIX_SELECTION_STATE_KEY,
     matrix_cell_button_key,
 )
@@ -31,7 +31,7 @@ from app.sections.yield_domain import yield_dashboard
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "alert_matrix_app.py"
 
 PRODUCTS = ["M678", "Z571"]
-from app.sections.inline_domain.monitor.alert_matrix_service import MATRIX_ROWS
+from src.alert_domain.application.matrix.alert_matrix_service import MATRIX_ROWS
 ROW_COUNT = len(MATRIX_ROWS)
 
 
@@ -426,8 +426,8 @@ def test_click_ok_cell_shows_explanation_without_loading(
 
 def test_no_data_display_and_detail_are_ok_without_mutating_backend(monkeypatch):
     from copy import deepcopy
-    from app.sections.inline_domain.monitor.alert_matrix import _cell_help, _effective_cell_state
-    from app.sections.inline_domain.monitor.alert_matrix_service import CELL_STATE_NO_DATA, CELL_STATE_OK
+    from app.sections.alert_domain.matrix.alert_matrix import _cell_help, _effective_cell_state
+    from src.alert_domain.application.matrix.alert_matrix_service import CELL_STATE_NO_DATA, CELL_STATE_OK
 
     cell = {"state": CELL_STATE_NO_DATA, "message": "修饰工作簿不存在"}
     original = deepcopy(cell)
@@ -658,7 +658,7 @@ def test_yield_trend_detail_wires_alert_code_expanders(
 # ---------------------------------------------------------------------------
 def test_alert_matrix_cached_funcs_registered_for_page_refresh() -> None:
     """页头「刷新缓存」清理清单：矩阵 payload / 详情包 / qtime 监控必须可 clear。"""
-    from app.sections.inline_domain.monitor.alert_matrix_cache import (
+    from app.sections.alert_domain.matrix.alert_matrix_cache import (
         get_alert_matrix_cached_funcs,
     )
 

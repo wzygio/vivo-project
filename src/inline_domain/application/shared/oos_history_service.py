@@ -9,6 +9,8 @@ from typing import Iterable, Protocol
 
 import pandas as pd
 
+from src.shared_kernel.core.report_periods import inclusive_date_window
+
 from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_identity
 from src.shared_kernel.config import ConfigLoader
 
@@ -86,15 +88,7 @@ class OosHistoryService:
         self._store = store
         self._decisions = decisions
 
-    @staticmethod
-    def inclusive_date_window(
-        start_date: str, end_date: str
-    ) -> tuple[pd.Timestamp, pd.Timestamp]:
-        start = pd.to_datetime(start_date, errors="raise").normalize()
-        end = pd.to_datetime(end_date, errors="raise").normalize() + pd.Timedelta(days=1)
-        if start >= end:
-            raise ValueError("start_date must not be after end_date")
-        return start, end
+    inclusive_date_window = staticmethod(inclusive_date_window)
 
     @classmethod
     def project_detail(cls, scope: str, frame: pd.DataFrame) -> pd.DataFrame:

@@ -3,7 +3,8 @@
 import pandas as pd
 import pytest
 
-from src.inline_domain.application.monitor.capability_history_rebuild import (
+from src.inline_domain.core.monitor.cpk_latest import released_capability_mask
+from src.alert_domain.application.capability.capability_history_rebuild import (
     closed_week_labels,
     compute_weekly_records,
 )
@@ -59,7 +60,7 @@ def test_rebuild_counts_released_projects_without_threshold_or_span_reinterpreta
     other_product = frame.iloc[[0]].assign(prod_code="M678", param_name="another-product")
     frame = pd.concat([frame, other_product], ignore_index=True)
     source = Source()
-    result = compute_weekly_records(source, Ledger(frame), products=["M626"],
+    result = compute_weekly_records(source, Ledger(frame), release_filter=released_capability_mask, products=["M626"],
                                     weeks=["2026-W46", "2026-W46"], metric=metric, as_of="2026-11-17")
     assert source.calls == [("M626", ["2026-W46"], metric, "2026-11-17")]
     assert result[f"{metric.upper()}总项目数"].tolist() == [10]

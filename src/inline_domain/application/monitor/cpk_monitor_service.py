@@ -1,29 +1,22 @@
-"""Live CPK computation with cache-only intermediates and an Excel read model."""
+"""SPC live inputs for offline capability comparisons and source refresh."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
 import pandas as pd
 import streamlit as st
 
-from src.inline_domain.application.monitor.summary_workbook_service import (
-    ALL_FACTORIES, _selection_key,
-)
 from src.inline_domain.application.shared.decorated_data import resolve_product_resource_dir
 from src.inline_domain.application.spc.capability_decoration_service import prepare_capability_decoration
 from src.inline_domain.application.spc.spc_service import exclude_cpm_cpk_parameters
-from src.inline_domain.core.monitor.cpk_summary import (
-    CPK_DETAIL_COLUMNS, CPK_SUMMARY_COLUMNS, CPK_THRESHOLD,
-    build_cpk_summary_from_records, build_current_cpk_detail, build_current_cpk_records,
-)
-from src.inline_domain.core.monitor.period_summary import current_period_windows
+from src.inline_domain.core.monitor.cpk_summary import CPK_DETAIL_COLUMNS, CPK_THRESHOLD, build_current_cpk_detail
+from src.shared_kernel.core.report_periods import current_period_windows
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.core.shared.date_exclusion import (
-    InlineDateExclusion, exclude_inline_period_records,
+    InlineDateExclusion,
 )
 
 
@@ -33,37 +26,6 @@ class CpkInputSource(Protocol):
     def read_capability_inputs(
         self, prod_code: str, start_date: object, end_date: object
     ) -> dict[str, object]: ...
-
-
-class CpkWorkbookStore(Protocol):
-    def source_signature(self) -> str: ...
-
-    def upsert_current_periods(
-        self, rows: pd.DataFrame, *, as_of: pd.Timestamp
-    ) -> pd.DataFrame: ...
-
-
-@dataclass(frozen=True)
-class CpkMonitorViewModel:
-    summary_df: pd.DataFrame
-    detail_df: pd.DataFrame
-    refresh_status_df: pd.DataFrame = field(default_factory=pd.DataFrame)
-    product_summary_dfs: dict[str, pd.DataFrame] = field(default_factory=dict)
-    project_df: pd.DataFrame = field(default_factory=pd.DataFrame)
-    period_methods_df: pd.DataFrame = field(default_factory=pd.DataFrame)
-
-    @property
-    def monthly_projects_df(self) -> pd.DataFrame:
-        keys = ["产品", "所属月份", "厂别", "站点", "参数"]
-        if self.project_df.empty:
-            return pd.DataFrame(columns=[*keys, "监控周", "预警周", "月判定"])
-        projects = self.project_df.sort_values("周度", ascending=False)
-        projects["预警周"] = projects["周度"].where(projects["周判定"].eq("预警"))
-        result = projects.groupby(keys, as_index=False).agg(
-            监控周=("周度", "、".join), 预警周=("预警周", lambda values: "、".join(values.dropna())),
-        )
-        result["月判定"] = result["预警周"].ne("").map({True: "预警", False: "达标"})
-        return result.sort_values("所属月份", ascending=False, kind="stable")
 
 
 @st.cache_data(ttl=ConfigLoader.get_cache_ttl_seconds(), max_entries=32, show_spinner=False)
@@ -107,53 +69,20 @@ def _cached_cpk_inputs(
     return {"detail_df": detail}
 
 
-class CpkMonitorService:
-    def __init__(
-        self, source: CpkInputSource, store: CpkWorkbookStore,
-        *, product_resource_root: Path | None = None,
-    ) -> None:
-        self._source = source
-        self._store = store
-        self._resource_dir = str(product_resource_root) if product_resource_root else None
+class CurrentCpkInputs:
+    """Expose computed frames only. This live path is never used by the matrix."""
 
-    def build_dashboard(
-        self, *, products: Iterable[str], factories: Iterable[str],
-        end_date: object | None = None,
-    ) -> CpkMonitorViewModel:
-        selected_products = tuple(sorted(set(products)))
-        selected_factories = tuple(sorted(set(factories)))
-        as_of = pd.Timestamp(end_date if end_date is not None else pd.Timestamp.today()).normalize()
-        if not selected_products or not selected_factories:
-            return CpkMonitorViewModel(
-                build_cpk_summary_from_records(pd.DataFrame(columns=CPK_SUMMARY_COLUMNS), end_date=as_of),
-                pd.DataFrame(columns=[*CPK_DETAIL_COLUMNS, "status"]),
-            )
-        date_exclusion = ConfigLoader.get_inline_data_exclusion()
+    def __init__(self, source: CpkInputSource, resource_dir: Path | None = None) -> None:
+        self._source = source
+        self._resource_dir = str(resource_dir) if resource_dir else None
+
+    def read_detail(
+        self, products: tuple[str, ...], factories: tuple[str, ...], as_of: pd.Timestamp,
+    ) -> pd.DataFrame:
         payload = _cached_cpk_inputs(
-            self._source.source_signature(selected_products, ("spc",)),
-            selected_products, selected_factories, as_of.date().isoformat(),
+            self._source.source_signature(products, ("spc",)),
+            products, factories, as_of.date().isoformat(),
             tuple(ConfigLoader.get_spc_capability_param_exemptions()), self._resource_dir,
-            _source=self._source,
-            date_exclusion=date_exclusion,
+            _source=self._source, date_exclusion=ConfigLoader.get_inline_data_exclusion(),
         )
-        factory_key = _selection_key(selected_factories, ALL_FACTORIES)
-        rows = build_current_cpk_records(
-            payload["detail_df"], products=selected_products,
-            factory_key=factory_key, end_date=as_of,
-        )
-        rows = exclude_inline_period_records(
-            rows, date_exclusion, as_of=as_of,
-            factory_column="厂别", period_type_column="周期类型", period_label_column="时间标签",
-        )
-        persisted = self._store.upsert_current_periods(rows, as_of=as_of)
-        selected = persisted[persisted["产品"].isin(selected_products)
-                             & persisted["监控类型"].eq("SPC")
-                             & persisted["厂别"].eq(factory_key)]
-        selected = exclude_inline_period_records(
-            selected, date_exclusion, as_of=as_of,
-            factory_column="厂别", period_type_column="周期类型", period_label_column="时间标签",
-        )
-        return CpkMonitorViewModel(
-            build_cpk_summary_from_records(selected, end_date=as_of, expected_products=selected_products),
-            payload["detail_df"].copy(),
-        )
+        return payload["detail_df"].copy()

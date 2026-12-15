@@ -5,8 +5,8 @@ def test_cpk_section_computes_only_after_own_query_and_filter_changes_hide_resul
     app = AppTest.from_string('''
 import pandas as pd
 import streamlit as st
-from app.sections.inline_domain.monitor.cpk_monitor_dashboard import render_cpk_monitor_section
-from src.inline_domain.application.monitor.cpk_monitor_service import CpkMonitorViewModel
+from app.sections.alert_domain.capability.cpk_monitor_dashboard import render_cpk_monitor_section
+from src.alert_domain.application.capability.views import CpkMonitorViewModel
 class Service:
     def build_dashboard(self, **kwargs):
         st.session_state["calls"] = st.session_state.get("calls", 0) + 1

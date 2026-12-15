@@ -7,9 +7,10 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from app.sections.inline_domain.monitor import alert_matrix_cache as cache
-from app.sections.inline_domain.monitor import alert_matrix_detail as detail
-from app.sections.inline_domain.monitor import alert_matrix_service as service
+from app.sections.alert_domain.matrix import alert_matrix_cache as cache
+from app.sections.alert_domain.matrix import alert_matrix_detail as detail
+from src.alert_domain.application.matrix import alert_matrix_service as service
+from src.alert_domain.infrastructure.adapters.matrix_replay import ReplayMatrixContext, build_latest_capability_alerts
 from app.sections.shared import alert_results
 from src.inline_domain.infrastructure.monitor import excel_alarm_store
 from src.inline_domain.core.monitor.cpk_latest import normalize_latest_cpk
@@ -47,7 +48,7 @@ def _ledger(**overrides) -> pd.DataFrame:
 ])
 def test_cpm_uses_saved_metric_and_previous_complete_week(changes, expected):
     frame = _ledger(**changes)
-    context = service.AlertMatrixContext(REFERENCE, spc_cpm_loader=lambda product: frame)
+    context = ReplayMatrixContext(REFERENCE, spc_cpm_loader=lambda product: frame)
     cell = service.MATRIX_ROW_MAP["spc_cpm_trend"].evaluator("P1", context)
     assert cell["state"] == expected
     assert cell["detail_key"] == "spc_cpm_trend|P1"
@@ -57,7 +58,7 @@ def test_cpm_uses_saved_metric_and_previous_complete_week(changes, expected):
 @pytest.mark.parametrize("frame, expected", [(None, "no_data"), (pd.DataFrame(), "no_data"),
                                              (pd.DataFrame([{"invalid": 1}]), "error")])
 def test_missing_or_invalid_cpm_results(frame, expected):
-    context = service.AlertMatrixContext(REFERENCE, spc_cpm_loader=lambda product: frame)
+    context = ReplayMatrixContext(REFERENCE, spc_cpm_loader=lambda product: frame)
     assert service.MATRIX_ROW_MAP["spc_cpm_trend"].evaluator("P1", context)["state"] == expected
 
 
@@ -65,7 +66,7 @@ def test_cpm_respects_factory_date_exclusion(monkeypatch):
     monkeypatch.setattr(ConfigLoader, "get_inline_data_exclusion", lambda:
                         (("ARRAY",), "2025-12-30", "2025-12-30"))
     frame = _ledger()
-    context = service.AlertMatrixContext(REFERENCE, spc_cpm_loader=lambda product: frame)
+    context = ReplayMatrixContext(REFERENCE, spc_cpm_loader=lambda product: frame)
     assert service.MATRIX_ROW_MAP["spc_cpm_trend"].evaluator("P1", context)["state"] == "no_data"
 
 
@@ -111,7 +112,7 @@ def test_cpm_detail_renders_metric_and_only_alert_indicator_charts(monkeypatch):
         "main_eqp_id": "EQ1", "chamber_id": "CH1",
     } for factory in ("ARRAY", "TP")
       for i, day in enumerate(("2025-12-10", "2025-12-30", "2026-01-02"))])
-    alerts = service.build_latest_capability_alerts(frame, REFERENCE, metric="cpm")
+    alerts = build_latest_capability_alerts(frame, REFERENCE, metric="cpm")
     def saved(key, product, reference):
         assert (key, product, reference) == ("spc_cpm_trend", "P1", REFERENCE)
         return {"state": "alert", "alerts": alerts.copy(), "records": frame.copy()}
@@ -125,7 +126,7 @@ def test_cpm_detail_renders_metric_and_only_alert_indicator_charts(monkeypatch):
     assert set(bundle["frames"]["sheet_features_df"]["factory"]) == {"ARRAY"}
 
     def app(bundle):
-        from app.sections.inline_domain.monitor.alert_matrix_detail import _render_detail_bundle
+        from app.sections.alert_domain.matrix.alert_matrix_detail import _render_detail_bundle
         _render_detail_bundle(bundle, row_key="spc_cpm_trend", prod_code="P1",
                               week_label="2026-W01", step_desc_map=None, memo_base="cpm-test")
 
@@ -138,7 +139,7 @@ def test_cpm_detail_renders_metric_and_only_alert_indicator_charts(monkeypatch):
 
 
 def test_detail_reuses_application_payload_primed_with_spc_page_arguments(monkeypatch):
-    from app.components.indicator_cache import build_indicator_product_cache_signature
+    from src.shared_kernel.infrastructure.indicator_cache import build_indicator_product_cache_signature
     from app.sections.inline_domain.spc.spc_dashboard import (
         SPC_REPORT_CACHE_INDICATORS, SPC_REPORT_CACHE_SIGNATURE, get_default_spc_start_date,
     )

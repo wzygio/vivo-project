@@ -5,9 +5,9 @@ def test_cpk_cpm_queries_show_separate_summaries_and_no_latest_project_details()
     app = AppTest.from_string('''
 import pandas as pd
 import streamlit as st
-from app.sections.inline_domain.monitor.cpk_monitor_dashboard import render_cpk_monitor_section
-from app.sections.inline_domain.monitor.cpm_monitor_dashboard import render_cpm_monitor_section
-from src.inline_domain.application.monitor.cpk_monitor_service import CpkMonitorViewModel
+from app.sections.alert_domain.capability.cpk_monitor_dashboard import render_cpk_monitor_section
+from app.sections.alert_domain.capability.cpm_monitor_dashboard import render_cpm_monitor_section
+from src.alert_domain.application.capability.views import CpkMonitorViewModel
 class Service:
     def __init__(self, metric):
         self.metric = metric
@@ -46,7 +46,7 @@ render_cpm_monitor_section(Service("cpm"), ["M626"], ["ARRAY"])
 
 def test_cpm_failure_uses_safe_message():
     app = AppTest.from_string('''
-from app.sections.inline_domain.monitor.cpm_monitor_dashboard import render_cpm_monitor_section
+from app.sections.alert_domain.capability.cpm_monitor_dashboard import render_cpm_monitor_section
 class Service:
     def build_dashboard(self, **kwargs):
         raise RuntimeError("private-source-path")

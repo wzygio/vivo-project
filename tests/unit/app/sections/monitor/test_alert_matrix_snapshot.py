@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from app.sections.inline_domain.monitor.alert_matrix_snapshot import DailyMatrixSnapshot
-from app.sections.inline_domain.monitor import alert_matrix_cache as cache
-from app.sections.inline_domain.monitor import alert_matrix_service as service
+from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import DailyMatrixSnapshot
+from app.sections.alert_domain.matrix import alert_matrix_cache as cache
+from src.alert_domain.application.matrix import alert_matrix_service as service
 
 
 def payload(day):
@@ -40,7 +40,7 @@ def test_invalid_snapshot_does_not_break_live_query(tmp_path, content):
 
 
 def test_failed_write_keeps_previous_snapshot(tmp_path, monkeypatch):
-    from app.sections.inline_domain.monitor import alert_matrix_snapshot as module
+    from src.alert_domain.infrastructure.matrix import alert_matrix_snapshot as module
     store = DailyMatrixSnapshot(tmp_path / "daily.json")
     store.write(payload(date.today()))
     before = store.path.read_bytes()

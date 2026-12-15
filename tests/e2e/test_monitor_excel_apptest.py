@@ -33,11 +33,12 @@ def _monitor_app(monkeypatch, tmp_path):
     # The runpy fixture patches process-global seams; restore them for other tests.
     from app.components import page_header
     from app.manager.session_manager import SessionManager
-    from app.sections.inline_domain.monitor import alert_matrix, alert_matrix_cache
+    from app.sections.alert_domain.matrix import alert_matrix, alert_matrix_cache
     from app.sections.yield_domain import all_product_board as yield_board
     from app.utils import app_setup, reloader
     from src.inline_domain.application.monitor.live_source import LiveMonitorSource
     import src.inline_domain.composition as composition
+    from src.alert_domain import composition as alert_composition
     import src.shared_kernel.infrastructure.db_handler as db_handler
     from src.shared_kernel.config import ConfigLoader
 
@@ -45,8 +46,8 @@ def _monitor_app(monkeypatch, tmp_path):
     monkeypatch.setenv("VIVO_MONITOR_FIXTURE_ROOT", str(tmp_path))
 
     targets = {
+        alert_composition: ("build_monitor_summary_workbook_service", "build_cpk_monitor_service", "build_cpm_monitor_service"),
         composition: ("build_oos_history_service", "build_ooc_history_service",
-                      "build_monitor_summary_workbook_service", "build_cpk_monitor_service", "build_cpm_monitor_service",
                       "build_aoi_rs_monitor_service",
                       "build_capability_latest_reader",
                       "build_live_throughput_reader", "build_live_monitor_source",

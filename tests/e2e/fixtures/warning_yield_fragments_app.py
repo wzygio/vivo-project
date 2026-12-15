@@ -16,7 +16,8 @@ for directory in (ROOT, ROOT / "src"):
 
 from app.manager import compliance_manager
 from app.manager.session_manager import SessionManager
-from app.sections.inline_domain.monitor import alert_matrix, alert_matrix_detail, alert_matrix_snapshot
+from app.sections.alert_domain.matrix import alert_matrix, alert_matrix_detail
+from src.alert_domain.infrastructure.matrix import alert_matrix_snapshot
 from app.sections.yield_domain import all_product_board
 from app.utils import step_labels
 from app.utils.app_setup import AppSetup

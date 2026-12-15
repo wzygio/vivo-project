@@ -2,6 +2,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.sections.yield_domain import resource_config
+from src.yield_domain.infrastructure import publication_inputs
 
 
 @pytest.mark.parametrize("settings,expected", [({}, 0.0001), ({"dashboard": {"code_monthly_rate_threshold": 0.0002}}, 0.0002)])
@@ -28,7 +29,7 @@ def test_mapping_configuration_waits_for_manual_refresh(monkeypatch, mock_config
         reads.append(config.data_source.product_code)
         config.processing["mapping_hotspot_script"] = current_scripts.copy()
 
-    monkeypatch.setattr(resource_config.ExcelService, "inject_mapping_config_to_config", inject)
+    monkeypatch.setattr(publication_inputs.ExcelService, "inject_mapping_config_to_config", inject)
     original = mock_config.model_dump()
     first = resource_config.get_dashboard_resource_config(mock_config, "revision-1")
     current_scripts[:] = [{"target_code": "new"}]
@@ -52,7 +53,7 @@ def test_mapping_configuration_is_isolated_by_product(monkeypatch, mock_config):
         reads.append(product)
         config.processing["mapping_hotspot_script"] = [{"target_product": product}]
 
-    monkeypatch.setattr(resource_config.ExcelService, "inject_mapping_config_to_config", inject)
+    monkeypatch.setattr(publication_inputs.ExcelService, "inject_mapping_config_to_config", inject)
     resource_config.get_dashboard_resource_config(mock_config, "revision-1")
     other = mock_config.model_copy(deep=True)
     other.data_source.product_code = "OTHER"

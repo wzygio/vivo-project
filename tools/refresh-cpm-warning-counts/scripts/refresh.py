@@ -21,9 +21,9 @@ sys.path.insert(0, str(ROOT))
 
 def plan_sheet(sheet, reader, metric, as_of):
     import pandas as pd
-    from src.inline_domain.core.monitor.capability_projects import project_rollup
-    from src.inline_domain.core.monitor.capability_trend import HISTORY_KEYS, normalize_capability_history
-    from src.inline_domain.core.monitor.cpk_summary import capability_summary_columns
+    from src.alert_domain.core.capability.capability_projects import project_rollup
+    from src.alert_domain.core.capability.capability_trend import HISTORY_KEYS, normalize_capability_history
+    from src.alert_domain.core.capability.cpk_summary import capability_summary_columns
 
     used = sheet.UsedRange
     if (used.Row, used.Column) != (1, 1):
@@ -38,7 +38,8 @@ def plan_sheet(sheet, reader, metric, as_of):
     ledger = reader.read_product(product)
     planned, _ = project_rollup(history, pd.DataFrame() if ledger is None else ledger,
                                 metric=metric, as_of=as_of)
-    if not planned[HISTORY_KEYS].equals(history[HISTORY_KEYS]):
+    retained = history.loc[history["周期类型"].ne("季度")].reset_index(drop=True)
+    if not planned[HISTORY_KEYS].equals(retained[HISTORY_KEYS]):
         raise ValueError(f"Missing summary periods in {sheet.Name}")
     total, rate, passed, warning = capability_summary_columns(metric)[6:]
     edits, changed, fields = [], Counter(), Counter()
@@ -48,10 +49,15 @@ def plan_sheet(sheet, reader, metric, as_of):
         source["统计口径"] = None
     indices["统计口径"] = source.columns.get_loc("统计口径")
     indexed = planned.set_index(HISTORY_KEYS)
+    quarters = []
     for number, row in enumerate(source.to_dict("records"), 2):
         if row["产品"] is None:
             continue
         key = tuple(str(row[field]).strip() for field in HISTORY_KEYS)
+        if row["周期类型"] == "季度":
+            quarters.append(number)
+            changed["移除季度"] += 1
+            continue
         target = indexed.loc[key]
         count = len(edits)
         for field, offset in indices.items():
@@ -67,8 +73,8 @@ def plan_sheet(sheet, reader, metric, as_of):
         if len(edits) != count:
             changed[row["周期类型"]] += 1
     weekly = planned["周期类型"].eq("周度")
-    return edits, {"changed": dict(changed), "changed_fields": dict(fields),
-                   "weekly_before": int(history.loc[weekly, warning].sum()),
+    return edits, quarters, {"changed": dict(changed), "changed_fields": dict(fields),
+                   "weekly_before": int(retained.loc[weekly, warning].sum()),
                    "weekly_after": int(planned.loc[weekly, warning].sum())}
 
 
@@ -86,19 +92,24 @@ def worksheet_cells(book):
     return {sheet.Name: (sheet.UsedRange.Formula, sheet.UsedRange.Value2) for sheet in book.Worksheets}
 
 
-def verify_saved_workbook(before, after, plans):
+def verify_saved_workbook(before, after, plans, quarters):
     if list(before) != list(after):
         raise ValueError("Worksheet list changed")
     for name, (formulas, values) in before.items():
         saved_formulas, saved_values = after[name]
         edits = {(row, col): (field, value) for row, col, field, value in plans.get(name, [])}
+        removed = set(quarters.get(name, ()))
         width = max([len(formulas[0]), *(col for _, col in edits)])
-        if len(formulas) != len(saved_formulas) or width != len(saved_formulas[0]):
+        if len(formulas) - len(removed) != len(saved_formulas) or width != len(saved_formulas[0]):
             raise ValueError(f"Worksheet dimensions changed in {name}")
+        saved_row = -1
         for row, previous in enumerate(values, 1):
+            if row in removed:
+                continue
+            saved_row += 1
             for col, old in enumerate(previous + (None,) * (width - len(previous)), 1):
-                actual = saved_values[row-1][col-1]
-                formula = saved_formulas[row-1][col-1]
+                actual = saved_values[saved_row][col-1]
+                formula = saved_formulas[saved_row][col-1]
                 edit = edits.get((row, col))
                 if edit is None:
                     matches = actual == old and formula == (formulas[row-1][col-1] if col <= len(previous) else None)
@@ -127,26 +138,31 @@ def excel_worker(args):
             if args._stage is not None and book.ReadOnly:
                 raise PermissionError("Staging workbook opened read-only")
             expected = worksheet_cells(book)
-            plans = {}
+            plans, quarters = {}, {}
             for sheet in book.Worksheets:
                 suffix = f" {args.metric.upper()}"
                 if sheet.Name.endswith(suffix):
                     product = sheet.Name.removesuffix(suffix)
-                    plans[sheet.Name], changes[product] = plan_sheet(sheet, reader, args.metric, args.as_of)
+                    plans[sheet.Name], quarters[sheet.Name], changes[product] = plan_sheet(
+                        sheet, reader, args.metric, args.as_of,
+                    )
             if not plans:
                 raise ValueError("Summary workbook has no matching product sheets")
-            if args._stage is not None and any(plans.values()):
+            writing = args._stage is not None and (any(plans.values()) or any(quarters.values()))
+            if writing:
                 for name, edits in plans.items():
                     sheet = book.Worksheets(name)
                     for row, column, _field, value in edits:
                         sheet.Cells(row, column).Value2 = value
+                    for number in reversed(quarters[name]):
+                        sheet.Rows(number).Delete()
                 book.Save()
         finally:
             book.Close(SaveChanges=False)
-        if args._stage is not None and any(plans.values()):
+        if writing:
             verified = excel.Workbooks.Open(str(target), ReadOnly=True, UpdateLinks=0)
             try:
-                verify_saved_workbook(expected, worksheet_cells(verified), plans)
+                verify_saved_workbook(expected, worksheet_cells(verified), plans, quarters)
             finally:
                 verified.Close(SaveChanges=False)
     by_period = Counter()
@@ -166,7 +182,7 @@ def header(path):
 
 
 def run(args):
-    from src.inline_domain.infrastructure.monitor.summary_workbook_store import _interprocess_lock
+    from src.alert_domain.infrastructure.history.summary_workbook_store import _interprocess_lock
     from src.shared_kernel.infrastructure.file_lock import publication_lock
 
     with ExitStack() as stack:

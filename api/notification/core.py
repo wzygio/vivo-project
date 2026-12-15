@@ -7,8 +7,8 @@ import re
 from typing import Any, Mapping
 
 
-DOMAINS = ('SPC', 'CTQ', 'AOI_TT', 'AOI_RS', 'Yield', 'Q-Time')
-FACTORIES = ('ARRAY', 'OLED', 'TP')
+from src.alert_domain.core.shared.scope import FACTORIES, PUBLIC_DOMAINS as DOMAINS
+
 TEST_RECIPIENT = 'wangzy03@visionox.com'
 PUBLIC_FIELDS = ('分类', '发生站点', '部门', '层别', '监控参数', '异常事件',
                  '对象类型', '对象编号', '产品型号', '发生时间', '命中边界',

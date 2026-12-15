@@ -13,13 +13,13 @@ import pandas as pd
 import pytest
 
 from src.shared_kernel.config import ConfigLoader
-from app.sections.inline_domain.monitor.alert_matrix_service import (
+from src.alert_domain.infrastructure.adapters.matrix_replay import ReplayMatrixContext
+from src.alert_domain.application.matrix.alert_matrix_service import (
     CELL_STATE_ALERT,
     CELL_STATE_ERROR,
     CELL_STATE_NO_DATA,
     CELL_STATE_OK,
     MATRIX_ROWS,
-    AlertMatrixContext,
     build_alert_matrix_payload,
 )
 
@@ -34,15 +34,15 @@ def _isolate_legacy_workbook_fixtures(monkeypatch, tmp_path):
         lambda resource_dir=None: SimpleNamespace(has_history=lambda scope, product: False),
     )
     monkeypatch.setattr(
-        "app.sections.inline_domain.monitor.alert_matrix_service.scope_decoration_path",
+        "src.alert_domain.infrastructure.adapters.matrix_replay.scope_decoration_path",
         lambda scope: tmp_path / f"{scope}_oos_decoration.xlsx",
     )
 
 
-def _make_context(**overrides) -> AlertMatrixContext:
+def _make_context(**overrides) -> ReplayMatrixContext:
     kwargs = {"reference_date": REFERENCE_DATE}
     kwargs.update(overrides)
-    return AlertMatrixContext(**kwargs)
+    return ReplayMatrixContext(**kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -74,7 +74,6 @@ def test_row_registry_matches_prd_order() -> None:
 def test_payload_schema_and_cartesian_cells(tmp_path: Path) -> None:
     products = ["M678", "Z571"]
     payload = build_alert_matrix_payload(
-        reference_date=REFERENCE_DATE,
         products=products,
         context=_make_context(inline_resource_dir=tmp_path),
         signature="sig-1",
@@ -106,9 +105,10 @@ def test_payload_schema_and_cartesian_cells(tmp_path: Path) -> None:
 
 
 def test_default_products_come_from_enabled_products(tmp_path: Path) -> None:
-    payload = build_alert_matrix_payload(
-        reference_date=REFERENCE_DATE,
-        context=_make_context(inline_resource_dir=tmp_path),
+    from src.alert_domain.composition import query_alert_matrix
+    payload = query_alert_matrix(
+        context=_make_context(inline_resource_dir=tmp_path), signature=lambda *args: "test",
+        reuse_snapshot=False,
     )
     assert payload["products"] == ConfigLoader.get_enabled_products()
 
@@ -116,7 +116,7 @@ def test_default_products_come_from_enabled_products(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 # sheet OOS 行（aoi_rs / aoi_tt / spc / ctq）
 # ---------------------------------------------------------------------------
-from app.sections.inline_domain.monitor.alert_matrix_service import MATRIX_ROW_MAP
+from src.alert_domain.application.matrix.alert_matrix_service import MATRIX_ROW_MAP
 from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
 from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
     AlertLedgerReadError,
@@ -160,7 +160,7 @@ def _spc_row(sheet_id: str, flag: object, start_time: str) -> dict:
     }
 
 
-def _evaluate(row_key: str, context: AlertMatrixContext, prod: str = PROD) -> dict:
+def _evaluate(row_key: str, context: ReplayMatrixContext, prod: str = PROD) -> dict:
     return MATRIX_ROW_MAP[row_key].evaluator(prod, context)
 
 
@@ -222,7 +222,7 @@ def test_inline_oos_read_failure_is_error(tmp_path: Path, monkeypatch) -> None:
         raise AlertLedgerReadError("Unable to read existing Sheet OOS decoration file")
 
     monkeypatch.setattr(
-        "app.sections.inline_domain.monitor.alert_matrix_service.load_alert_ledger",
+        "src.alert_domain.infrastructure.adapters.matrix_replay.load_alert_ledger",
         _raise,
     )
 
@@ -318,7 +318,7 @@ def test_inline_oos_uses_computed_reader_without_workbook_or_database(
         ),
     )
     monkeypatch.setattr(
-        "app.sections.inline_domain.monitor.alert_matrix_service.load_alert_ledger",
+        "src.alert_domain.infrastructure.adapters.matrix_replay.load_alert_ledger",
         lambda *args, **kwargs: pytest.fail("computed reader must bypass workbook fallback"),
     )
     monkeypatch.setattr(
@@ -336,7 +336,7 @@ def test_inline_oos_uses_computed_reader_without_workbook_or_database(
 # ---------------------------------------------------------------------------
 # 单元格级降级（PRD §3.1-4）
 # ---------------------------------------------------------------------------
-from app.sections.inline_domain.monitor import alert_matrix_service as matrix_module
+from src.alert_domain.infrastructure.adapters import matrix_replay as matrix_module
 
 
 def test_single_cell_exception_does_not_block_other_cells(tmp_path: Path, monkeypatch) -> None:
@@ -672,7 +672,7 @@ def test_qtime_loader_failure_degrades_all_qtime_cells_only() -> None:
 # ---------------------------------------------------------------------------
 # 缓存签名（ADR-0001：键全部为原生可哈希类型）
 # ---------------------------------------------------------------------------
-from app.sections.inline_domain.monitor.alert_matrix_service import (
+from src.alert_domain.application.matrix.alert_matrix_service import (
     build_alert_matrix_signature,
 )
 
@@ -712,8 +712,8 @@ def test_signature_changes_with_any_component() -> None:
 # ---------------------------------------------------------------------------
 # 缓存入口（st.cache_data 包装，周归一 + 调用计数验证）
 # ---------------------------------------------------------------------------
-from app.sections.inline_domain.monitor import alert_matrix_cache as cache_module
-from app.sections.inline_domain.monitor.alert_matrix_cache import (
+from app.sections.alert_domain.matrix import alert_matrix_cache as cache_module
+from app.sections.alert_domain.matrix.alert_matrix_cache import (
     get_alert_matrix_week_start,
     get_cached_alert_matrix,
 )
@@ -726,8 +726,8 @@ def _clear_matrix_cache():
     cache_module._cached_alert_matrix_cell.clear()
 
 
-def _counting_context_factory(calls: list, context: AlertMatrixContext):
-    def factory() -> AlertMatrixContext:
+def _counting_context_factory(calls: list, context: ReplayMatrixContext):
+    def factory() -> ReplayMatrixContext:
         calls.append(1)
         return context
 

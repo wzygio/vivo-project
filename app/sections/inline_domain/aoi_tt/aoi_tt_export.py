@@ -6,7 +6,7 @@ from datetime import date
 import streamlit as st
 
 from app.charts.report_pdf import ReportChartRow, ReportExportError, build_chart_report_pdf
-from app.components.indicator_cache import get_indicator_product_revision
+from src.shared_kernel.infrastructure.indicator_cache import get_indicator_product_revision
 from app.components.product_labels import get_product_label_formatter
 from app.components.report_export import clear_report_export, render_report_export_actions
 from app.sections.inline_domain.aoi_tt.aoi_tt_dashboard import iter_aoi_tt_pdf_rows

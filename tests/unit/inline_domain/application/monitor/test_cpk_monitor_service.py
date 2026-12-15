@@ -3,7 +3,8 @@ from types import SimpleNamespace
 import pandas as pd
 
 from src.inline_domain.application.monitor import cpk_monitor_service as module
-from src.inline_domain.core.monitor.cpk_summary import CPK_SUMMARY_COLUMNS
+from src.alert_domain.core.capability.cpk_summary import CPK_SUMMARY_COLUMNS
+from src.alert_domain.composition import build_live_cpk_monitor_service
 
 
 class Source:
@@ -40,7 +41,7 @@ def test_cache_signature_filter_exemption_and_workbook_readback(monkeypatch, tmp
     monkeypatch.setattr(module.ConfigLoader, "get_spc_capability_param_exemptions", lambda: ["EXEMPT"])
     monkeypatch.setattr(module, "prepare_capability_decoration", lambda df, *a, **kw: SimpleNamespace(period_capability_df=df))
     source, store = Source(), Store()
-    service = module.CpkMonitorService(source, store, product_resource_root=tmp_path)
+    service = build_live_cpk_monitor_service(source, store, product_resource_root=tmp_path)
     kwargs = {"products": ["M626"], "factories": ["ARRAY"], "end_date": "2026-09-07"}
     first = service.build_dashboard(**kwargs)
     service.build_dashboard(**kwargs)
@@ -56,7 +57,7 @@ def test_cache_signature_filter_exemption_and_workbook_readback(monkeypatch, tmp
 
 def test_empty_selection_does_not_read_or_write():
     source, store = Source(), Store()
-    result = module.CpkMonitorService(source, store).build_dashboard(products=[], factories=["ARRAY"])
+    result = build_live_cpk_monitor_service(source, store).build_dashboard(products=[], factories=["ARRAY"])
     assert source.calls == 0
     assert store.rows.empty
     assert result.detail_df.empty

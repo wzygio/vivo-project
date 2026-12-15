@@ -18,7 +18,7 @@ from app.charts.inline_domain import (
     resolve_chart_type,
 )
 from app.charts.inline_domain.spc_charts import build_spc_indicator_figures
-from app.components.indicator_cache import build_indicator_product_cache_signature
+from src.shared_kernel.infrastructure.indicator_cache import build_indicator_product_cache_signature
 from app.manager.render_gate import RenderGate
 from app.sections.inline_domain.shared import (
     INLINE_FACTORY_OPTIONS,

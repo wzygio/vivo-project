@@ -3,9 +3,9 @@
 import pandas as pd
 import pytest
 
-from src.inline_domain.application.monitor.cpk_workbook_service import CpkWorkbookMonitorService
-from src.inline_domain.core.monitor.capability_trend import normalize_capability_history
-from src.inline_domain.infrastructure.monitor.capability_summary_store import CapabilitySummaryStore
+from src.alert_domain.application.capability.cpk_workbook_service import CpkWorkbookMonitorService
+from src.alert_domain.core.capability.capability_trend import normalize_capability_history
+from src.alert_domain.infrastructure.capability.capability_summary_store import CapabilitySummaryStore
 
 
 class WeeklySource:
@@ -63,6 +63,9 @@ def test_latest_week_counts_only_eligible_released_alerts(tmp_path, metric):
     assert persisted.loc[persisted["时间标签"].eq("2026-11"), f"{metric.upper()}总项目数"].item() == 10
     assert persisted.loc[persisted["时间标签"].eq("2026-10"), f"{metric.upper()}总项目数"].item() == 100
     assert view.summary_df.W46.tolist() == [10, 9, 1, "90.00%"]
+    assert view.summary_df.Y26.tolist() == [110, 109, 1, "99.09%"]
+    assert not any(col.startswith("Q") for col in view.summary_df)
+    assert not persisted["周期类型"].eq("季度").any()
     assert view.detail_df.empty
     before = store.workbook_path.stat().st_mtime_ns
     service.build_dashboard(products=["M626"], factories=[], end_date="2026-11-17")
@@ -162,7 +165,8 @@ def test_runtime_complete_month_preserves_but_does_not_aggregate_open_week(tmp_p
     service.build_dashboard(products=["M626"], factories=[], end_date="2026-11-17")
     records = store.read()
     assert records.loc[records["时间标签"].eq("2026-W47"), "CPK总项目数"].item() == 100
-    for label in ("2026-11", "2026-Q4", "2026"):
+    assert not records["周期类型"].eq("季度").any()
+    for label in ("2026-11", "2026"):
         assert records.loc[records["时间标签"].eq(label), "CPK总项目数"].item() == 10
 
 
@@ -178,6 +182,7 @@ def test_product_trends_use_same_query_records_without_reloading_sources(tmp_pat
     service = CpkWorkbookMonitorService(store, latest_reader=Ledger(), metric=metric, weekly_source=source)
     view = service.build_dashboard(products=["M626", "M678"], factories=[], end_date="2026-11-17")
     assert len(source.calls) == 2
+    assert view.summary_df.M11.tolist() == [30, 28, 2, "93.33%"]
     assert set(view.product_summary_dfs) == {"M626", "M678"}
     assert view.product_summary_dfs["M626"].W46.tolist() == [10, 9, 1, "90.00%"]
     assert view.product_summary_dfs["M678"].W46.tolist() == [20, 19, 1, "95.00%"]

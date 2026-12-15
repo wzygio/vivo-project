@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from src.inline_domain.application.monitor.summary_workbook_service import (
+from src.alert_domain.application.history.summary_workbook_service import (
     MonitorSummaryWorkbookService,
 )
 

@@ -18,7 +18,7 @@ if project_root:
 
 import streamlit as st
 
-from app.components.indicator_cache import (
+from src.shared_kernel.infrastructure.indicator_cache import (
     build_indicator_product_cache_signature,
 )
 from app.components.page_header import (

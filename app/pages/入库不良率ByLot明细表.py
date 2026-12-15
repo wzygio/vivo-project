@@ -14,7 +14,7 @@ from yield_domain.application.yield_service import (
     YieldWarningLinesReadError,
 )
 from src.yield_domain.infrastructure.rate_override_repository import RateOverrideReadError
-from app.components.indicator_cache import (
+from src.shared_kernel.infrastructure.indicator_cache import (
     build_indicator_product_cache_signature,
 )
 

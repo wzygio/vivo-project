@@ -1,8 +1,8 @@
 import pandas as pd
 
-from src.inline_domain.application.monitor.cpk_monitor_service import CpkMonitorViewModel
-from src.inline_domain.core.monitor.cpk_summary import CPK_SUMMARY_COLUMNS, build_cpk_summary_from_records
-from app.sections.inline_domain.monitor import cpk_monitor_dashboard as ui
+from src.alert_domain.application.capability.views import CpkMonitorViewModel
+from src.alert_domain.core.capability.cpk_summary import CPK_SUMMARY_COLUMNS, build_cpk_summary_from_records
+from app.sections.alert_domain.capability import cpk_monitor_dashboard as ui
 
 
 def test_cpk_fixed_period_chart_and_no_detail_based_denominator(monkeypatch):

@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from app.sections.inline_domain.monitor import oos_monitor_dashboard as dashboard
+from app.sections.alert_domain.history import oos_monitor_dashboard as dashboard
 
 
 def test_trend_and_top10_are_vertical_bars_with_ten_slots(monkeypatch):
@@ -40,7 +40,7 @@ def test_trend_and_top10_are_vertical_bars_with_ten_slots(monkeypatch):
 
 
 def test_period_axis_reserves_four_weeks_even_when_all_history_missing():
-    from src.inline_domain.core.monitor.period_summary import MONITOR_SUMMARY_COLUMNS, build_period_summary_from_records
+    from src.alert_domain.core.history.period_summary import MONITOR_SUMMARY_COLUMNS, build_period_summary_from_records
 
     summary = build_period_summary_from_records(pd.DataFrame(columns=MONITOR_SUMMARY_COLUMNS), end_date=pd.Timestamp("2026-09-08"))
     chart = dashboard.build_period_trend_chart(summary)

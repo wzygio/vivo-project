@@ -7,7 +7,8 @@ from math import isfinite
 import os
 import re
 
-SUB_DOMAINS = ('SPC', 'CTQ', 'AOI_TT', 'AOI_RS', 'Yield', 'Q-Time')
+from src.alert_domain.core.shared.scope import PUBLIC_DOMAINS as SUB_DOMAINS
+
 TRACE_ONLY = ('IQC_LIFETIME', 'IQC_MATERIAL')
 
 

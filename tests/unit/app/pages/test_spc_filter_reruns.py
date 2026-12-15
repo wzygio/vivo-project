@@ -11,7 +11,8 @@ from streamlit.testing.v1 import AppTest
 
 @pytest.fixture
 def page(monkeypatch):
-    from app.components import indicator_cache, page_header
+    from src.shared_kernel.infrastructure import indicator_cache
+    from app.components import page_header
     from app.manager.session_manager import SessionManager
     from app.sections.inline_domain.spc import scroll_layout, spc_dashboard, spc_export
     from app.utils import reloader, step_labels

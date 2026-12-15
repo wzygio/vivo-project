@@ -3,7 +3,8 @@ from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
-from app.components import indicator_cache, page_header
+from src.shared_kernel.infrastructure import indicator_cache
+from app.components import page_header
 
 
 def test_refresh_only_recomputes_selected_indicator_and_product(tmp_path: Path):

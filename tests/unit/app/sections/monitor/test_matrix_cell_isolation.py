@@ -5,9 +5,10 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from app.sections.inline_domain.monitor import alert_matrix_cache as cache
-from app.sections.inline_domain.monitor import alert_matrix_service as service
-from app.sections.inline_domain.monitor import alert_matrix_detail as detail
+from app.sections.alert_domain.matrix import alert_matrix_cache as cache
+from src.alert_domain.application.matrix import alert_matrix_service as service
+from src.alert_domain.infrastructure.adapters.matrix_replay import ReplayMatrixContext
+from app.sections.alert_domain.matrix import alert_matrix_detail as detail
 from src.inline_domain.infrastructure.monitor.cpk_latest_excel_store import CpkLatestExcelStore
 from src.inline_domain import composition
 
@@ -66,7 +67,7 @@ def test_cpk_excel_changes_rebuild_only_cpk_and_default_detail(tmp_path, monkeyp
     ))
     def build():
         return cache.get_cached_alert_matrix(products=("P1",), reference_date=date(2026, 9, 8),
-            _context_factory=lambda: service.AlertMatrixContext(date(2026, 9, 8), spc_cpk_loader=store.read_product),
+            _context_factory=lambda: ReplayMatrixContext(date(2026, 9, 8), spc_cpk_loader=store.read_product),
             _signature_provider=lambda *args: store.source_signature(), _revision_provider=lambda *args: "0")
     write(False)
     assert build()["cells"]["spc_cpk_trend", "P1"]["state"] == "alert"
@@ -78,7 +79,7 @@ def test_cpk_excel_changes_rebuild_only_cpk_and_default_detail(tmp_path, monkeyp
 def test_cpk_unknown_and_missing_week_are_not_backend_ok():
     row = {"prod_code": "P1", "factory": "ARRAY", "step_id": "100", "param_name": "CD",
            "period_type": "week", "period_label": "2026-W36", "cpk_corrected": None, "flag": False}
-    context = service.AlertMatrixContext(date(2026, 9, 8), spc_cpk_loader=lambda p: pd.DataFrame([row]))
+    context = ReplayMatrixContext(date(2026, 9, 8), spc_cpk_loader=lambda p: pd.DataFrame([row]))
     assert service.MATRIX_ROW_MAP["spc_cpk_trend"].evaluator("P1", context)["state"] == "no_data"
     row["period_label"] = "2026-W35"
     assert service.MATRIX_ROW_MAP["spc_cpk_trend"].evaluator("P1", context)["state"] == "no_data"

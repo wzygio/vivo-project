@@ -4,7 +4,7 @@ from io import BytesIO
 import pandas as pd
 import pytest
 
-from app.sections.inline_domain.monitor import published_alert_snapshots as saved
+from app.sections.shared import published_alert_snapshots as saved
 from src.shared_kernel.config import ConfigLoader
 from src.indicator_domain.core.ijp.alerts import ALERT_COLUMNS
 from src.equipment_domain.core.parts_alerts import PARTS_PUBLIC_COLUMNS
@@ -165,8 +165,9 @@ def test_lifetime_inspection_warmup_persists_product_cells_and_invalidates_on_re
     snapshots, tmp_path, monkeypatch,
 ):
     from api.inspection.matrix_warmup import main
-    from app.sections.inline_domain.monitor import alert_matrix_cache as cache, alert_matrix_service as matrix
-    from app.sections.inline_domain.monitor.alert_matrix_snapshot import DailyMatrixSnapshot
+    from app.sections.alert_domain.matrix import alert_matrix_cache as cache
+    from src.alert_domain.application.matrix import alert_matrix_service as matrix
+    from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import DailyMatrixSnapshot
 
     write_snapshots(snapshots)
     row = 'iqc_lifetime_oos'
@@ -242,7 +243,8 @@ def test_file_version_invalidates_parse_cache_and_signature(snapshots, monkeypat
 
 
 def test_new_matrix_rows_and_details_never_run_report_applications(snapshots, monkeypatch):
-    from app.sections.inline_domain.monitor import alert_matrix_cache as cache, alert_matrix_service as matrix
+    from app.sections.alert_domain.matrix import alert_matrix_cache as cache
+    from src.alert_domain.application.matrix import alert_matrix_service as matrix
     from src.indicator_domain.application.ijp.service import IjpReportService
     from src.indicator_domain.application.ijp_hole.service import IjpHoleReportService
     from src.equipment_domain.application.parts_service import PartsReportService
@@ -271,7 +273,8 @@ def test_new_matrix_rows_and_details_never_run_report_applications(snapshots, mo
 
 def test_matrix_filters_and_real_detail_clicks_are_file_only(snapshots, monkeypatch):
     from streamlit.testing.v1 import AppTest
-    from app.sections.inline_domain.monitor import alert_matrix_cache as cache, alert_matrix_service as matrix, alert_matrix_detail as detail
+    from app.sections.alert_domain.matrix import alert_matrix_cache as cache, alert_matrix_detail as detail
+    from src.alert_domain.application.matrix import alert_matrix_service as matrix
     write_snapshots(snapshots)
     # Keep the fixture XLSX bytes readable across UI reruns on managed Windows
     # hosts that asynchronously wrap temporary workbooks with Office protection.
@@ -289,9 +292,9 @@ def test_matrix_filters_and_real_detail_clicks_are_file_only(snapshots, monkeypa
     detail._cached_matrix_detail_bundle.clear()
     app = AppTest.from_string('''
 from datetime import date
-from app.sections.inline_domain.monitor.alert_matrix_cache import get_cached_alert_matrix
-from app.sections.inline_domain.monitor.alert_matrix import render_alert_matrix_section
-from app.sections.inline_domain.monitor.alert_matrix_detail import render_alert_matrix_detail
+from app.sections.alert_domain.matrix.alert_matrix_cache import get_cached_alert_matrix
+from app.sections.alert_domain.matrix.alert_matrix import render_alert_matrix_section
+from app.sections.alert_domain.matrix.alert_matrix_detail import render_alert_matrix_detail
 payload = get_cached_alert_matrix(reference_date=date.today(), products=('M678','M626'), _revision_provider=lambda *a: 'test')
 render_alert_matrix_section(payload)
 render_alert_matrix_detail(payload)
@@ -417,7 +420,8 @@ def test_publishing_one_ijp_region_keeps_other_initialized_region_no_data(snapsh
 
 def test_empty_template_cells_are_green_and_clicks_show_no_records(snapshots, monkeypatch):
     from streamlit.testing.v1 import AppTest
-    from app.sections.inline_domain.monitor import alert_matrix_cache as cache, alert_matrix_service as matrix
+    from app.sections.alert_domain.matrix import alert_matrix_cache as cache
+    from src.alert_domain.application.matrix import alert_matrix_service as matrix
     write_empty_templates(snapshots)
     monkeypatch.setattr(matrix, 'MATRIX_ROWS', tuple(matrix.MATRIX_ROW_MAP[key] for key in saved.PUBLISHED_ALERT_ROWS))
     def forbidden(*args, **kwargs):
@@ -427,9 +431,9 @@ def test_empty_template_cells_are_green_and_clicks_show_no_records(snapshots, mo
     try:
         app = AppTest.from_string('''
 from datetime import date
-from app.sections.inline_domain.monitor.alert_matrix_cache import get_cached_alert_matrix
-from app.sections.inline_domain.monitor.alert_matrix import render_alert_matrix_section
-from app.sections.inline_domain.monitor.alert_matrix_detail import render_alert_matrix_detail
+from app.sections.alert_domain.matrix.alert_matrix_cache import get_cached_alert_matrix
+from app.sections.alert_domain.matrix.alert_matrix import render_alert_matrix_section
+from app.sections.alert_domain.matrix.alert_matrix_detail import render_alert_matrix_detail
 payload = get_cached_alert_matrix(reference_date=date.today(), products=('M678','M626'),
                                   _revision_provider=lambda *a: 'initialized-empty')
 render_alert_matrix_section(payload)

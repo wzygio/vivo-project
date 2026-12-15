@@ -50,11 +50,11 @@ const fs = require('node:fs');
       lines: node.data.filter(trace => trace.type === 'scatter').map(trace => ({ x: trace.x, y: trace.y, yaxis: trace.yaxis })),
       categoryarray: node.layout.xaxis.categoryarray,
     }));
-    if (plot.bars.length !== 4 || plot.lines.length !== 4) throw Error('Wrong combo chart series');
-    if (new Set(plot.bars.map(trace => trace.color)).size !== 4) throw Error('Period colors not distinct');
+    if (plot.bars.length !== 2 || plot.lines.length !== 2) throw Error('Wrong combo chart series');
+    if (new Set(plot.bars.map(trace => trace.color)).size !== 2) throw Error('Period colors not distinct');
     if (!plot.lines.every(trace => trace.yaxis === 'y2')) throw Error('Rate axis not independent');
-    if (plot.lines[3].y.slice(-2).some(rate => rate !== 1)) throw Error('Zero denominator is not 100%');
-    if (JSON.stringify(plot.categoryarray.slice(-7)) !== JSON.stringify(['M9','M10','M11','W44','W45','W46','W47'])) throw Error('Three-month/four-week axis changed');
+    if (plot.lines[1].y.slice(-2).some(rate => rate !== 1)) throw Error('Zero denominator is not 100%');
+    if (JSON.stringify(plot.categoryarray) !== JSON.stringify(['M7','M8','M9','M10','M11','W44','W45','W46','W47'])) throw Error('Expected all five months and four weeks without the year');
     await plots.first().locator('.bartext').getByText('100', { exact: true }).waitFor();
     await plots.first().locator('.textpoint').getByText('90.00%', { exact: true }).first().waitFor();
     await plots.first().locator('.annotation-text').getByText('0', { exact: true }).first().waitFor();
@@ -87,7 +87,22 @@ const fs = require('node:fs');
     const countAxis = await activeProductPlot.evaluate(node => ({
       range: node._fullLayout.yaxis.range, step: node._fullLayout.yaxis.dtick,
     }));
-    if (countAxis.range[0] !== 0 || countAxis.range[1] !== 70 || countAxis.step !== 10) throw Error('Expected a 10-count tick above the 60-count bar');
+    if (countAxis.range[0] !== 0 || countAxis.range[1] !== 90 || countAxis.step !== 10) throw Error('Expected clearance under the descending monthly line for 60 projects');
+    await productPanel.getByRole('tab', { name: /Z571/ }).click();
+    await activeProductPlot.locator('.textpoint').getByText('85.37%', { exact: true }).waitFor();
+    const productPeriods = await activeProductPlot.evaluate(node => node.layout.xaxis.categoryarray);
+    if (productPeriods.length !== 7 || productPeriods[0] !== 'M5') throw Error('Wrong Z571 start month');
+    const gaps = await activeProductPlot.evaluate(node => {
+      const markers = [...node.querySelectorAll('.scatterlayer .points .point')];
+      return [...node.querySelectorAll('.barlayer .point')].filter(bar => bar.textContent === '82').map(bar => {
+        const box = bar.querySelector('path').getBoundingClientRect();
+        const marker = markers.map(point => point.getBoundingClientRect())
+          .find(point => Math.abs(point.x + point.width / 2 - box.x - box.width / 2) < 2);
+        return box.top - marker.bottom;
+      });
+    });
+    if (gaps.length !== 1 || gaps.some(gap => gap < 10)) throw Error('Z571 bar overlaps rate marker');
+    console.log('Z571 marker clearance in pixels', gaps);
     await text('CPK calls: 1');
     await text('Page runs: 1');
     const details = filterPanel('cpk').getByTestId('stExpander').filter({ hasText: '监控参数与统计口径' });
@@ -141,7 +156,7 @@ const fs = require('node:fs');
     if (errors.length) throw Error(errors.join('\n'));
     fs.writeFileSync(path.join(output, 'browser-result.json'), JSON.stringify({ passed: true, plot, checks: [
       'actual history page', 'query gate', 'CPM available in ordinary mode', 'collapsed filters', 'bar counts and rate line',
-      'four period colors', 'lines split at period boundaries', 'zero count 100%', 'three months/four weeks',
+      'only monthly and weekly series', 'lines split at period boundaries', 'zero count 100%', 'all monitored months/four weeks',
       'fragment isolation and retained sibling result', 'failure safe UI', 'empty data', '1440/768/375 layouts',
       'weekly and monthly project tabs and period methods', 'wheel over chart scrolls page without zooming',
       'visible count and rate labels on summary and product charts', 'nested product expander with client-side tabs',

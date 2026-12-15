@@ -237,8 +237,8 @@ def test_corrupt_shop_sheet_is_unavailable_without_a_query_fallback(tmp_path):
 
 
 def test_station_decisions_change_report_matrix_and_api_without_republication(tmp_path, monkeypatch):
-    from api.anomaly.composition import build_service
-    from api.anomaly.schemas import AnomalyQuery
+    from src.alert_domain.infrastructure.adapters.public_events import PublishedEventReader
+    from src.alert_domain.core.shared.events import PublicEventFilter
     from app.sections.shared.alert_results import read_alert_result
     from src.indicator_domain import composition
     from src.indicator_domain.application.qtime.decoration_service import build_qtime_decoration_workbook
@@ -280,7 +280,7 @@ def test_station_decisions_change_report_matrix_and_api_without_republication(tm
 
     def check(state):
         assert read_alert_result("qtime_sheet_oos", "M678", AS_OF, shops=("ARRAY",))["state"] == state
-        api = build_service()._source_reader(AnomalyQuery(product="M678", sub_domain="Q-Time", event_type="OOS"),
+        api = PublishedEventReader()(PublicEventFilter(product="M678", sub_domain="Q-Time", event_type="OOS"),
                                              AS_OF, ("ARRAY",))
         assert api["state"] == state and api["release_evidence"]
         assert api["records"].lot_id.tolist() == (["LAST"] if state == "alert" else [])

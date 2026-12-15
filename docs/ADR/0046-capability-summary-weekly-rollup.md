@@ -8,7 +8,7 @@
 
 ## 2026-12-15 变更
 
-下文保留原始决定。现行查询按产品保存周度参数，用项目并集计算月、季、年，历史缺少明细时采用最大周估算。仅计入仍符合预警条件的释放记录。具体判定、迁移和展示见[现行汇总规则](../../references/domain/inline_domain/monitor/rules-cpk-summary-workbook.md)。
+下文保留原始决定。现行查询按产品保存周度参数，月内用项目并集去重，历史月份缺少明细时采用最大周估算。取消季度汇总，年度按月累加各项计数后计算达标率。仅计入仍符合预警条件的释放记录。具体判定、迁移和展示见[现行汇总规则](../../references/domain/inline_domain/monitor/rules-cpk-summary-workbook.md)。
 
 ## 决定
 

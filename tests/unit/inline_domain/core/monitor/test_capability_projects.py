@@ -3,10 +3,10 @@
 import pandas as pd
 import pytest
 
-from src.inline_domain.core.monitor.capability_projects import (
+from src.alert_domain.core.capability.capability_projects import (
     EXACT, ESTIMATE, MINIMUM, encode_projects, project_rollup,
 )
-from src.inline_domain.core.monitor.capability_trend import normalize_capability_history
+from src.alert_domain.core.capability.capability_trend import normalize_capability_history
 
 
 def weekly(populations):
@@ -29,7 +29,7 @@ def alert(week, name, flag=False, status="预警"):
 A, B, C = [("ARRAY", "1", name) for name in "ABC"]
 
 
-def test_exact_union_crosses_months_and_quarters_and_reports_each_parameter():
+def test_union_within_month_then_add_counts_across_months():
     rows = weekly({"2026-W38": [A, B], "2026-W39": [A, C],
                    "2026-W40": [C, ("OLED", "1", "A"), ("ARRAY", "2", "A")]})
     events = pd.DataFrame([alert("2026-W38", "A"), alert("2026-W39", "A"),
@@ -37,10 +37,11 @@ def test_exact_union_crosses_months_and_quarters_and_reports_each_parameter():
     result, details = project_rollup(rows, events, metric="cpk", as_of="2026-10-05", public=True)
     result = result.set_index("时间标签")
     assert result.loc["2026-09", ["CPK总项目数", "预警项目数"]].tolist() == [3, 1]
-    assert result.loc["2026-Q3", "达标项目数"] == 2
-    assert result.loc["2026-Q4", "预警项目数"] == 1
-    assert result.loc["2026", ["CPK总项目数", "预警项目数", "Cpk≥1.33达标率"]].tolist() == [5, 2, .6]
-    assert result["统计口径"].eq(EXACT).all()
+    assert not result["周期类型"].eq("季度").any()
+    assert result.loc["2026-10", "预警项目数"] == 1
+    assert result.loc["2026", ["CPK总项目数", "预警项目数", "Cpk≥1.33达标率"]].tolist() == [6, 2, 4 / 6]
+    assert result.loc["2026", "统计口径"] == "月度累加"
+    assert result.drop("2026")["统计口径"].eq(EXACT).all()
     assert len(details) == 7 and details["周判定"].eq("预警").sum() == 3
 
 
@@ -56,7 +57,9 @@ def test_historical_max_floor_and_mixed_period_dedup_are_idempotent():
     assert result.loc["2026-08", ["CPK总项目数", "达标项目数", "统计口径"]].tolist() == [2, 0, MINIMUM]
     assert result.loc["2026-09", ["CPK总项目数", "预警项目数"]].tolist() == [6, 1]
     assert result.loc["2026-10", ["CPK总项目数", "统计口径"]].tolist() == [3, EXACT]
-    assert result.loc["2026", ["CPK总项目数", "预警项目数", "统计口径"]].tolist() == [6, 2, ESTIMATE]
+    assert result.loc["2026-09", "统计口径"] == ESTIMATE
+    assert result.loc["2026", ["CPK总项目数", "预警项目数", "统计口径"]].tolist() == [11, 4, "月度累加（含估算）"]
+    assert result.loc["2026", "Cpk≥1.33达标率"] == 7 / 11
 
 
 def test_public_delete_only_removes_one_week_and_unknown_keys_fail():

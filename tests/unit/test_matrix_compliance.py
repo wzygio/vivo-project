@@ -124,7 +124,7 @@ def test_admin_alias_can_hide_and_restore_a_matrix_cell(tmp_path, monkeypatch):
     monkeypatch.setattr(manager, "CONFIG_PATH", path)
     monkeypatch.setattr(ConfigLoader, "get_enabled_products", lambda: ["P1"])
     app = AppTest.from_string(
-        "from app.sections.inline_domain.monitor.matrix_decision_admin import render_matrix_decision_admin\n"
+        "from app.sections.alert_domain.matrix.matrix_decision_admin import render_matrix_decision_admin\n"
         "render_matrix_decision_admin()"
     ).run()
     assert not app.selectbox and not path.exists()

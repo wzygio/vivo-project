@@ -4,9 +4,9 @@ import pandas as pd
 import pytest
 from openpyxl import load_workbook
 
-from src.inline_domain.core.monitor.capability_trend import normalize_capability_history
-from src.inline_domain.infrastructure.monitor.capability_summary_store import CapabilitySummaryStore
-from src.inline_domain.infrastructure.monitor.summary_workbook_store import MonitorSummaryWorkbookError
+from src.alert_domain.core.capability.capability_trend import normalize_capability_history
+from src.alert_domain.infrastructure.capability.capability_summary_store import CapabilitySummaryStore
+from src.alert_domain.infrastructure.history.summary_workbook_store import MonitorSummaryWorkbookError
 from src.shared_kernel.utils.excel_tools import WorkbookWriteResult
 
 
@@ -67,7 +67,7 @@ def test_refreshes_week_and_owning_month_without_rewriting_other_products(tmp_pa
 
 
 def test_write_failure_is_explicit_and_preserves_original_bytes(tmp_path, monkeypatch):
-    from src.inline_domain.infrastructure.monitor import capability_summary_store as module
+    from src.alert_domain.infrastructure.capability import capability_summary_store as module
 
     path = tmp_path / "history.xlsx"
     store = CapabilitySummaryStore(path)

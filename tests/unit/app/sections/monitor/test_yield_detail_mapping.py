@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from app.sections.inline_domain.monitor import alert_matrix_detail
+from app.sections.alert_domain.matrix import alert_matrix_detail
 from yield_domain.application.yield_service import YieldAnalysisService
 from app.sections.shared import alert_results
 
@@ -107,7 +107,7 @@ def test_yield_loader_loads_complete_readonly_chart_inputs(yield_sources, mode) 
 
 def _render_cached_trend_detail() -> None:
     import streamlit as st
-    from app.sections.inline_domain.monitor.alert_matrix_detail import _render_yield_detail
+    from app.sections.alert_domain.matrix.alert_matrix_detail import _render_yield_detail
 
     _render_yield_detail(
         st.session_state["bundle"], prod_code="Z517", week_label="2026-W37",

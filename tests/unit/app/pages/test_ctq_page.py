@@ -1,4 +1,4 @@
-from app.components import indicator_cache
+from src.shared_kernel.infrastructure import indicator_cache
 from contextlib import nullcontext
 from pathlib import Path
 import runpy

@@ -17,7 +17,7 @@ for import_path in (REPO_ROOT, REPO_ROOT / "src"):
     if str(import_path) not in sys.path:
         sys.path.insert(0, str(import_path))
 
-from app.sections.inline_domain.monitor.alert_matrix_snapshot import DailyMatrixSnapshot
+from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import DailyMatrixSnapshot
 
 def main(
     argv: Sequence[str] | None = None,
@@ -44,10 +44,10 @@ def main(
     log_path.write_text(json.dumps(status), encoding="utf-8")
     try:
         if loader is None:
-            from app.sections.inline_domain.monitor.alert_matrix_cache import get_cached_alert_matrix
+            from src.alert_domain.composition import query_alert_matrix
             from src.shared_kernel.config import ConfigLoader
 
-            loader = get_cached_alert_matrix
+            loader = query_alert_matrix
             decision_path = decision_path or ConfigLoader.get_compliance_config_path()
         options = {"reference_date": reference_date or date.today(), "reuse_snapshot": False}
         if products is not None:

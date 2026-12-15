@@ -9,9 +9,8 @@ import pandas as pd
 from src.inline_domain.core.monitor.cpk_latest import (
     capability_week_window, select_capability_alert_records,
 )
-from src.inline_domain.core.monitor.cpk_summary import capability_summary_columns
 from src.inline_domain.core.shared.date_exclusion import InlineDateExclusion
-from src.inline_domain.core.spc.cpk_decoration import CAPABILITY_ALERT_MIN_SPAN_HOURS
+from src.inline_domain.core.spc.cpk_decoration import CAPABILITY_ALERT_MIN_SPAN_HOURS, capability_corrected_column
 
 
 class CapabilityReader(Protocol):
@@ -24,7 +23,7 @@ class CapabilityAlertQuery:
     def __init__(self, reader: CapabilityReader, *, metric: str = "cpk",
                  date_exclusion: InlineDateExclusion | None = None,
                  min_span_hours: float = CAPABILITY_ALERT_MIN_SPAN_HOURS) -> None:
-        capability_summary_columns(metric)
+        capability_corrected_column(metric)
         self._reader = reader
         self._metric = metric
         self._date_exclusion = date_exclusion

@@ -1,11 +1,11 @@
 import pandas as pd
 
-from src.inline_domain.application.monitor.cpk_workbook_service import CpkWorkbookMonitorService
-from src.inline_domain.core.monitor.cpk_summary import normalize_cpk_records
+from src.alert_domain.application.capability.cpk_workbook_service import CpkWorkbookMonitorService
+from src.alert_domain.core.capability.cpk_summary import normalize_cpk_records
 
 
 def test_factory_selection_changes_detail_only_and_excluded_summary_is_shown_as_zero(tmp_path, monkeypatch):
-    from src.inline_domain.infrastructure.monitor.cpk_summary_workbook_store import CpkSummaryWorkbookStore
+    from src.alert_domain.infrastructure.capability.cpk_summary_workbook_store import CpkSummaryWorkbookStore
     from src.inline_domain.core.monitor.cpk_latest import normalize_latest_cpk
     from src.shared_kernel.config import ConfigLoader
 
@@ -32,7 +32,7 @@ def test_factory_selection_changes_detail_only_and_excluded_summary_is_shown_as_
 
 
 def test_summary_counts_all_factories_and_exclusion_preserves_existing_year_quarter_month(tmp_path, monkeypatch):
-    from src.inline_domain.infrastructure.monitor.cpk_summary_workbook_store import CpkSummaryWorkbookStore
+    from src.alert_domain.infrastructure.capability.cpk_summary_workbook_store import CpkSummaryWorkbookStore
     from src.inline_domain.core.monitor.cpk_latest import normalize_latest_cpk
     from src.shared_kernel.config import ConfigLoader
 
@@ -66,7 +66,7 @@ def test_summary_counts_all_factories_and_exclusion_preserves_existing_year_quar
     view = service.build_dashboard(products=["M626"], factories=[], end_date="2026-10-09")
     assert view.summary_df.W40.tolist() == [0, 0, 0, "100.00%"]
     assert view.summary_df.M10.tolist() == [10, 8, 2, "80.00%"]
-    assert view.summary_df.Q4.tolist() == [10, 8, 2, "80.00%"]
+    assert "Q4" not in view.summary_df
     assert view.summary_df.Y26.tolist() == [10, 8, 2, "80.00%"]
     assert view.detail_df.empty
     preserved = before.loc[before["时间标签"].ne("2026-W40")].reset_index(drop=True)
@@ -90,7 +90,7 @@ def test_reads_maintained_year_without_raw_analysis_or_writing():
     assert result.detail_df.empty
     assert result.summary_df.Y26.iloc[0] == 100
     assert result.summary_df.Y26.iloc[3] == "80.00%"
-    assert result.summary_df.Q3.iloc[0] == "—"
+    assert "Q3" not in result.summary_df
 
 
 def test_missing_selected_product_does_not_show_partial_total():

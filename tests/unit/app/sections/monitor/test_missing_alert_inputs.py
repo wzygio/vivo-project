@@ -5,8 +5,8 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from app.sections.inline_domain.monitor import alert_matrix_cache as cache
-from app.sections.inline_domain.monitor import alert_matrix_service as matrix
+from app.sections.alert_domain.matrix import alert_matrix_cache as cache
+from src.alert_domain.application.matrix import alert_matrix_service as matrix
 from src.shared_kernel.config import ConfigLoader
 
 
@@ -66,8 +66,8 @@ def test_all_matrix_indicators_with_absent_inputs_render_green(isolated_resource
 
     app = AppTest.from_string('''
 import streamlit as st
-from app.sections.inline_domain.monitor.alert_matrix import render_alert_matrix_section
-from app.sections.inline_domain.monitor.alert_matrix_detail import render_alert_matrix_detail
+from app.sections.alert_domain.matrix.alert_matrix import render_alert_matrix_section
+from app.sections.alert_domain.matrix.alert_matrix_detail import render_alert_matrix_detail
 payload = st.session_state["payload"]
 render_alert_matrix_section(payload, filter_selection=("ALL", ["Z622"], ["ARRAY", "OLED", "TP"]))
 render_alert_matrix_detail(payload)
