@@ -20,7 +20,7 @@ API_KEY=
 
 ## 选择输入方式
 
-**已有 ID**　传入一种或两种 ID，可重复传入。保留前导零，勿按长度猜测对象类型。此路径只调用 `POST /api/v1/quality-traces/query`，无需入库权限。产品未知时省略 `--product`，每批一次提交给服务端，在获授权的启用产品中查询。已知产品可用 `--product Z517` 限定。
+**已有 ID**　传入一种或两种 ID，可重复传入。保留前导零，勿按长度猜测对象类型。此路径只调用 `POST /api/v1/quality-traces/query`，无需入库权限。产品未知时省略 `--product`，每批一次提交给服务端，查询全部启用产品。已知产品可用 `--product Z517` 限定。
 
 ```powershell
 python -X utf8 scripts/query.py --lot-id L3Z66900T --sheet-id L3Z66900T19 --sheet-id L3Z66900T20
@@ -38,13 +38,13 @@ python -X utf8 scripts/query.py --from-yield --product Z517 --start-date 2026-11
 
 ## 选择追溯范围
 
-两种输入方式默认查询全部适用且已授权的项目和模块。筛选只作用于统一追溯 API。用 `--section id_history` 限定 ID 超规，`--section trend_history` 限定趋势与批次关联，`--section both` 恢复默认。用 `--module` 指定一个模块，重复使用可多选。
+统一追溯只校验 API Key，默认查询全部适用的项目和模块。筛选只作用于统一追溯 API。用 `--section id_history` 限定 ID 超规，`--section trend_history` 限定趋势与批次关联，`--section both` 恢复默认。用 `--module` 指定一个模块，重复使用可多选。
 
 | 模块 | 适用项目 |
 | --- | --- |
 | `SPC`、`AOI_TT`、`AOI_RS` | ID 超规、趋势与批次关联 |
 | `Q-Time` | 仅 ID 超规，需 Lot |
-| `IQC_LIFETIME`、`IQC_MATERIAL` | 仅趋势与批次关联，需相应 IQC 和 OLED 权限 |
+| `IQC_LIFETIME`、`IQC_MATERIAL` | 仅趋势与批次关联，按 OLED 蒸镀批次核对 |
 
 ```powershell
 python -X utf8 scripts/query.py --lot-id L3Z66900T --module Q-Time

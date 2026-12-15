@@ -23,6 +23,7 @@ from src.inline_domain.composition import build_aoi_rs_repository
 from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
 from app.sections.inline_domain.shared.weekly_ppt_template import load_weekly_ppt_template as _load_template
 from src.shared_kernel.config import ConfigLoader
+from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
 logger = logging.getLogger(__name__)
 PRODUCT_SELECTION_KEY = "aoi_rs_weekly_ppt_products"
@@ -65,7 +66,8 @@ def _selection(key: str, options: list[str], default: list[str]) -> None:
 
 
 def render_aoi_rs_weekly_export(
-    *, current_product: str, start_date: date, end_date: date, db_manager,
+    *, start_date: date, end_date: date, db_manager=None, current_product: str | None = None,
+    db_manager_factory: Callable[[], DatabaseManager] | None = None,
     step_desc_map: dict[str, str] | None = None,
 ) -> None:
     enabled = ConfigLoader.get_enabled_products()
@@ -108,11 +110,13 @@ def render_aoi_rs_weekly_export(
                 if any(p not in ConfigLoader.get_enabled_products() for p in products):
                     raise ValueError("Enabled product scope changed")
 
+                manager = db_manager_factory() if db_manager_factory else db_manager
+
                 def load_report(product: str) -> AoiRsReportViewModel:
                     query = AoiRsQueryConfig(prod_code=product, start_date=start_date.isoformat(),
                                              end_date=end_date.isoformat())
                     return AoiRsReportService.get_aoi_rs_report_data(
-                        _data_port=build_aoi_rs_repository(db_manager, product),
+                        _data_port=build_aoi_rs_repository(manager, product),
                         query_config_json=query.model_dump_json(),
                         snapshot_signature=build_indicator_product_cache_signature(
                             "aoi_rs_report_v1", product, ("aoi_rs_oos",)),
@@ -159,13 +163,9 @@ def render_aoi_rs_weekly_export(
 
 @st.fragment
 def render_aoi_rs_weekly_export_interaction(
-    *, start_date: date, end_date: date, db_manager,
-    current_product: str,
-    step_desc_map: dict[str, str] | None = None,
+    *, start_date: date, end_date: date, db_manager_factory: Callable[[], DatabaseManager],
 ) -> None:
     """Isolate export controls from unrelated report loading and other exports."""
     render_aoi_rs_weekly_export(
-        start_date=start_date, end_date=end_date, db_manager=db_manager,
-        current_product=current_product,
-        step_desc_map=step_desc_map,
+        start_date=start_date, end_date=end_date, db_manager_factory=db_manager_factory,
     )

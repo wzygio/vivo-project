@@ -189,7 +189,7 @@ def render_parts_table(df: pd.DataFrame):
         ),
         "测量时间": st.column_config.TextColumn(
             "测量时间",
-            help="最近一次数据采集时间",
+            help="设备采集或寿命计算对应的日期",
         ),
     }
 
@@ -242,7 +242,7 @@ def render_parts_table_selectable(df: pd.DataFrame) -> dict:
         ),
         "测量时间": st.column_config.TextColumn(
             "测量时间",
-            help="最近一次数据采集时间",
+            help="设备采集或寿命计算对应的日期",
         ),
     }
 

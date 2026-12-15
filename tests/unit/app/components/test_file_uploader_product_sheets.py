@@ -24,6 +24,7 @@ def test_upload_refresh_is_product_scoped_and_shared_mapping_covers_other_produc
     _refresh_uploaded_config(config, "yield_modifier_config")
     assert not invalidations
     assert resets[-1]["product_cache_scope"] == "Z553"
+    assert resets[-1]["update_session_product"] is False
     _refresh_uploaded_config(config, "mapping_config")
     assert [call["product_code"] for call in invalidations] == ["M678"]
     assert "yield_report_source" in resets[-1]["product_cache_indicators"]

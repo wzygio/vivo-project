@@ -168,7 +168,7 @@ aoi 模块的对齐（2026-08-14 起）：aoi_tt / aoi_rs 各有修饰工作簿
 （`resources/inline_domain/aoi_tt/aoi_tt_oos_decoration.xlsx` /
 `resources/inline_domain/aoi_rs/aoi_rs_oos_decoration.xlsx`，每产品一个 sheet），默认行为 = 自动截断
 （向后兼容），用户可置 flag=False 释放真实值或 Delete 删除；
-aoi_rs 工作簿以 `chart_kind`（lot/sheet）+ `point_id` 区分两张图的图点。
+两个模块均以 `chart_kind`（lot/sheet）+ `point_id` 区分图点。OOS 和 OOC 的唯一决定来源是产品明细行的 `flag`。由 [AOI 明细合并](../../../../src/inline_domain/core/shared/aoi_ledger.py)保留历史决定，[刷新回执](../../../../src/inline_domain/infrastructure/shared/aoi_refresh.py)单独保存技术元数据。见 [AOI 明细页与行内决定](rules-inline-alert-decoration.md#aoi-明细页与行内决定)。
 修饰均在 service 层完成，section 层只消费修饰后数据渲染。
 
 ---

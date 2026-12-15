@@ -160,6 +160,7 @@ def test_parts_tables_never_expose_parameter_columns(monkeypatch) -> None:
         "使用进度": [73.17],
         "预警状态": ["正常"],
         "测量时间": ["2026-07-15 08:30:00"],
+        "时间类型": ["实测"],
     })
 
     parts_dashboard.render_parts_table(report_df)
@@ -175,6 +176,7 @@ def test_parts_tables_never_expose_parameter_columns(monkeypatch) -> None:
     for frame in captured_frames:
         assert set(frame.columns) == set(parts_dashboard.PARTS_TABLE_COLUMN_ORDER)
         assert frame["测量值"].tolist() == [30000.0]
+        assert "时间类型" not in frame.columns
     assert report_df["原始测量值"].tolist() == [45000.0]
     assert report_df["数据修饰"].tolist() == ["超规修饰"]
 

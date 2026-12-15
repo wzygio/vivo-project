@@ -55,7 +55,7 @@ def tables(result):
             for key, indexes in values.items():
                 hits = found.get((product, kind, key), {})
                 if not hits:
-                    identities.append(('全部授权产品' if product == '*' else product, kind.title(), key, '—', refs(indexes)))
+                    identities.append(('全部启用产品' if product == '*' else product, kind.title(), key, '—', refs(indexes)))
                 for name, factors in hits.items():
                     identities.append((name, kind.title(), key, ', '.join(sorted(factors)), refs(indexes)))
     for i, trace in enumerate(result.get('traces', []), 1):
@@ -126,7 +126,7 @@ class Window:
         self.manual = ttk.Frame(left)
         self.lots = self.id_box('Lot ID')
         self.sheets = self.id_box('Sheet ID')
-        ttk.Label(self.manual, text='产品留空查询全部授权产品。\nID 用空格、逗号或换行分隔。\n9 位 Lot 可匹配 11 位批号的前 9 位。',
+        ttk.Label(self.manual, text='产品留空查询全部启用产品。\nID 用空格、逗号或换行分隔。\n9 位 Lot 可匹配 11 位批号的前 9 位。',
                   foreground='#466070').pack(pady=10, anchor='w')
         self.submit = ttk.Button(left, text='查询历史', command=self.search)
         self.submit.pack(fill='x', pady=6)
@@ -134,7 +134,7 @@ class Window:
         self.save.pack(fill='x')
         right = ttk.Frame(root, padding=(0, 18, 18, 18))
         right.pack(side='right', fill='both', expand=True)
-        options = ttk.LabelFrame(right, text='追溯模块（默认查询全部适用且获授权的模块）', padding=6)
+        options = ttk.LabelFrame(right, text='追溯模块（默认查询全部适用模块）', padding=6)
         options.pack(fill='x', pady=(0, 10))
         self.modules = {name: tk.BooleanVar(value=True) for name in MODULES}
         self.checks = {}

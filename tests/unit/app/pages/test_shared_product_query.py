@@ -36,7 +36,7 @@ def test_report_reads_and_refreshes_only_its_submitted_product(monkeypatch, page
     monkeypatch.setattr(db_handler.DatabaseManager, "__new__", db)
     monkeypatch.setattr(AppSetup, "initialize_app", lambda: None)
     monkeypatch.setattr(SessionManager, "get_active_config", config)
-    monkeypatch.setattr(ConfigLoader, "get_enabled_products", lambda: ["M626", "Z622"])
+    monkeypatch.setattr(ConfigLoader, "get_enabled_products", lambda **_: ["M626", "Z622"])
     monkeypatch.setattr(ConfigLoader, "get_manual_refresh_days", lambda: 19)
     monkeypatch.setattr(page_header, "perform_hard_reset",
                         lambda _funcs, product, _indicators, **kw: resets.append(product))
@@ -50,7 +50,12 @@ def test_report_reads_and_refreshes_only_its_submitted_product(monkeypatch, page
     config.assert_not_called()
     db.assert_not_called()
     assert not app.exception
-    independent_exports = {"SPC监控报表": ["生成点位明细"], "AOI_TT监控报表": ["生成报告"]}
+    independent_exports = {
+        "SPC监控报表": ["生成点位明细"],
+        "AOI_RS监控报表": ["生成报告", "生成上周报告（PPT）"],
+        "AOI_TT监控报表": ["生成报告", "生成上周报告（PPT）"],
+        "入库不良率分析看板": ["生成上周报告（PPT）"],
+    }
     expected = ["查询", *independent_exports.get(page, [])]
     assert [button.label for button in app.button if not button.disabled] == expected
     assert len([button for button in app.button if button.disabled]) == 2

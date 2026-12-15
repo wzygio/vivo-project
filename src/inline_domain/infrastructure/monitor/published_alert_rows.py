@@ -6,6 +6,7 @@ import os
 import pandas as pd
 
 from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_identity
+from src.inline_domain.core.shared.aoi_ledger import current_aoi_detail
 from src.inline_domain.core.shared.oos_decoration import get_decision_sheet_name
 from src.inline_domain.core.spc.cpk_decoration import CPK_KEY_COLUMNS
 from src.inline_domain.infrastructure.shared.alert_decisions import decision_rows
@@ -36,6 +37,8 @@ def release_controls(sheets, product, scope, event):
     detail = sheets[sheet]
     if scope == "aoi_tt":
         detail = normalize_tt_identity(detail)
+    if scope in {"aoi_rs", "aoi_tt"}:
+        detail = current_aoi_detail(detail)
     if "flag" not in detail and "Flag" in detail:
         detail = detail.rename(columns={"Flag": "flag"})
     keys = CPK_KEY_COLUMNS if capability else list(OosHistoryStore.contract_for(scope).key_columns)
@@ -48,7 +51,7 @@ def release_controls(sheets, product, scope, event):
         return keys, pd.DataFrame(columns=[*keys, "flag"])
     if not detail["prod_code"].astype(str).str.strip().eq(product).all():
         raise ValueError("Invalid release ledger product")
-    if capability or get_decision_sheet_name(product) not in sheets:
+    if capability or scope in {"aoi_rs", "aoi_tt"} or get_decision_sheet_name(product) not in sheets:
         return keys, detail[[*keys, "flag"]]
     decisions = decision_rows(sheets, product, keys, True)
     current = pd.MultiIndex.from_frame(detail[keys].astype(str))

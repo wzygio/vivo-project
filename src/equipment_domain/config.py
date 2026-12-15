@@ -100,7 +100,8 @@ def get_equipment_runtime_config() -> EquipmentRuntimeConfig:
             reset_ratio_range=tuple(
                 float(value) for value in fabrication["reset_ratio_range"]
             ),
-            snapshot_ttl_hours=snapshot_ttl_hours,
+            growth_period_hours=fabrication["growth_period_hours"],
+            max_age_days=measurement_max_age_days,
         ),
         cvd_baseline_date=cvd_baseline_date,
     )

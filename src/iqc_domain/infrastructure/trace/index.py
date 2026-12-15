@@ -29,11 +29,29 @@ def index_path(product):
 
 def publish(path: Path, product, glasses, materials):
     index = build_index(product, glasses, materials)
+    return _save(path, index)
+
+
+def publish_batches(path: Path, product, mapping, start, end):
+    """Only replace an automatic index. A maintained CSV release owns its product."""
+    glasses = ({"product": product, "glass_id": glass, "batch": batch} for glass, batch in mapping.items())
+    index = build_index(product, glasses, ())
+    index.update(source="spot_glass_batch_info", start=start.isoformat(), end=end.isoformat())
+    return _save(path, index)
+
+
+def _save(path, index):
     raw = json.dumps(index, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     if not index["glasses"] or len(raw) > MAX_BYTES:
         raise ValueError("Invalid index size")
     path.parent.mkdir(parents=True, exist_ok=True)
     with publication_lock(path):
+        if index.get("source") and path.exists():
+            current = read_index(path, index["product"])
+            if current.get("source") != index["source"] or current["materials"]:
+                return None
+            if current["end"] > index["end"]:
+                raise ValueError("Cannot replace a newer Glass publication")
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
             tmp = Path(stream.name)
         try:

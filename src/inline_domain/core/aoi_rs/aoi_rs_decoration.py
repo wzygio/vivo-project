@@ -7,6 +7,7 @@
 - By Lot 与 By Sheet 两张图规格来源不同（LOT_RATIO vs SHEET_ID/GLASS_ID），
   工作簿以 ``chart_kind`` 列区分图口径，``point_id`` 在 lot 图取 lot_id、
   sheet 图取 sheet_id；
+- 仅产品明细页的 flag 生效。新键初始化一次，已有键保留人工决定，历史行不参与本次图表。
 - 无工作簿 / 缺产品 sheet 时按空修饰语义处理 —— 全部超规点默认截断，
   与引入工作簿前的 clip_over_spec_column 行为一致（向后兼容）。
 - 配置命中的参数豁免自动截断并保留真实值，Delete 仍优先。
@@ -20,6 +21,7 @@ from collections.abc import Iterable
 import pandas as pd
 
 from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
+from src.inline_domain.core.shared.aoi_ledger import current_aoi_detail
 
 from src.inline_domain.core.aoi_rs.aoi_rs_calculator import attach_spec_values
 from src.inline_domain.core.shared.auto_decoration import apply_tri_state_decoration
@@ -138,6 +140,7 @@ def apply_aoi_rs_decoration(
     exempt_param_name_contains: Iterable[str] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Apply already-loaded tri-state decisions to both AOI-RS chart frames."""
+    decoration_df = current_aoi_detail(decoration_df)
     lot_decorated = _apply_chart_decoration(
         lot_points_df,
         spec_df,

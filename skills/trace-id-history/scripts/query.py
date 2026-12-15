@@ -80,12 +80,12 @@ def run(*, product=None, lots=(), sheets=(), from_yield=False, section='both',
 
 def main():
     parser = argparse.ArgumentParser(description='按 Lot、Sheet 或入库超规 ID 查询超规和趋势历史')
-    parser.add_argument('--product', help='可选，默认查询获授权的全部启用产品')
+    parser.add_argument('--product', help='可选，默认查询全部启用产品')
     parser.add_argument('--lot-id', dest='lots', action='append', default=[], help='手动查询，可重复')
     parser.add_argument('--sheet-id', dest='sheets', action='append', default=[], help='手动查询，可重复')
     parser.add_argument('--section', choices=SECTIONS, default='both', help='默认合查所有适用项目')
     parser.add_argument('--module', dest='modules', choices=MODULES, action='append',
-                        help='指定追溯模块，可重复。默认查询所有适用且获授权的模块')
+                        help='指定追溯模块，可重复。默认查询所有适用模块')
     parser.add_argument('--format', choices=('markdown', 'json'), default='markdown')
     source = parser.add_argument_group('可选入库来源')
     source.add_argument('--from-yield', action='store_true', help='通过入库追溯 API 获取目标 ID')

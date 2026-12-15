@@ -295,7 +295,8 @@ def test_default_per_client_limit_enforces_sixty_requests_per_minute(environment
     assert len(environment.service.calls) == 60
 
 
-@pytest.mark.parametrize("missing", [ENDPOINT, "/api/v1/yield-traces", "/api/v1/quality-traces/query"])
+@pytest.mark.parametrize("missing", [ENDPOINT, "/api/v1/yield-traces", "/api/v1/quality-traces/query",
+                                     "/api/v1/quality-traces/concentration"])
 def test_readiness_requires_all_query_routes(environment, missing):
     app = environment.app
     app.router.routes[:] = [route for route in app.routes if route.path != missing]

@@ -479,9 +479,9 @@ def _over_spec_port() -> type:
 
 
 def _write_aoi_tt_workbook(resources: Path, rows: list[dict]) -> Path:
-    """把人工决策写入决策台账 sheet（AOI 的决策唯一来源是 <产品>__flags）。"""
+    """产品明细页的 flag 是唯一决策来源。"""
     path = resources / "aoi_tt_oos_decoration.xlsx"
-    pd.DataFrame(rows).to_excel(path, sheet_name="M678__flags", index=False, engine="openpyxl")
+    pd.DataFrame(rows).to_excel(path, sheet_name="M678", index=False, engine="openpyxl")
     return path
 
 

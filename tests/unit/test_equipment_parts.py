@@ -278,6 +278,7 @@ equipment:
     warning_threshold: 85
     over_threshold: 110
   fabrication:
+    growth_period_hours: 8
     random_seed: 7
     initial_value_ratio_range: [0.0, 1.0]
     initial_lookback_days: 2
@@ -297,7 +298,7 @@ equipment:
 
         runtime = get_equipment_runtime_config()
         assert runtime.snapshot_ttl_hours == 12
-        assert runtime.fabrication_policy.snapshot_ttl_hours == 12
+        assert runtime.fabrication_policy.growth_period_hours == 8
         assert runtime.fabrication_policy.update_increment_ratio == 0.3
 
 

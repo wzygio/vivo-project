@@ -11,6 +11,9 @@ from typing import Iterable
 import pandas as pd
 
 from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_ledger
+from src.inline_domain.core.shared.aoi_ledger import (
+    aoi_flags, current_aoi_detail, is_aoi_ledger, merge_aoi_flags, reconcile_aoi_detail,
+)
 from src.inline_domain.core.shared.auto_decoration import release_exempt_parameter_flags
 from src.inline_domain.core.shared.alert_ledger_names import ledger_key
 from src.inline_domain.core.shared.oos_decoration import (
@@ -37,6 +40,7 @@ from src.shared_kernel.utils.excel_tools import (
     _read_encrypted_xlsx_via_com,
     list_workbook_sheet_names,
     read_workbook_sheet,
+    read_workbook_sheets,
     replace_workbook_sheets,
 )
 
@@ -45,6 +49,7 @@ from src.inline_domain.application.shared.decoration_ports import (
     AlertLedgerWriteError,
     AlertLedgerPersistOutcome,
 )
+from src.inline_domain.infrastructure.shared.aoi_refresh import read_aoi_refresh, write_aoi_refresh
 from src.inline_domain.infrastructure.shared.date_exclusion import apply_inline_date_exclusion
 
 logger = logging.getLogger(__name__)
@@ -88,6 +93,8 @@ def load_alert_ledger(
         return _empty_decoration_frame() if key_columns is None else pd.DataFrame()
     keys = _resolve_key_columns(key_columns)
     frame = _normalize_key_columns(normalize_tt_ledger(frame, keys), keys)
+    if is_aoi_ledger(keys):
+        frame = current_aoi_detail(frame)
     frame = apply_inline_date_exclusion(
         frame, time_column="start_time" if "start_time" in frame.columns else "sheet_start_time",
     )
@@ -104,11 +111,16 @@ def load_alert_decisions(
     sheet_name: str | None = None,
     key_columns: Iterable[str] | None = None,
 ) -> pd.DataFrame:
-    """Load the user-owned ``<product>__flags`` decision sheet."""
+    """Load decisions from the product detail for AOI, or the dedicated SPC/CTQ ledger."""
     keys = _resolve_key_columns(key_columns)
     path = get_alert_ledger_path(product_dir, file_name)
     if not path.exists():
         return _empty_decisions_frame(keys)
+    if is_aoi_ledger(keys):
+        try:
+            return aoi_flags(read_workbook_sheet(path, sheet_name or "Sheet1", preserve_text=True), keys)
+        except Exception as exc:
+            raise AlertLedgerReadError(f"Unable to read AOI detail [{sheet_name}]: {path}") from exc
     decision_sheet = get_decision_sheet_name(sheet_name)
     names = list_workbook_sheet_names(path)
     if names is None:
@@ -141,10 +153,17 @@ def load_refresh_meta(
     if not path.exists():
         return None
     try:
-        frame = read_workbook_sheet(path, REFRESH_META_SHEET_NAME)
+        if scope in {"aoi_rs", "aoi_tt"}:
+            frame = read_aoi_refresh(path)
+        else:
+            frame = read_workbook_sheet(path, REFRESH_META_SHEET_NAME)
     except Exception as exc:
         logger.warning("Inline decoration refresh metadata unavailable: %s (%s)", path, exc)
         return None
+    return _refresh_meta(frame, scope, prod_code)
+
+
+def _refresh_meta(frame: pd.DataFrame, scope: str | None, prod_code: str | None) -> dict | None:
     if frame.empty or not {"scope", "prod_code"}.issubset(frame.columns):
         return None
     matched = frame.loc[
@@ -198,8 +217,19 @@ def persist_alert_ledger_outcome(
         sheet = sheet_name or "Sheet1"
         keys = _resolve_key_columns(key_columns)
         decision_sheet = get_decision_sheet_name(sheet)
-        sheet_names = list_workbook_sheet_names(path)
-        decisions = load_alert_decisions(product_dir, file_name, sheet_name, keys)
+        aoi = is_aoi_ledger(keys)
+        if aoi:
+            try:
+                workbook = read_workbook_sheets(path, preserve_text=True)
+            except Exception as exc:
+                raise AlertLedgerReadError(f"Unable to read AOI workbook: {path}") from exc
+            sheet_names = list(workbook)
+            previous = workbook.get(sheet, pd.DataFrame())
+            existing_meta = read_aoi_refresh(path, workbook)
+            obsolete = tuple(name for name in (decision_sheet, REFRESH_META_SHEET_NAME) if name in workbook)
+        else:
+            sheet_names = list_workbook_sheet_names(path)
+            decisions = load_alert_decisions(product_dir, file_name, sheet_name, keys)
         if default_flag is None:
             default_flag = ConfigLoader.get_default_decoration_flag(ledger_key(scope or "spc", alarm_type or "oos"))
         default_rows = merge_detail_with_decoration_flags(
@@ -212,22 +242,29 @@ def persist_alert_ledger_outcome(
         }))
         if scope != "spc":
             default_rows = release_exempt_parameter_flags(default_rows, parameter_column, exemptions)
-        decision_columns = [*keys, DECISION_FLAG_COLUMN]
-        # Import decisions from a pre-ledger detail sheet before initializing new keys.
-        previous = read_workbook_sheet(path, sheet, preserve_text=True) if sheet_names and sheet in sheet_names else pd.DataFrame()
-        previous = normalize_tt_ledger(previous, keys)
-        sources = [decisions]
-        if set(keys).issubset(previous):
-            if DECISION_FLAG_COLUMN not in previous:
-                previous[DECISION_FLAG_COLUMN] = previous.get("Flag", True)
-            sources.append(_normalize_key_columns(previous, keys)[decision_columns].drop_duplicates(keys, keep="last"))
-        sources.append(default_rows[decision_columns])
-        ledger = pd.concat(sources, ignore_index=True).drop_duplicates(keys, keep="first")
-        additions = len(ledger) != len(decisions)
-        decisions = ledger
-        merged = merge_detail_with_decoration_flags(detail_df, decisions, keys)
-        if scope == "spc":
-            merged = release_exempt_parameter_flags(merged, parameter_column, exemptions)
+        if aoi:
+            merged = merge_aoi_flags(default_rows, previous, keys)
+            stored = reconcile_aoi_detail(merged, previous, keys)
+            decisions = aoi_flags(stored, keys)
+            additions = bool(obsolete) or len(stored) != len(previous)
+        else:
+            decision_columns = [*keys, DECISION_FLAG_COLUMN]
+            # Import decisions from a pre-ledger detail sheet before initializing new keys.
+            previous = read_workbook_sheet(path, sheet, preserve_text=True) if sheet_names and sheet in sheet_names else pd.DataFrame()
+            previous = normalize_tt_ledger(previous, keys)
+            sources = [decisions]
+            if set(keys).issubset(previous):
+                if DECISION_FLAG_COLUMN not in previous:
+                    previous[DECISION_FLAG_COLUMN] = previous.get("Flag", True)
+                sources.append(_normalize_key_columns(previous, keys)[decision_columns].drop_duplicates(keys, keep="last"))
+            sources.append(default_rows[decision_columns])
+            ledger = pd.concat(sources, ignore_index=True).drop_duplicates(keys, keep="first")
+            additions = len(ledger) != len(decisions)
+            decisions = ledger
+            merged = merge_detail_with_decoration_flags(detail_df, decisions, keys)
+            if scope == "spc":
+                merged = release_exempt_parameter_flags(merged, parameter_column, exemptions)
+            stored = merged
         detail_signature = hashlib.sha256(
             merged.to_json(orient="split", date_format="iso", index=False).encode("utf-8")
         ).hexdigest()
@@ -235,12 +272,17 @@ def persist_alert_ledger_outcome(
         effective_revision = "" if product_revision is None else str(product_revision)
         effective_signature = decision_signature or compute_decision_signature(decisions, keys)
         if parameter_column is not None:
-            # Exemptions affect the generated product sheet, not the manual __flags ledger.
+            # SPC computes an effective exemption. AOI only applies it to new keys.
             # Config changes must rewrite it even before the detail refresh TTL expires.
             effective_signature = hashlib.sha256(
                 repr((effective_signature, parameter_column, exemptions)).encode("utf-8")
             ).hexdigest()
-        meta = load_refresh_meta(product_dir, file_name, scope, prod_code or sheet) if scope else None
+        meta = None
+        if scope:
+            meta = (
+                _refresh_meta(existing_meta, scope, prod_code or sheet) if aoi
+                else load_refresh_meta(product_dir, file_name, scope, prod_code or sheet)
+            )
         refresh = should_regenerate_detail(
             current_sheet_exists=sheet_names is not None and sheet in sheet_names,
             last_generated_at=meta["last_generated_at"] if meta else None,
@@ -258,8 +300,8 @@ def persist_alert_ledger_outcome(
             # leaving changed result rows hidden behind an unchanged input revision.
             refresh = RefreshDecision(True, "detail_changed")
         if refresh.should_write:
-            sheets: dict[str, pd.DataFrame] = {sheet: merged}
-            if additions or sheet_names is None or decision_sheet not in sheet_names:
+            sheets: dict[str, pd.DataFrame] = {sheet: stored}
+            if not aoi and (additions or sheet_names is None or decision_sheet not in sheet_names):
                 sheets[decision_sheet] = decisions
             if scope is not None:
                 meta_row = build_refresh_meta_row(
@@ -271,13 +313,21 @@ def persist_alert_ledger_outcome(
                     len(merged),
                     detail_signature=detail_signature,
                 )
-                existing_meta = read_workbook_sheet(path, REFRESH_META_SHEET_NAME)
-                sheets[REFRESH_META_SHEET_NAME] = _upsert_refresh_meta_row(existing_meta, meta_row)
-            result = replace_workbook_sheets(path, sheets)
+                if not aoi:
+                    existing_meta = read_workbook_sheet(path, REFRESH_META_SHEET_NAME)
+                    sheets[REFRESH_META_SHEET_NAME] = _upsert_refresh_meta_row(existing_meta, meta_row)
+            result = (
+                replace_workbook_sheets(path, sheets, remove_sheets=obsolete)
+                if aoi and obsolete else replace_workbook_sheets(path, sheets)
+            )
             if not result.written:
                 raise AlertLedgerWriteError(
                     f"Failed to persist Inline alert workbook {path}: {result.error}"
                 )
+            if aoi and scope is not None:
+                write_aoi_refresh(path, _upsert_refresh_meta_row(existing_meta, meta_row))
+            elif aoi and REFRESH_META_SHEET_NAME in obsolete:
+                write_aoi_refresh(path, existing_meta)
         logger.info(
             "Inline decoration refresh: product=%s scope=%s reason=%s write=%s rows=%s",
             prod_code or sheet,

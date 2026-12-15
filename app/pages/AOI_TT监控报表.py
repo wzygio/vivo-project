@@ -101,6 +101,10 @@ render_aoi_tt_pdf_export(
     load_report=lambda product: _load_report(product, DatabaseManager(), default_start_date, default_end_date),
     load_step_desc_map=lambda: get_cached_step_description_map(DatabaseManager()),
 )
+render_aoi_tt_weekly_export(
+    start_date=default_start_date, end_date=default_end_date,
+    db_manager_factory=DatabaseManager,
+)
 if not current_product:
     st.info("如需查看主报表，请选择产品并点击「查询」。")
     st.stop()
@@ -114,14 +118,6 @@ except Exception:
     _render_saved_page_alerts()
     st.error("AOI_TT 报表数据加载失败，请稍后重试。")
     st.stop()
-
-render_aoi_tt_weekly_export(
-    current_product=current_product,
-    start_date=default_start_date,
-    end_date=default_end_date,
-    db_manager=db_manager,
-    step_desc_map=step_desc_map,
-)
 
 try:
     with st.spinner("正在加载 AOI TT 数据..."):

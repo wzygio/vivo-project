@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from datetime import date, timedelta
 import hashlib
 import json
+import logging
 from pathlib import Path
 from typing import Callable, Iterator
 from uuid import uuid4
@@ -143,7 +144,10 @@ def _production_session(product: str, reference_date: date, *,
 
     event.listen(engine, "checkout", _configure_read_only_connection)
     try:
-        yield InlineProductionSession(manager, product, reference_date, sheet_membership_weeks=sheet_membership_weeks)
+        from src.quality_trace_domain.composition import concentration_store
+        yield InlineProductionSession(manager, product, reference_date,
+                                      sheet_membership_weeks=sheet_membership_weeks,
+                                      concentration=concentration_store())
     finally:
         event.remove(engine, "checkout", _configure_read_only_connection)
         engine.dispose()
@@ -152,12 +156,14 @@ def _production_session(product: str, reference_date: date, *,
 class InlineProductionSession:
     """Own one source refresh generation and the report adapters for one product."""
 
-    def __init__(self, manager: object, product: str, reference_date: date, *, sheet_membership_weeks: int = 2):
+    def __init__(self, manager: object, product: str, reference_date: date, *,
+                 sheet_membership_weeks: int = 2, concentration=None):
         from src.inline_domain.core.spc.spc_calculator import get_period_window_start
 
         self.manager, self.product, self.reference = manager, product, reference_date
         self.start = get_period_window_start(reference_date)
         self.sheet_membership_weeks = sheet_membership_weeks
+        self.concentration = concentration
         self.revision = f"inspection:{reference_date.isoformat()}:{uuid4().hex}"
         self._refreshes: dict[str, Exception | None] = {}
         self.phase = "SOURCE_REFRESH"
@@ -287,8 +293,26 @@ class InlineProductionSession:
         from api.inspection.inline_alert_rows import publish_scope
         self.phase = "ALERT_PUBLICATION"
         counts["published_rows"] = publish_scope(self.product, scope, self.reference, self._readback)
+        if self.concentration is not None and scope != "ctq":
+            self._publish_concentration(scope, report)
         return {**counts, "coverage_start": self.start.isoformat(),
                 "coverage_end": self.reference.isoformat()}
+
+    def _publish_concentration(self, scope: str, report: object) -> None:
+        """The optional trace index must not invalidate verified alerts or block mail."""
+        try:
+            from src.quality_trace_domain.infrastructure.concentration.publish import publish_inline
+            start, end = self.start, self.reference
+            if scope == "spc" and self._spc_source_proof:
+                proof = self._spc_source_proof
+                start = max(start, pd.Timestamp(proof["start_date"]).date())
+                end = min(end, pd.Timestamp(proof["end_date"]).date())
+            publish_inline(self.concentration, scope, self.product, start, end, report)
+        except Exception as exc:
+            logging.getLogger(__name__).error(
+                "CONCENTRATION_PUBLICATION_FAILED product=%s module=%s cause=%s",
+                self.product, scope, type(exc).__name__,
+            )
 
     @staticmethod
     def _is_empty(scope: str, report: object) -> bool:

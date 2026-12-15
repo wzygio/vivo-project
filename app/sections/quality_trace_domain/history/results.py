@@ -103,7 +103,7 @@ def _matches(result: dict, preview: Preview) -> None:
 def render(result: dict, preview: Preview) -> None:
     meta, summary = result["meta"], result["summary"]
     product = meta["product"]
-    title = product or "全部授权产品"
+    title = product or "全部启用产品"
     st.subheader(f"{title} · 追溯结果")
     if not product:
         st.caption("查询产品　" + "、".join(meta["products"]))

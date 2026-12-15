@@ -17,9 +17,10 @@ API及页面继续读取这些结果，HTTP查询不会触发生产。无需有�
 | IJP | AA边界、孔内两个区域 |
 | 关键备件 | 全厂共享寿命超限结果 |
 | IQC蒸镀 | 启用产品范围的上周IQC／COA NG结果 |
-| IQC寿命 | 启用产品当前的寿命规格点异常。巡检发布工作簿，核验参考日、产品范围、记录数和本次写入时间。随后矩阵预热读取该发布结果。 |
+| IQC寿命 | 启用产品当前的寿命规格点异常。巡检发布工作簿，核验参考日、产品范围、记录数和本次写入时间。随后矩阵预热读取该发布结果。发布后另行刷新[追溯用的 Glass 与蒸镀批次索引](../../quality_trace_domain/history/rules-trend-history.md#iqc-共用的批次映射)。刷新失败记录 `IQC_TRACE_BATCH_REFRESH_FAILED`，单产品无数据记录 `IQC_TRACE_NO_BATCH_ROWS`，均不改变预警记录数和邮件就绪判定。 |
 
 范围包含自动预警看板全部14行，并生产AOI两类趋势及API使用的OOC。
+SPC、AOI_TT、AOI_RS 和 Q-Time 同步从当次报表明细发布[选片集中性分片](../../quality_trace_domain/concentration/architecture-concentration.md)，不新增取数任务或预警类别。分片失败记录 `CONCENTRATION_PUBLICATION_FAILED` 或 `QTIME_DETAIL_PUBLICATION_FAILED`，不改变原有预警和邮件就绪判定。需单独核对分片覆盖日期与日志。
 原异常明细 API 的事件范围保持不变。Yield 周趋势与 Lot 超规另由[入库追溯 API](../yield_trace/interaction-yield-trace-api.md)消费。正常 Yield 巡检在发布预警后生成追溯用的 Sheet 索引。AOI 趋势、IJP、备件和 IQC 仍由原展示入口消费。
 
 ## 一次执行做什么

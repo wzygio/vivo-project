@@ -2,7 +2,7 @@
 
 [趋势与批次关联](rules-trend-history.md) · [蒸镀材料来源约定](../../../../docs/ADR/0029-iqc-evaporation-source-contract.md)
 
-查询输入片所在蒸镀批次涉及的物料是否有 NG 检验记录。模块为 `IQC_MATERIAL`，因子为 `IQC-MATERIAL`。需要 OLED 厂别和材料模块授权。
+查询输入片所在蒸镀批次涉及的物料是否有 NG 检验记录。模块为 `IQC_MATERIAL`，因子为 `IQC-MATERIAL`。按 OLED 蒸镀批次关联，使用统一 API Key 即可。
 
 ## 如何区分线索与实耗命中
 

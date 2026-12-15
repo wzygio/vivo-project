@@ -74,7 +74,7 @@ class OocHistoryService(OosHistoryService):
             key_columns=tuple(contract.key_columns),
             workbook_path=self._decisions.source_path(file_name),
             product_sheet=prod_code,
-            decision_sheet=get_decision_sheet_name(prod_code),
+            decision_sheet=prod_code if scope in {"aoi_tt", "aoi_rs"} else get_decision_sheet_name(prod_code),
         )
 
     @staticmethod

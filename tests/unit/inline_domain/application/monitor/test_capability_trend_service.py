@@ -13,10 +13,15 @@ class WeeklySource:
         self.calls = []
         self.totals = totals or {}
 
-    def read_weekly_totals(self, product, weeks, *, metric, as_of):
+    def read_weekly_projects(self, product, weeks, *, metric, as_of):
         self.calls.append((product, tuple(weeks), metric))
-        return pd.DataFrame([{"prod_code": product, "period_label": week,
-                              "total_projects": self.totals.get(week, 10)} for week in weeks])
+        rows = []
+        for week in weeks:
+            total = self.totals.get(week, 10)
+            names = ["released", "hidden", "pass", *map(str, range(total))]
+            rows.append({"prod_code": product, "period_label": week, "total_projects": total,
+                         "project_keys": tuple(("ARRAY", "1", name) for name in names[:total])})
+        return pd.DataFrame(rows)
 
 
 class Ledger:
@@ -42,7 +47,7 @@ def seed(store, *, metric="cpk"):
 
 
 @pytest.mark.parametrize("metric", ["cpk", "cpm"])
-def test_latest_week_counts_false_flags_without_reapplying_threshold_or_span(tmp_path, metric):
+def test_latest_week_counts_only_eligible_released_alerts(tmp_path, metric):
     store = CapabilitySummaryStore(tmp_path / "history.xlsx", metric=metric)
     seed(store, metric=metric)
     source = WeeklySource()
@@ -55,7 +60,7 @@ def test_latest_week_counts_false_flags_without_reapplying_threshold_or_span(tmp
     assert week["预警项目数"] == 1
     assert week["达标项目数"] == 9
     assert week[f"{metric.capitalize()}≥1.33达标率"] == .9
-    assert persisted.loc[persisted["时间标签"].eq("2026-11"), f"{metric.upper()}总项目数"].item() == 30
+    assert persisted.loc[persisted["时间标签"].eq("2026-11"), f"{metric.upper()}总项目数"].item() == 10
     assert persisted.loc[persisted["时间标签"].eq("2026-10"), f"{metric.upper()}总项目数"].item() == 100
     assert view.summary_df.W46.tolist() == [10, 9, 1, "90.00%"]
     assert view.detail_df.empty
@@ -72,7 +77,7 @@ def test_new_week_requires_full_owned_month_and_preserves_other_months(tmp_path)
     assert source.calls == [("M626", ("2026-W44", "2026-W45", "2026-W46"), "cpk")]
     result = store.read()
     month = result.loc[result["时间标签"].eq("2026-11")].iloc[0]
-    assert month["CPK总项目数"] == 30
+    assert month["CPK总项目数"] == 10
     assert month["预警项目数"] == 1
     assert not result["时间标签"].eq("2026-10").any()
 
@@ -82,7 +87,7 @@ def test_incomplete_totals_cannot_publish_zero_or_change_history(tmp_path):
     seed(store)
     before = store.workbook_path.read_bytes()
     class Missing:
-        def read_weekly_totals(self, product, weeks, *, metric, as_of):
+        def read_weekly_projects(self, product, weeks, *, metric, as_of):
             return pd.DataFrame(columns=["prod_code", "period_label", "total_projects"])
     service = CpkWorkbookMonitorService(store, latest_reader=Ledger(), weekly_source=Missing())
     with pytest.raises(ValueError, match="Incomplete weekly"):
@@ -158,16 +163,15 @@ def test_runtime_complete_month_preserves_but_does_not_aggregate_open_week(tmp_p
     records = store.read()
     assert records.loc[records["时间标签"].eq("2026-W47"), "CPK总项目数"].item() == 100
     for label in ("2026-11", "2026-Q4", "2026"):
-        assert records.loc[records["时间标签"].eq(label), "CPK总项目数"].item() == 30
+        assert records.loc[records["时间标签"].eq(label), "CPK总项目数"].item() == 10
 
 
 @pytest.mark.parametrize("metric", ["cpk", "cpm"])
 def test_product_trends_use_same_query_records_without_reloading_sources(tmp_path, metric):
     class ProductSource(WeeklySource):
-        def read_weekly_totals(self, product, weeks, *, metric, as_of):
-            rows = super().read_weekly_totals(product, weeks, metric=metric, as_of=as_of)
-            rows["total_projects"] = 10 if product == "M626" else 20
-            return rows
+        def read_weekly_projects(self, product, weeks, *, metric, as_of):
+            self.totals = dict.fromkeys(weeks, 10 if product == "M626" else 20)
+            return super().read_weekly_projects(product, weeks, metric=metric, as_of=as_of)
 
     store = CapabilitySummaryStore(tmp_path / "history.xlsx", metric=metric)
     source = ProductSource()
@@ -208,9 +212,49 @@ def test_deleted_weekly_project_is_hidden_from_details_and_period_denominators(t
     assert "hidden" not in public.detail_df.param_name.tolist()
     assert "missing" not in public.detail_df.param_name.tolist()
     assert public.summary_df.W46.tolist() == [9, 8, 1, "88.89%"]
-    assert public.summary_df.M11.tolist()[0] == 29
+    assert public.summary_df.M11.tolist()[0] == 9
     stored = store.read()
     assert stored.loc[stored["时间标签"].eq("2026-W46"), f"{metric.upper()}总项目数"].item() == 10
     pd.testing.assert_frame_equal(dashboard().summary_df, public.summary_df)
     ledger.flag = True
     assert dashboard().summary_df.W46.tolist() == [10, 9, 1, "90.00%"]
+
+
+@pytest.mark.parametrize("metric", ["cpk", "cpm"])
+def test_query_catches_up_and_reuses_exact_weekly_lists_after_restart(tmp_path, metric):
+    store = CapabilitySummaryStore(tmp_path / "history.xlsx", metric=metric)
+    seed(store, metric=metric)
+
+    class ChangingSource(WeeklySource):
+        def read_weekly_projects(self, product, weeks, *, metric, as_of):
+            rows = super().read_weekly_projects(product, weeks, metric=metric, as_of=as_of)
+            for i, week in enumerate(weeks):
+                rows.at[i, "project_keys"] = (("ARRAY", "1", "A"), ("ARRAY", "1", week))
+            rows["total_projects"] = 2
+            return rows
+
+    class Decisions:
+        def read_product(self, product):
+            return pd.DataFrame([dict(prod_code=product, period_type="week", period_label=week,
+                                      factory="ARRAY", step_id="1", param_name="A", flag=False,
+                                      status="预警", **{f"{metric}_corrected": .9})
+                                 for week in ["2026-W47", "2026-W49"]])
+
+    source = ChangingSource()
+    def query(date):
+        service = CpkWorkbookMonitorService(CapabilitySummaryStore(store.workbook_path, metric=metric),
+                                            latest_reader=Decisions(), metric=metric, weekly_source=source)
+        return service.build_dashboard(products=["M626"], factories=["ARRAY"], end_date=date)
+
+    query("2026-12-08")
+    assert source.calls[0][1] == ("2026-W47", "2026-W48", "2026-W49")
+    view = query("2026-12-15")
+    assert source.calls[1][1] == ("2026-W50",)
+    assert view.summary_df.M12.tolist() == [3, 2, 1, "66.67%"]
+    monthly = view.monthly_projects_df
+    item = monthly.loc[monthly["参数"].eq("A") & monthly["所属月份"].eq("2026-12")].iloc[0]
+    assert item["月判定"] == "预警"
+    assert item["预警周"] == "2026-W49"
+    assert "2026-W50" in item["监控周"]
+    assert "flag" not in view.project_df
+    assert store.read()["周度参数"].notna().sum() == 4

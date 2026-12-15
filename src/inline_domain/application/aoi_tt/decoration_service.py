@@ -15,6 +15,7 @@ from src.inline_domain.core.aoi_tt.aoi_tt_decoration import (
     apply_aoi_tt_decoration,
     build_aoi_tt_oos_detail,
 )
+from src.inline_domain.core.shared.aoi_ledger import merge_aoi_flags
 from src.inline_domain.core.shared.oos_decoration import (
     merge_detail_with_decoration_flags,
 )
@@ -100,8 +101,7 @@ def prepare_aoi_tt_decoration(
             default_flag=default_flag,
         )
         defaults = release_exempt_parameter_flags(defaults, "tt_name", exempt_param_name_contains)
-        flags = pd.concat([defaults, decisions], ignore_index=True)
-        decoration = merge_detail_with_decoration_flags(detail, flags, AOI_TT_OOS_KEY_COLUMNS)
+        decoration = merge_aoi_flags(defaults, decisions, AOI_TT_OOS_KEY_COLUMNS)
     return AoiTtDecorationResult(
         tt_details_df=apply_aoi_tt_decoration(
             tt_details_df,

@@ -66,7 +66,14 @@ def main(
         return 2
 
     is_fresh = bool(results) and all(result.refreshed_from_database for result in results)
-    alerts_published = is_fresh and publish_refreshed_qtime_alerts(service, results, as_of=args.as_of)
+    publish_details = None
+    if is_fresh and service_factory is None:
+        from api.inspection.composition import qtime_details_publisher
+        from src.shared_kernel.config import ConfigLoader
+        publish_details = qtime_details_publisher(tuple(ConfigLoader.get_enabled_products(strict=True)))
+    alerts_published = is_fresh and publish_refreshed_qtime_alerts(
+        service, results, as_of=args.as_of, publish_details=publish_details,
+    )
     payload = {
         "status": ("success" if alerts_published else
                    "alert-publication-failed" if is_fresh else "stale-fallback"),

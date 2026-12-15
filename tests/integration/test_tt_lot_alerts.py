@@ -28,10 +28,10 @@ def test_legacy_sheet_release_and_same_id_lot_are_independent(tmp_path, event, q
                              sheet_id="001", lot_id="001", tt_qty=qty, start_time=pd.Timestamp("2026-10-28"))])
     specs = pd.DataFrame([dict(step_id="11620", tt_name="TT", ucl=3, usl=5)])
     facts = builder(raw, specs)
-    old = facts.query("chart_kind == 'sheet'").drop(columns=["chart_kind", "point_id"]).assign(flag=True)
+    old = facts.query("chart_kind == 'sheet'").drop(columns=["chart_kind", "point_id"]).assign(flag=False)
     with pd.ExcelWriter(path) as writer:
         old.to_excel(writer, sheet_name="P", index=False)
-        old[TT_SHEET_KEYS].assign(flag=False).to_excel(writer, sheet_name="P__flags", index=False)
+        old[TT_SHEET_KEYS].assign(flag=True).to_excel(writer, sheet_name="P__flags", index=False)
 
     def load(path, *_):
         return pd.read_excel(path, sheet_name=None, dtype=object)
@@ -73,10 +73,10 @@ def test_tt_cache_signature_distinguishes_same_id_lot_and_sheet(tmp_path):
     base = dict(prod_code="P", step_id="11620", tt_name="TT", point_id="001")
     rows = pd.DataFrame([{**base, "chart_kind": "lot", "flag": False},
                          {**base, "chart_kind": "sheet", "flag": True}])
-    rows.to_excel(path, sheet_name="P__flags", index=False)
+    rows.to_excel(path, sheet_name="P", index=False)
     original = get_scope_decision_signature("aoi_tt", "P", tmp_path)
-    rows.iloc[::-1].to_excel(path, sheet_name="P__flags", index=False)
+    rows.iloc[::-1].to_excel(path, sheet_name="P", index=False)
     assert get_scope_decision_signature("aoi_tt", "P", tmp_path) == original
     rows["flag"] = ~rows["flag"]
-    rows.to_excel(path, sheet_name="P__flags", index=False)
+    rows.to_excel(path, sheet_name="P", index=False)
     assert get_scope_decision_signature("aoi_tt", "P", tmp_path) != original

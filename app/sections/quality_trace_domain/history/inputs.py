@@ -172,5 +172,5 @@ def group(rows: Iterable[Row], enabled: list[str]) -> Preview:
         lots, sheets = len(ids["lot_ids"]), len(ids["sheet_ids"])
         if lots + sheets > MAX_IDS:
             raise InputError("每组最多查询 1,000 个不同的 ID，请分批提交。")
-        stats.append({"产品": code or "全部授权产品", "Lot": lots, "Sheet": sheets, "重复 ID": duplicates[code]})
+        stats.append({"产品": code or "全部启用产品", "Lot": lots, "Sheet": sheets, "重复 ID": duplicates[code]})
     return Preview(groups, lines, stats, errors)

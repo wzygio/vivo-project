@@ -47,7 +47,7 @@ Domain 仅用于文档分类和界面分组，**不参与刷新标识维度**。
 | aoi_tt | start_time | chart_kind + point_id（Sheet 或 Lot）／tt_name |
 | spc、ctq | sheet_start_time | sheet_id／param_name |
 
-统一规范化后，以 [上周一 00:00, 本周一 00:00) 内 flag=False 的 OOS 记录判断是否预警。SPC额外使用 `spc.sheet_oos_alerts.excluded_param_name_contains`，参数名不区分大小写的普通文本匹配；当前排除PPA。报表、矩阵状态、详情与自动出图键均消费这份共同筛选，配置也参与缓存签名。参数预警排除不修改人工flag或点位，不等同于自动修饰豁免。aoi_tt_ooc_decoration.xlsx 等 **OOC** 文件不是这四行输入；IJP 使用下述独立快照行，不使用 Inline OOS/OOC 工作簿。
+AOI 只读取[当前有效的产品明细行](../shared/rules-inline-alert-decoration.md#aoi-明细页与行内决定)，使用同一行的 `flag`，历史保留行不参与预警。统一规范化后，以 [上周一 00:00, 本周一 00:00) 内 flag=False 的 OOS 记录判断是否预警。SPC额外使用 `spc.sheet_oos_alerts.excluded_param_name_contains`，参数名不区分大小写的普通文本匹配；当前排除PPA。报表、矩阵状态、详情与自动出图键均消费这份共同筛选，配置也参与缓存签名。参数预警排除不修改人工flag或点位，不等同于自动修饰豁免。aoi_tt_ooc_decoration.xlsx 等 **OOC** 文件不是这四行输入；IJP 使用下述独立快照行，不使用 Inline OOS/OOC 工作簿。
 
 TT 结果读取遵守 [SPC 参数分类规则](../spc/data-flow-spc.md#23-匹配参数白名单与-spc-分类)：旧 AOI_TT Excel 中误收的 PPA 参数在 OOS/OOC 读取副本中排除，不修改工作簿或人工决策，不将 TT 数值拼装成 SPC 特征。SPC 预警仍读取自身结果文件。分类规则版本参与 Inline 单元格、跨进程矩阵快照及运行时计算的输入签名，避免复用修复前的结果。
 

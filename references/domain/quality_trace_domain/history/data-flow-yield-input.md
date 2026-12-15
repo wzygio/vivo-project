@@ -4,7 +4,7 @@
 
 ## 何时取号
 
-已知 Lot 或 Sheet 时，报表和 Skill 都可直接查前段历史。只有用户希望从入库预警开始时，才由 Skill 调用 `GET /api/v1/yield-traces`。此路径需要 Yield 权限及后续追溯所需的模块权限。
+已知 Lot 或 Sheet 时，报表和 Skill 都可直接查前段历史。只有用户希望从入库预警开始时，才由 Skill 调用 `GET /api/v1/yield-traces`。取号需要 Yield 权限，后续统一追溯只校验 API Key。
 
 例如排查 Z517 上一完整周的入库趋势预警，并将后续追溯限制到 SPC 和 AOI_TT。在 Skill 目录运行以下命令。
 

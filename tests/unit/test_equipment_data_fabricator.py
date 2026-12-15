@@ -23,7 +23,7 @@ def _policy() -> FabricationPolicy:
         initial_lookback_days=2,
         update_increment_ratio=0.30,
         reset_ratio_range=(0.0, 0.30),
-        snapshot_ttl_hours=24,
+        growth_period_hours=24,
     )
 
 

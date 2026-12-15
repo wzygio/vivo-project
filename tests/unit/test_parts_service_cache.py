@@ -114,6 +114,8 @@ Array,Target,PVD,MO,Mo DEPO,41000KWH,1K200,3AFS01-SPU-PM5,%TRGTLIFE%_G_MAX
     finally:
         continue_snapshot_load.set()
         sys.modules[module_name] = original_module
+        # Re-import also replaces the parent package attribute used by later tests.
+        sys.modules[original_module.__package__].parts_service = original_module
 
     assert not worker.is_alive()
     assert "error" not in outcome, repr(outcome.get("error"))
@@ -121,3 +123,34 @@ Array,Target,PVD,MO,Mo DEPO,41000KWH,1K200,3AFS01-SPU-PM5,%TRGTLIFE%_G_MAX
     assert isinstance(report, original_module.PartsReportViewModel)
     assert report.total_count == 1
     assert not report.report_df.empty
+
+
+def test_only_expired_parts_payload_is_recomputed(monkeypatch, tmp_path):
+    baseline = tmp_path / "baseline.csv"
+    baseline.write_text(
+        "厂别,备件类型,设备类型,膜层,制程,寿命规格,站点,机台号-腔室,参数名称\n"
+        "Array,Target,PVD,MO,DEPO,100,S1,EQ-PM3,%TRGTLIFE%_G_MAX\n",
+        encoding="utf-8-sig",
+    )
+    calls = []
+    now = pd.Timestamp.now().floor("s")
+
+    def load(_manager, _specs, **kwargs):
+        calls.append(1)
+        fallback = pd.DataFrame({
+            "step_id": ["S1"], "sub_equip_id": ["EQ-PM3"],
+            "param_name": ["P3_TRGTLIFE_G_MAX"], "value": [10.0 * len(calls)],
+            "glass_start_time": [now - pd.Timedelta(days=1)],
+        })
+        fallback.attrs["last_advanced_at"] = (
+            now - pd.Timedelta(hours=12 if len(calls) == 2 else 0)
+        ).isoformat()
+        return pd.DataFrame(), fallback
+
+    monkeypatch.setattr(report_data_adapter, "load_report_part_life_snapshots", load)
+    service = parts_service.PartsReportService
+    service.fetch_report_payload.clear()
+    for key, expected in [("fresh", 10), ("expired", 30), ("expired", 30), ("fresh", 10)]:
+        result = service.get_report_data(object(), str(baseline), key)
+        assert result.report_df["测量值"].item() == expected
+    assert len(calls) == 3

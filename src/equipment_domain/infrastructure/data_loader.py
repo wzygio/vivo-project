@@ -228,6 +228,7 @@ def load_fabricated_part_life_snapshot(
         runtime_config.fabrication_policy,
         output_dir=runtime_config.snapshot_dir,
         now=current_time,
+        measurement_end=load_report_cutoff_policy().cap_end(current_time),
     )
     snapshot_path = outcome.path
     logger.info(
@@ -286,20 +287,31 @@ def load_report_part_life_snapshots(
     Fabrication already runs against the current clock. Shifting its output
     again creates future measurements; this report uses snapshot time directly.
     """
-    source_snapshot = load_part_life_snapshot(db_manager, spec_df)
-    recent_source_snapshot = filter_recent_part_life_measurements(
-        source_snapshot,
-        as_of=as_of,
-        max_age_days=max_age_days,
+    return prepare_report_snapshots(
+        load_part_life_snapshot(db_manager, spec_df), spec_df,
+        as_of=as_of, max_age_days=max_age_days,
     )
-    source_fabricated_snapshot = load_fabricated_part_life_snapshot(
-        spec_df,
-        now=as_of,
-    )
-    return (
-        load_report_cutoff_policy().filter_frame(recent_source_snapshot, "glass_start_time"),
-        load_report_cutoff_policy().filter_frame(source_fabricated_snapshot, "glass_start_time"),
-    )
+
+
+def prepare_report_snapshots(
+    source: pd.DataFrame,
+    spec_df: pd.DataFrame,
+    *,
+    as_of: pd.Timestamp,
+    max_age_days: int,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Apply the same rolling window and daily cutoff to both report sources."""
+    cutoff = load_report_cutoff_policy()
+
+    def eligible(frame: pd.DataFrame) -> pd.DataFrame:
+        recent = filter_recent_part_life_measurements(
+            frame, as_of=as_of, max_age_days=max_age_days,
+        )
+        return cutoff.filter_frame(recent, "glass_start_time")
+
+    fallback = load_fabricated_part_life_snapshot(spec_df, now=as_of)
+    return eligible(source), eligible(fallback)
+
 
 def _generate_baseline_csv_from_excel(csv_path: Path) -> None:
     """Read configured Excel sheets via COM and generate one flattened CSV."""

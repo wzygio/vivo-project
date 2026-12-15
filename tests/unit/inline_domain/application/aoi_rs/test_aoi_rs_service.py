@@ -403,7 +403,7 @@ def test_service_respects_aoi_rs_flag_false_and_delete(
     monkeypatch, _tmp_project_root: Path
 ) -> None:
     # sheet 图 SHT-A01 释放真实值；lot 图 LOT-A1 整行删除
-    # （AOI 的决策唯一来源是 <产品>__flags，写入产品 sheet 的 flag 不生效）
+    # 产品明细页的 flag 是唯一决策来源。
     pd.DataFrame(
         [
             {"prod_code": "M678", "factory": "ARRAY", "step_id": "11629",
@@ -413,7 +413,7 @@ def test_service_respects_aoi_rs_flag_false_and_delete(
         ]
     ).to_excel(
         _tmp_project_root / "resources" / "inline_domain" / "aoi_rs_oos_decoration.xlsx",
-        sheet_name="M678__flags",
+        sheet_name="M678",
         index=False,
         engine="openpyxl",
     )

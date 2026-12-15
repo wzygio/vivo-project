@@ -76,7 +76,22 @@ current_product = render_page_header(
         DatabaseManager(), product, MonitorAnalysisService.get_time_window()[1].date().isoformat(),
         refresh_days=days,
     ),
+    stop_if_no_product=False,
 )
+default_start_dt = get_default_aoi_rs_start_date(default_end_dt.date())
+render_aoi_rs_export(
+    start_date=default_start_dt, end_date=default_end_dt.date(),
+    db_manager_factory=DatabaseManager,
+)
+render_aoi_rs_weekly_export(
+    start_date=default_start_dt, end_date=default_end_dt.date(),
+    db_manager_factory=DatabaseManager,
+)
+if not current_product:
+    if ConfigLoader.get_enabled_products():
+        st.info("如需查看主报表，请选择产品并点击「查询」。")
+    st.stop()
+
 product_cache_signature = build_indicator_product_cache_signature(
     AOI_RS_PAGE_CACHE_SIGNATURE,
     current_product,
@@ -93,27 +108,10 @@ except Exception:
     st.stop()
 
 # 固定时间窗：上一自然月 1 日 ~ 当前日期（含当天），不提供时间筛选框
-default_start_dt = get_default_aoi_rs_start_date(default_end_dt.date())
 query_config = AoiRsQueryConfig(
     prod_code=current_product,
     start_date=default_start_dt.strftime("%Y-%m-%d"),
     end_date=default_end_dt.strftime("%Y-%m-%d"),
-)
-
-render_aoi_rs_export(
-    current_product=current_product,
-    start_date=default_start_dt,
-    end_date=default_end_dt.date(),
-    db_manager=db_manager,
-    step_desc_map=step_desc_map,
-)
-
-render_aoi_rs_weekly_export(
-    current_product=current_product,
-    start_date=default_start_dt,
-    end_date=default_end_dt.date(),
-    db_manager=db_manager,
-    step_desc_map=step_desc_map,
 )
 
 # Phase 4 门控：共享产品 revision + 两阶段决策签名进入 L2 缓存键；

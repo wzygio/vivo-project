@@ -20,6 +20,7 @@ from src.inline_domain.core.aoi_rs.aoi_rs_special_decoration import (
 )
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.core.shared.decoration_window import DecorationWindow
+from src.inline_domain.core.shared.aoi_ledger import merge_aoi_flags
 from src.inline_domain.core.shared.oos_decoration import (
     merge_detail_with_decoration_flags,
 )
@@ -106,8 +107,7 @@ def prepare_aoi_rs_decoration(
             default_flag=default_flag,
         )
         defaults = release_exempt_parameter_flags(defaults, "rs_code", exempt_param_name_contains)
-        flags = pd.concat([defaults, decisions], ignore_index=True)
-        decoration = merge_detail_with_decoration_flags(detail, flags, AOI_RS_OOS_KEY_COLUMNS)
+        decoration = merge_aoi_flags(defaults, decisions, AOI_RS_OOS_KEY_COLUMNS)
     lot_decorated, sheet_decorated = apply_factory_scoped_decoration(
         lot_points_df,
         sheet_points_df,

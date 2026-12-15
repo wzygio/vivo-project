@@ -325,7 +325,7 @@ def test_module_only_real_api_auto_section_and_products(tmp_path, module, sectio
 
     key = secrets.token_hex()
     principal = ApiClient('portable', sha256(key.encode()).hexdigest(), ('Z517', 'M626'), ('OLED',),
-                          ('SPC', module))
+                          ('SPC',))
     queries = []
 
     def quality(product, ids, sections, factories, domains, day):
@@ -342,11 +342,11 @@ def test_module_only_real_api_auto_section_and_products(tmp_path, module, sectio
         code, output, calls = standalone(tmp_path, reply, '--module', module, f'--{kind}-id', value, '--format', 'json')
     assert code == 0
     assert calls == [('POST', '/api/v1/quality-traces/query', {'modules': [module], kind + '_ids': [value]})]
-    assert sorted(queries) == [(p, (section,), (module,)) for p in ('M626', 'Z517')]
+    assert sorted(queries) == [(p, (section,), (module,)) for p in ('M626', 'OTHER', 'Z517')]
     query = json.loads(output)['queries'][0]
     assert query['meta']['modules'] == [module] and query['meta']['sections'] == [section]
-    assert query['meta']['product'] is None and sorted(query['meta']['products']) == ['M626', 'Z517']
-    assert sorted(row['product'] for row in query['coverage']) == ['M626', 'Z517']
+    assert query['meta']['product'] is None and sorted(query['meta']['products']) == ['M626', 'OTHER', 'Z517']
+    assert sorted(row['product'] for row in query['coverage']) == ['M626', 'OTHER', 'Z517']
 
 
 def test_multiple_batches_and_products_keep_separate_summaries():

@@ -126,7 +126,10 @@ def normalize_capability_history(
             | result[total].ne(result["达标项目数"] + result["预警项目数"])).any():
         raise ValueError("Capability history total must equal qualified plus warning projects")
     result.loc[result[total].eq(0), rate] = 1.0
-    return _sorted_history(result[columns])
+    extras = [column for column in ("统计口径", "周度参数") if column in result]
+    for column in extras:
+        result[column] = result[column].astype("string")
+    return _sorted_history(result[[*columns, *extras]])
 
 
 def _sorted_history(frame: pd.DataFrame) -> pd.DataFrame:

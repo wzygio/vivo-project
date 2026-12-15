@@ -10,6 +10,7 @@ from api.anomaly.main import create_app
 from api.anomaly.settings import ApiClient
 
 URL = "/api/v1/quality-traces/query"
+MODULES = ["SPC", "AOI_TT", "AOI_RS", "Q-Time", "IQC_LIFETIME", "IQC_MATERIAL"]
 HEAD = {"X-API-Key": "quality-fixture"}
 BODY = {"product": "Z517", "lot_ids": ["001", "001"], "sections": ["id_history"], "limit": 1}
 
@@ -20,7 +21,7 @@ def client():
 
     def fetch(product, ids, sections, factories, domains, today):
         assert product == "Z517" and ids["lot"] == ("001",) and isinstance(today, date)
-        assert domains == ("AOI_TT",)
+        assert domains == tuple(MODULES[:4])
         rows = [
             {
                 "product": product,
@@ -67,7 +68,7 @@ def test_independent_cursor_and_scope(client):
     c, state = client
     assert c.get("/api/v1/yield-traces", headers=HEAD).status_code == 403
     assert c.post(URL, json=BODY).status_code == 401
-    assert c.post(URL, json=dict(BODY, product="Z333"), headers=HEAD).status_code == 403
+    assert c.post(URL, json=dict(BODY, product="Z333"), headers=HEAD).status_code == 422
     page = c.post(URL, json=BODY, headers=HEAD).json()
     assert page["summary"]["event_count"] == 2 and page["summary"]["input_count"] == 1
     assert page["summary"]["matched_count"] == 1
@@ -101,19 +102,34 @@ def test_invalid_inputs(client, extra):
     assert c.post(URL, json=dict(BODY, **extra), headers=HEAD).status_code == 422
 
 
-def test_auth_by_section_and_input_size():
-    principal = ApiClient("qt", sha256(b"quality-fixture").hexdigest(), ("Z517",), ("OLED",), ("Q-Time",))
+def test_valid_key_is_the_only_access_check():
+    principal = ApiClient("qt", sha256(b"quality-fixture").hexdigest(), ("OTHER",), ("TP",), ("Q-Time",))
+    calls = []
+
+    def fetch(product, ids, sections, factories, domains, today, **options):
+        calls.append((product, sections, factories, domains))
+        return {
+            "matches": [],
+            "coverage": [{"section": "trend_history", "factor": "IQC-LIFETIME", "status": "no_match"}],
+        }
+
     app = create_app(
         service=object(),
-        quality_service=lambda *a: pytest.fail("unauthorized read"),
+        quality_service=fetch,
         clients_provider=lambda: (principal,),
         enabled_products=lambda: ["Z517"],
     )
     with TestClient(app, headers=HEAD) as c:
-        for choice in [["trend_history"], ["id_history", "trend_history"]]:
-            assert c.post(URL, json=dict(BODY, sections=choice)).status_code == 403
-        assert c.post(URL, json=dict(BODY, factors=["SPC-OOS"])).status_code == 403
-        assert c.post(URL, json=dict(BODY, history_factory="TP")).status_code == 403
+        body = {
+            "sheet_ids": ["L3Z66900T19"],
+            "product": "Z517",
+            "history_factory": "OLED",
+            "modules": ["IQC_LIFETIME", "IQC_MATERIAL"],
+        }
+        assert c.post(URL, json=body, headers={"X-API-Key": "invalid"}).status_code == 401
+        assert not calls
+        assert c.post(URL, json=body).status_code == 200
+        assert calls == [("Z517", ("trend_history",), ("OLED",), ("IQC_LIFETIME", "IQC_MATERIAL"))]
         assert (
             c.post(URL, json=dict(BODY, history_start="2026-12-10", history_end="2026-12-01")).status_code
             == 422
@@ -186,15 +202,15 @@ def test_default_scope_and_cross_product_page(scoped):
     body = {"sheet_ids": ["001"], "limit": 1}
     data = c.post(URL, json=body).json()
     meta = data["meta"]
-    assert meta["product"] is None and meta["products"] == ["B", "A"]
-    assert meta["modules"] == ["SPC", "Q-Time", "IQC_MATERIAL"]
+    assert meta["product"] is None and meta["products"] == ["B", "C", "A"]
+    assert meta["modules"] == MODULES
     assert meta["sections"] == ["id_history", "trend_history"]
-    assert [v[0] for v in calls] == ["B", "A"]
-    assert [row["product"] for row in data["coverage"]] == ["B", "A"]
-    assert data["summary"]["event_count"] == 2
+    assert [v[0] for v in calls] == ["B", "C", "A"]
+    assert [row["product"] for row in data["coverage"]] == ["B", "C", "A"]
+    assert data["summary"]["event_count"] == 3
     assert data["summary"]["matched_count"] == data["summary"]["input_count"] == 1
     page = dict(body, cursor=meta["next_cursor"])
-    assert c.post(URL, json=page).json()["matches"][0]["product"] == "A"
+    assert c.post(URL, json=page).json()["matches"][0]["product"] == "C"
     assert c.post(URL, json=dict(page, modules=["SPC"])).status_code == 410
 
 
@@ -221,7 +237,7 @@ def test_filter_options_and_partial_product(scoped):
     assert data["meta"]["complete"] is False
     assert data["coverage"][-1]["status"] == "unavailable" and data["coverage"][-1]["product"] == "A"
     assert data["matches"][0]["product"] == "B"
-    bad.add("B")
+    bad.update(["B", "C"])
     assert c.post(URL, json=body).status_code == 503
 
 
@@ -229,11 +245,11 @@ def test_filter_options_and_partial_product(scoped):
     "extra,code",
     [
         ({"modules": ["Yield"]}, 422),
-        ({"modules": ["SPC", "AOI_TT"]}, 403),
+        ({"modules": ["IQC_LIFETIME"], "history_factory": "TP"}, 422),
         ({"modules": ["Q-Time"], "sections": ["trend_history"]}, 422),
         ({"modules": ["SPC"], "factors": ["Q-Time-OLED"]}, 422),
-        ({"product": "C"}, 403),
-        ({"product": "disabled"}, 403),
+        ({"factors": ["UNKNOWN"]}, 422),
+        ({"product": "disabled"}, 422),
     ],
 )
 def test_bad_scope_rejected_before_read(scoped, extra, code):
@@ -245,7 +261,7 @@ def test_bad_scope_rejected_before_read(scoped, extra, code):
 def test_unselected_modules_do_not_open_sources(monkeypatch):
     from src.inline_domain import composition as inline
     from src.quality_trace_domain import composition
-    from src.quality_trace_domain.application.history import id_history
+    from src.quality_trace_domain.infrastructure.history import publications
 
     opened = []
 
@@ -257,7 +273,7 @@ def test_unselected_modules_do_not_open_sources(monkeypatch):
         opened.append((product, domain, "trend"))
         return {"status": "no_match", "matches": []}
 
-    monkeypatch.setattr(id_history, "_factor", read_id)
+    monkeypatch.setattr(publications, "_factor", read_id)
     monkeypatch.setattr(composition, "hidden_row", lambda *args: False)
     monkeypatch.setattr(inline, "query_aoi", read_aoi)
     monkeypatch.setattr(
@@ -282,21 +298,35 @@ def test_unselected_modules_do_not_open_sources(monkeypatch):
         assert opened == [
             ("Z517", "AOI_RS", "OOC"),
             ("Z517", "AOI_RS", "OOS"),
+            ("Z517", "Q-Time", "ARRAY"),
             ("Z517", "Q-Time", "OLED"),
             ("Z517", "AOI_RS", "trend"),
         ]
         assert response.json()["meta"]["modules"] == ["AOI_RS", "Q-Time"]
 
 
-def test_default_does_not_require_both_permissions():
-    principal = ApiClient(
-        "fixture", sha256(b"quality-fixture").hexdigest(), ("Z517",), ("OLED",), ("Q-Time",)
-    )
+def test_full_selection_matches_default_with_lot_only(monkeypatch):
+    from src.quality_trace_domain.infrastructure.history import publications
+
+    monkeypatch.setattr(publications, "_factor", lambda *args: {"status": "no_match", "matches": []})
+    principal = ApiClient("fixture", sha256(b"quality-fixture").hexdigest(), ("Z517",), ("ARRAY",), ("SPC",))
     app = create_app(
         service=object(), clients_provider=lambda: (principal,), enabled_products=lambda: ["Z517"]
     )
     with TestClient(app, headers=HEAD) as c:
-        data = c.post(URL, json={"sheet_ids": ["001"]}).json()
-        assert data["meta"]["sections"] == ["id_history"]
-        assert data["meta"]["modules"] == ["Q-Time"]
-        assert [(r["factor"], r["status"]) for r in data["coverage"]] == [("Q-Time-OLED", "not_applicable")]
+        body = {"lot_ids": ["L3Z66A006"]}
+        default = c.post(URL, json=body).json()
+        explicit = c.post(URL, json=dict(body, modules=MODULES))
+        assert explicit.status_code == 200
+        data = explicit.json()
+        assert data["meta"]["modules"] == default["meta"]["modules"] == MODULES
+        assert data["coverage"] == default["coverage"]
+        assert len(data["coverage"]) == 14
+        assert {r["factor"] for r in data["coverage"] if r["reason"] == "sheet_required"} == {
+            "SPC-CPK",
+            "SPC-CPM",
+            "AOI_RS-TREND",
+            "AOI_TT-TREND",
+            "IQC-LIFETIME",
+            "IQC-MATERIAL",
+        }

@@ -43,7 +43,7 @@ def _upload_changed() -> None:
 
 
 def _file_rows() -> list[inputs.Row]:
-    st.caption("产品列可选，留空的行查询全部授权产品。每个 ID 单独占一格。XLSX 仅支持单工作表，请将 ID 列设为文本。")
+    st.caption("产品列可选，留空的行查询全部启用产品。每个 ID 单独占一格。XLSX 仅支持单工作表，请将 ID 列设为文本。")
     st.download_button("下载 CSV 模板", data="product,lot_id,sheet_id\r\n".encode("utf-8-sig"),
                        file_name="追溯模板.csv", mime="text/csv", on_click="ignore")
     file = st.file_uploader("上传 CSV 或 XLSX", type=["csv", "xlsx"], max_upload_size=2,
@@ -74,16 +74,17 @@ def _preview(products: list[str]) -> inputs.Preview:
     steps, modules = st.columns([1, 2])
     steps.selectbox("查询项目", list(_STEPS), key="quality_trace_steps", on_change=_section_changed)
     modules.multiselect(
-        "追溯模块", _modules(), placeholder="全部已授权模块（可多选）",
+        "追溯模块", _modules(), placeholder="全部适用模块（可多选）",
         format_func=lambda key: _MODULE_LABELS.get(key, key),
         key="quality_trace_modules", on_change=_clear,
-        help="留空查询全部已授权的适用模块。Q-Time 仅查 ID 超规，IQC 仅查趋势关联。",
+        help="留空或全选时查询全部适用模块。"
+             "Q-Time 仅查 ID 超规，IQC 仅查趋势关联。",
     )
     mode = st.radio("输入方式", ["批量输入", "上传文件"], horizontal=True,
                     key="quality_trace_mode", on_change=_upload_changed)
     if mode == "上传文件":
         return inputs.group(_file_rows(), products)
-    st.caption("查询全部授权产品。多个 ID 用换行、逗号或空格分隔，Lot 和 Sheet 合计最多 1,000 个不同的 ID。")
+    st.caption("查询全部启用产品。多个 ID 用换行、逗号或空格分隔，Lot 和 Sheet 合计最多 1,000 个不同的 ID。")
     left, right = st.columns(2)
     lot = left.text_area("Lot ID", placeholder="粘贴一个或多个批号", key="quality_trace_lots",
                          max_chars=130000, on_change=_clear)
@@ -145,7 +146,7 @@ def render_report() -> None:
         st.info("查询条件或结果时效已变化，请重新查询。")
         return
     for product, message in state[3].items():
-        st.error(f"{product or '全部授权产品'} · {message}")
+        st.error(f"{product or '全部启用产品'} · {message}")
     for result in state[2].values():
         try:
             results.render(result, preview)

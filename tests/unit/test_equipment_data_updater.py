@@ -28,7 +28,7 @@ def _policy() -> FabricationPolicy:
         initial_lookback_days=2,
         update_increment_ratio=0.15,
         reset_ratio_range=(0.0, 0.30),
-        snapshot_ttl_hours=24,
+        growth_period_hours=24,
     )
 
 
@@ -91,8 +91,8 @@ def test_update_advances_with_a_deterministic_near_arithmetic_sequence() -> None
     assert result.summary["reset_rows"] == 1
 
 
-def test_twelve_hour_ttl_advances_measurement_time_by_twelve_hours() -> None:
-    policy = replace(_policy(), snapshot_ttl_hours=12)
+def test_twelve_hour_period_advances_measurement_time_by_twelve_hours() -> None:
+    policy = replace(_policy(), growth_period_hours=12)
     original = generate_fabricated_snapshot(
         _specs(), policy, as_of=pd.Timestamp("2026-09-08 08:00:00")
     ).snapshot_df
@@ -102,8 +102,8 @@ def test_twelve_hour_ttl_advances_measurement_time_by_twelve_hours() -> None:
     )
 
 
-def test_regular_parts_keep_ttl_increment_after_wrap() -> None:
-    policy = replace(_policy(), snapshot_ttl_hours=12)
+def test_regular_parts_keep_period_increment_after_wrap() -> None:
+    policy = replace(_policy(), growth_period_hours=12)
     original = generate_fabricated_snapshot(
         _specs(), policy, as_of=pd.Timestamp("2026-09-08 08:00:00"),
     ).snapshot_df
@@ -131,7 +131,7 @@ def test_fresh_future_snapshot_is_repaired_without_changing_values(tmp_path) -> 
     assert repaired["glass_start_time"].diff().equals(original["glass_start_time"].diff())
 
 
-def test_file_update_skips_fresh_snapshot_updates_at_ttl_and_allows_force(tmp_path) -> None:
+def test_file_update_uses_business_anchor_and_allows_force(tmp_path) -> None:
     now = pd.Timestamp("2026-07-21 12:00:00")
     generated = generate_fabricated_snapshot(
         _specs(), _policy(), as_of=now - pd.Timedelta(days=2)
@@ -141,20 +141,18 @@ def test_file_update_skips_fresh_snapshot_updates_at_ttl_and_allows_force(tmp_pa
         _specs(),
         output_dir=tmp_path,
     )
-    fresh_mtime = (now - pd.Timedelta(hours=23)).to_pydatetime().timestamp()
-    os.utime(snapshot_path, (fresh_mtime, fresh_mtime))
+    start = now - pd.Timedelta(days=2)
+    os.utime(snapshot_path, (now.timestamp(), now.timestamp()))
 
     skipped = update_fabricated_snapshot_file(
         _specs(),
         _policy(),
         output_dir=tmp_path,
-        now=now,
+        now=start + pd.Timedelta(hours=23),
     )
     assert skipped.updated is False
     pd.testing.assert_frame_equal(pd.read_parquet(snapshot_path), generated.snapshot_df)
 
-    expired_mtime = (now - pd.Timedelta(hours=49)).to_pydatetime().timestamp()
-    os.utime(snapshot_path, (expired_mtime, expired_mtime))
     expired = update_fabricated_snapshot_file(
         _specs(),
         _policy(),
@@ -275,7 +273,7 @@ def test_report_snapshot_boundary_keeps_current_dates_despite_global_forward(
         )
     )
 
-    assert filtered_times == [pd.Timestamp("2026-08-08 08:00:00")]
+    assert filtered_times == [pd.Timestamp("2026-08-08 08:00:00"), pd.Timestamp("2026-08-09 09:00:00")]
     assert displayed_real.loc[0, "glass_start_time"] == pd.Timestamp(
         "2026-08-08 08:00:00"
     )
@@ -304,3 +302,83 @@ def test_update_rejects_malformed_and_unmappable_snapshots() -> None:
     })
     with pytest.raises(ValueError, match="keys missing from specifications"):
         update_fabricated_snapshot(unmappable, _specs(), _policy())
+
+
+def test_periods_survive_reloads_and_irregular_access(tmp_path):
+    start = pd.Timestamp("2026-12-01 08:00:00")
+    policy = replace(_policy(), growth_period_hours=12)
+    specs = _specs()
+    created = ensure_fabricated_snapshot_file(specs, policy, output_dir=tmp_path, now=start)
+    initial = pd.read_parquet(created.path)
+    for hours, expected in [(23, 1), (46, 2), (69, 2), (92, 2), (92, 0), (240, 13)]:
+        os.utime(created.path, None)
+        result = ensure_fabricated_snapshot_file(
+            specs, policy, output_dir=tmp_path, now=start + pd.Timedelta(hours=hours),
+        )
+        assert result.summary["update_periods"] == expected
+        frame = pd.read_parquet(created.path)
+        anchor = start + pd.Timedelta(hours=hours // 12 * 12)
+        assert pd.Timestamp(frame.attrs["last_advanced_at"]) == anchor
+        assert frame.glass_start_time.equals(initial.glass_start_time + (anchor - start))
+    single = update_fabricated_snapshot(initial, specs, policy, periods=20)
+    pd.testing.assert_frame_equal(frame, single.snapshot_df)
+
+
+def test_legacy_migration_repairs_dates_once_and_keeps_values(tmp_path):
+    now = pd.Timestamp("2026-12-15 10:00:00")
+    policy = replace(_policy(), growth_period_hours=12)
+    specs = _specs()
+    legacy = generate_fabricated_snapshot(specs, policy, as_of=now - pd.Timedelta(days=8)).snapshot_df
+    legacy.attrs.clear()
+    path = build_fabricated_snapshot_path(specs, tmp_path)
+    legacy.to_parquet(path, index=False)
+    first = ensure_fabricated_snapshot_file(specs, policy, output_dir=tmp_path, now=now)
+    frame = pd.read_parquet(path)
+    assert first.summary["update_periods"] == 0
+    assert frame.glass_start_time.between(now - pd.Timedelta(days=3), now).all()
+    assert frame.glass_start_time.diff().equals(legacy.glass_start_time.diff())
+    pd.testing.assert_series_equal(frame.value, legacy.value)
+    assert pd.Timestamp(frame.attrs["last_advanced_at"]) == now
+    assert pd.Timestamp(frame.attrs["legacy_latest_at"]) == legacy.glass_start_time.max()
+    again = ensure_fabricated_snapshot_file(specs, policy, output_dir=tmp_path, now=now)
+    assert not again.updated
+
+
+def test_business_period_does_not_follow_cache(monkeypatch):
+    monkeypatch.setattr(data_loader.ConfigLoader, "get_snapshot_ttl_hours", lambda: 4)
+    runtime = get_equipment_runtime_config()
+    assert runtime.snapshot_ttl_hours == 4
+    assert runtime.fabrication_policy.growth_period_hours == 12
+
+
+@pytest.mark.parametrize("bad", [True, 0, -1, 2.5, 25])
+def test_growth_period_must_fit_the_configured_window(bad):
+    with pytest.raises(ValueError):
+        replace(_policy(), growth_period_hours=bad)
+
+
+def test_unrepairable_legacy_snapshot_is_not_overwritten(tmp_path):
+    now = pd.Timestamp("2026-12-15 14:00")
+    frame = generate_fabricated_snapshot(_specs(), _policy(), as_of=now).snapshot_df
+    frame.attrs.clear()
+    frame.loc[0, "glass_start_time"] = now - pd.Timedelta(days=8)
+    path = write_fabricated_snapshot(frame, _specs(), output_dir=tmp_path)
+    original = path.read_bytes()
+    with pytest.raises(ValueError, match="spread"):
+        ensure_fabricated_snapshot_file(_specs(), _policy(), output_dir=tmp_path, now=now)
+    assert path.read_bytes() == original
+
+
+def test_inspection_and_report_reject_stale_fallback_at_the_same_boundary(monkeypatch):
+    from api.inspection.producers_auxiliary import _RefreshedPartsPort
+
+    as_of = pd.Timestamp("2026-09-11 09:00:00")
+    raw = pd.DataFrame({"glass_start_time": pd.to_datetime([
+        "2026-09-08 08:59:59", "2026-09-08 09:00:00", "2026-09-11 09:00:01", None,
+    ])})
+    monkeypatch.setattr(data_loader, "load_part_life_snapshot", lambda *a: raw.copy())
+    monkeypatch.setattr(data_loader, "load_fabricated_part_life_snapshot", lambda *a, **k: raw.copy())
+    report = data_loader.load_report_part_life_snapshots(None, _specs(), as_of=as_of, max_age_days=3)
+    inspection = _RefreshedPartsPort(None, raw).load_snapshots(_specs(), as_of=as_of, max_age_days=3)
+    for frame in (*report, *inspection):
+        pd.testing.assert_frame_equal(frame, raw.iloc[[1]])

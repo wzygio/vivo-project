@@ -15,6 +15,7 @@ TTL 读 ``config/global.yaml`` 的 ``application.cache_ttl_hours``。
 from __future__ import annotations
 
 from datetime import date
+from collections.abc import Callable
 from dataclasses import replace
 import logging
 from pathlib import Path
@@ -168,6 +169,7 @@ def get_qtime_cached_funcs() -> list:
 def publish_refreshed_qtime_alerts(
     service: QTimeReportService, refreshes: tuple[QTimeSnapshotRefresh, ...], *,
     as_of: date | None = None,
+    publish_details: Callable[[str, date, pd.DataFrame], None] | None = None,
 ) -> bool:
     """Publish all shops after a successful explicit source-snapshot refresh."""
     if (len(refreshes) != len(QTIME_SHOPS)
@@ -196,14 +198,25 @@ def publish_refreshed_qtime_alerts(
                     ),
                 )
                 service.publish_alert_results(empty, shop, reference_date)
-                continue
-            result = get_cached_shop_monitoring(
-                service, shop=shop, as_of=reference_date,
-                decision_mtime_ns=decision_stat[0], decision_size=decision_stat[1],
-            )
+                result = empty
+            else:
+                result = get_cached_shop_monitoring(
+                    service, shop=shop, as_of=reference_date,
+                    decision_mtime_ns=decision_stat[0], decision_size=decision_stat[1],
+                )
             if result.alert_publication_error:
                 succeeded = False
+                continue
         except Exception:
             logger.exception("Q-Time refreshed alert publication failed for shop=%s", shop)
             succeeded = False
+            continue
+        if publish_details is not None:
+            try:
+                if result.data_health.get("status") != "fresh":
+                    raise ValueError("Q-Time details unavailable")
+                publish_details(shop, reference_date, result.details)
+            except Exception as exc:
+                # Optional projections do not decide whether the alert ledger was published.
+                logger.error("QTIME_DETAIL_PUBLICATION_FAILED shop=%s cause=%s", shop, type(exc).__name__)
     return succeeded

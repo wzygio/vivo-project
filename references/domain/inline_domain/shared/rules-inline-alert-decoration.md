@@ -16,6 +16,23 @@ OOS 表示超出规格限，OOC 表示超出控制限。判定逻辑按指标和
 - [Excel 台账适配器](../../../../src/inline_domain/infrastructure/shared/alert_ledger_repository.py)按调用方传入的业务键维护两类台账。历史快照由 `oos_history_store.py` 与 `ooc_history_store.py` 分别管理，沿用各自的数据路径。
 - [预警查询](../../../../src/inline_domain/application/monitor/limit_alert_query.py)通过[共享筛选函数](../../../../src/inline_domain/core/shared/limit_alerts.py)按有效决定和时间选取记录。报表和预警矩阵的超规行只消费 OOS。巡检为 API 分别发布 OOS 和 OOC。
 
+### AOI 明细页与行内决定
+
+2026-12-15 起，AOI_RS 和 AOI_TT 的 OOS、OOC 工作簿均按产品保存明细。**唯一的人工决定是明细行的 `flag`**。在产品页修改该列，保存并关闭 Excel，在对应报表查询该产品后点击“刷新缓存”。Sheet 与 Lot 独立维护，片记录中的所属批号不代表存在一条批超规。完整业务键见 [RS 专用规则](../aoi_rs/rules-aoi-rs-special-decoration.md)及 [TT 专用规则](../aoi_tt/rules-aoi-tt-special-decoration.md)。
+
+| 本次计算 | 明细页处理 | 预警资格 |
+|---|---|---|
+| 首次出现的键 | 追加明细，按全局配置初始化一次，当前默认 `True`。显式参数豁免仅影响新键初值 | 按本行决定筛选 |
+| 已有键再次命中 | 更新测量值、规格和时间等计算字段，保留人工 `flag` 与备注 | `is_current=True` 且 `flag=False` 才进入时间筛选 |
+| 本次未命中或结果为空 | 保留原明细和 `flag`，标记 `is_current=False` | 不发布，不参与本次图表 |
+| 重新命中 | 恢复 `is_current=True`，沿用原决定 | 重新按业务时间筛选 |
+
+`True` 启用本模块的修饰或抑制预警，`False` 放行，`Delete` 隐去对应对象。系统维护 `is_current`，用户只编辑 `flag`。没有状态列的旧产品页按当期明细读取。旧版独立决策页不再参与取值，同键冲突以产品明细为准。正常发布移除该产品的旧决策页，旧文件随原子替换保存在同目录的 `.bak` 中。
+
+[行内决定合并](../../../../src/inline_domain/core/shared/aoi_ledger.py)按业务键匹配，行序变化不改变决定。报表缓存、预警中心、矩阵及 API 读取同一来源。管理员下载的明细包含版本校验信息，上传只更新 `flag`。只读展示不回写工作簿。报表与矩阵的 OOS 仍取上一完整 ISO 周。
+
+[刷新回执](../../../../src/inline_domain/infrastructure/shared/aoi_refresh.py)随配置的工作簿路径存放在同目录的 `<工作簿名>.xlsx.refresh.json`，只记录生产时间、版本、当前行数和校验签名。旧刷新页在首次发布时迁出。巡检用回执核验本轮生产，人工编辑不刷新生产时间。AOI 趋势预警、SPC 和 CTQ 保持各自的台账规则。
+
 以下以 SPC、CTQ 的 Sheet OOS 修饰流程为例。
 > 核验日期：2026-09-03
 

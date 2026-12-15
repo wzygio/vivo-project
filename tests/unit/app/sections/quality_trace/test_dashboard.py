@@ -1,4 +1,5 @@
 """Session isolation, failure projection and ID-only submission checks."""
+import pytest
 from streamlit.testing.v1 import AppTest
 
 from app.sections.quality_trace_domain.history import client, dashboard
@@ -124,3 +125,49 @@ def test_upload_maps_selected_columns_and_links_events_to_every_row(monkeypatch)
     page.text_input[0].set_value("no-match").run()
     assert page.info[0].value == "当前筛选未找到匹配明细。"
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("label,expected", [
+    ("全部", []), ("ID 超规", ["id_history"]), ("趋势关联", ["trend_history"]),
+])
+def test_select_every_visible_module_sends_all_choices(monkeypatch, label, expected):
+    page = _submit(monkeypatch)
+    original = client.query
+    calls = []
+
+    def query(product, ids, sections, modules):
+        calls.append((sections, modules))
+        result = original(product, ids, [], [])
+        result["meta"]["sections"] = sections or ["id_history", "trend_history"]
+        result["meta"]["modules"] = modules
+        return result
+
+    monkeypatch.setattr(client, "query", query)
+    page.selectbox(key="quality_trace_steps").select(label).run()
+    picker = page.multiselect(key="quality_trace_modules")
+    labels = {v: k for k, v in dashboard._MODULE_LABELS.items()}
+    selected = [labels.get(name, name) for name in reversed(picker.options)]
+    picker.set_value(selected).run()
+    assert not calls and not page.get("download_button")
+    page.button(key="quality_trace_submit").click().run()
+    assert calls == [(expected, selected)]
+    assert not page.exception and not page.error
+    assert ("IQC_LIFETIME" in selected) == (label != "ID 超规")
+    assert ("Q-Time" in selected) == (label != "趋势关联")
+    assert page.get("download_button")
+
+
+def test_explicit_subset_failure_never_widens_scope(monkeypatch):
+    page = _submit(monkeypatch)
+    calls = []
+
+    def denied(product, ids, sections, modules):
+        calls.append(modules)
+        raise client.QueryError("查询凭证无效。")
+
+    monkeypatch.setattr(client, "query", denied)
+    page.multiselect(key="quality_trace_modules").set_value(["SPC", "IQC_LIFETIME"]).run()
+    page.button(key="quality_trace_submit").click().run()
+    assert not page.exception and "凭证无效" in page.error[0].value
+    assert calls == [["SPC", "IQC_LIFETIME"]]
+    assert not page.get("download_button")

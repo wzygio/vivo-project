@@ -13,13 +13,13 @@ Identifier = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[^\s,
 class QualityQuery(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     product: str | None = Field(
-        default=None, description="省略时查询全部已启用且有权限的产品", pattern=r"^[A-Za-z0-9_-]{1,64}$"
+        default=None, description="省略时查询全部启用产品", pattern=r"^[A-Za-z0-9_-]{1,64}$"
     )
     sections: tuple[Section, ...] | None = Field(
         default=None, min_length=1, max_length=2, description="省略时自动选择适用项目"
     )
     modules: tuple[Module, ...] = Field(
-        default=(), max_length=24, description="省略或空数组表示所选项目下的全部授权模块"
+        default=(), max_length=24, description="省略或空数组表示所选项目下的全部适用模块"
     )
     lot_ids: tuple[Identifier, ...] = Field(default=(), max_length=1000)
     sheet_ids: tuple[Identifier, ...] = Field(default=(), max_length=1000)

@@ -9,11 +9,12 @@ import threading
 import pandas as pd
 
 from src.inline_domain.core.monitor.capability_trend import (
-    MonthKey,
+    MonthKey, _replace_rows,
     capability_history_for_storage,
     normalize_capability_history,
     update_weekly_history,
 )
+from src.inline_domain.core.monitor.capability_projects import project_rollup
 from src.inline_domain.core.monitor.cpk_summary import capability_summary_columns
 from src.inline_domain.infrastructure.monitor.excel_alarm_store import read_cached_alarm_workbook
 from src.inline_domain.infrastructure.monitor.summary_workbook_store import (
@@ -77,7 +78,7 @@ class CapabilitySummaryStore:
     def _write(self, rows: pd.DataFrame) -> None:
         result = replace_product_period_sheets(
             self.workbook_path, rows, sheet_suffix=f" {self.metric.upper()}",
-            normalizer=lambda frame: capability_history_for_storage(frame, metric=self.metric),
+            normalizer=lambda frame: capability_history_for_storage(frame, metric=self.metric).round(13),
         )
         if not result.written:
             raise MonitorSummaryWorkbookError(result.error or "Capability summary write failed")
@@ -96,6 +97,21 @@ class CapabilitySummaryStore:
             self._write(normalized)
             return self.read()
 
+    def refresh_projects(
+        self, weekly_rows: pd.DataFrame, ledger: pd.DataFrame, *, as_of: pd.Timestamp,
+    ) -> pd.DataFrame:
+        """Publish identities and all derived counts in the same workbook transaction."""
+        with self._update_lock, _interprocess_lock(self.workbook_path):
+            current = self.read()
+            selected = current.loc[current["产品"].isin(weekly_rows["产品"])].reset_index(drop=True)
+            updated, _ = project_rollup(_replace_rows(selected, weekly_rows), ledger,
+                                        metric=self.metric, as_of=as_of)
+            try:
+                pd.testing.assert_frame_equal(selected, updated, rtol=0, atol=1e-12)
+            except AssertionError:
+                self._write(updated)
+            return updated
+
     def refresh_weeks(
         self, weekly_rows: pd.DataFrame, *, complete_months: Iterable[MonthKey] = (),
         as_of: object | None = None,
@@ -103,6 +119,8 @@ class CapabilitySummaryStore:
         """Commit week replacements and their owning aggregates as one transaction."""
         with self._update_lock, _interprocess_lock(self.workbook_path):
             current = self.read()
+            if "统计口径" in current:
+                raise ValueError("Project histories require weekly identities and ledger decisions")
             updated = update_weekly_history(
                 current, weekly_rows, metric=self.metric, complete_months=complete_months,
                 as_of=as_of,

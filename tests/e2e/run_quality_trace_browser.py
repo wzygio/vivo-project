@@ -33,11 +33,24 @@ def _fixture(product, ids, sections, factories, domains, today):
         raise ValueError("synthetic source detail")
     matches, coverage = [], []
     for section, module in combinations(sections, domains):
+        kind = "sheet" if ids["sheet"] else "lot"
+        code = ids[kind][0]
         trend = section == "trend_history"
+        if (trend and module == "Q-Time") or (not trend and module.startswith("IQC_")):
+            continue
         suffix = ("CPK" if module == "SPC" else "TREND") if trend else "OOS"
         factor = f"{module}-{suffix}"
+        factory = "ARRAY"
+        if module.startswith("IQC_"):
+            factor, factory = module.replace("_", "-"), "OLED"
+        elif module == "Q-Time":
+            factor = "Q-Time-ARRAY"
         status = "no_match" if code == "EMPTY" else "partial" if code == "PARTIAL" else "hit"
-        if trend and kind != "sheet":
+        if module == "Q-Time":
+            kind, code = "lot", ids["lot"][0] if ids["lot"] else ""
+            if not code:
+                status = "not_applicable"
+        elif (trend or module == "SPC") and kind != "sheet":
             status = "not_applicable"
         coverage.append(dict(section=section, factor=factor, status=status,
                              reason="sheet_required" if status == "not_applicable" else ""))
@@ -45,7 +58,7 @@ def _fixture(product, ids, sections, factories, domains, today):
             matches.append(dict(product=product, section=section, event_id=f"{product}-{factor}", factor=factor,
                                 source="replay" if trend else "official",
                                 matched_inputs=[{"type": kind, "id": code}], entity_type=kind,
-                                entity_id=code, step_id="ABC", parameter="Measure", factory="ARRAY",
+                                entity_id=code, step_id="ABC", parameter="Measure", factory=factory,
                                 evidence=[dict(measure="max", value=2, boundary="usl", limit=1)],
                                 flag="MUST_NOT_LEAK"))
     return dict(matches=matches, coverage=coverage)
@@ -98,7 +111,7 @@ def main() -> None:
                         ("Z517",) if published else ("Z517", "M678"), ("ARRAY", "OLED", "TP"),
                         ("SPC",) if published else ("SPC", "AOI_TT", "AOI_RS"))
     app = create_app(quality_service=None if published else _fixture,
-                     clients_provider=lambda: [allowed])
+                     enabled_products=lambda: list(allowed.products), clients_provider=lambda: [allowed])
     calls = []
 
     @app.middleware("http")

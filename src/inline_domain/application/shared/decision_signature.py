@@ -3,12 +3,12 @@
 阶段 1：``file_stat_signature = (mtime_ns, size)``，每次页面运行廉价读取；
 阶段 2：决策内容签名 = ``compute_decision_signature(load_alert_decisions(...))``，
 由 ``st.cache_data`` 以 (workbook 路径, sheet, mtime_ns, size) 为键缓存——
-file_stat 未变不重读 ``__flags``（避免普通 rerun 反复启动 Excel COM），
-file_stat 变化才重读。系统重写产品明细 sheet 只改变 mtime，不改变决策内容 hash，
-因此不会触发自触发刷新循环。
+file_stat 未变不重读工作簿（避免普通 rerun 反复启动 Excel COM）。
+AOI 按 Sheet/Lot 完整业务键读取产品明细页的 flag。
+仅重写明细、未改变有效决定时，决策内容 hash 不变。
 
 失败语义：工作簿不存在返回确定性空签名（``EMPTY_DECISION_SIGNATURE``）；
-``__flags`` 存在但读取失败必须把 ``AlertLedgerReadError`` 向上抛，
+台账存在但读取失败必须把 ``AlertLedgerReadError`` 向上抛，
 不得降级为空签名（否则历史用户决策会被解释为默认 True 而丢失）。
 """
 
@@ -19,6 +19,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from src.inline_domain.core.aoi_rs.aoi_rs_decoration import AOI_RS_OOS_KEY_COLUMNS
 from src.inline_domain.core.aoi_tt.alert_points import TT_POINT_KEYS
 from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
 from src.inline_domain.application.shared.decorated_data import resolve_scope_decoration_path
@@ -62,9 +63,9 @@ def get_decision_signature(
     signature_port: DecisionSignaturePort | None = None,
     key_columns: tuple[str, ...] | None = None,
 ) -> str:
-    """返回指定工作簿中 ``<sheet_name>__flags`` 决策台账的内容签名。
+    """返回指定工作簿中该产品有效决定的内容签名。
 
-    工作簿不存在 -> 确定性空签名；``__flags`` 存在但读取失败 ->
+    工作簿不存在 -> 确定性空签名；台账存在但读取失败 ->
     ``AlertLedgerReadError`` 上抛（页面现有 except 路径处理）。
     """
     path = Path(workbook_path)
@@ -108,7 +109,10 @@ def get_scope_decision_signature(
     )
     signature = get_decision_signature(
         workbook_path, prod_code, signature_port=signature_port,
-        key_columns=tuple(TT_POINT_KEYS) if normalized_scope == "aoi_tt" else None,
+        key_columns={
+            "aoi_tt": tuple(TT_POINT_KEYS),
+            "aoi_rs": tuple(AOI_RS_OOS_KEY_COLUMNS),
+        }.get(normalized_scope),
     )
     oos = ConfigLoader.get_default_decoration_flag(f"{normalized_scope}_oos")
     ooc = ConfigLoader.get_default_decoration_flag(f"{normalized_scope}_ooc")

@@ -74,7 +74,7 @@ def render_parts_filters(
         selected_equipment_types=[],
     )
     equipment_key = "parts_filter_equipment_types"
-    if equipment_key in st.session_state:
+    if any(value not in available_equipment_types for value in st.session_state.get(equipment_key, [])):
         st.session_state[equipment_key] = [
             value for value in st.session_state[equipment_key] if value in available_equipment_types
         ]
@@ -92,7 +92,7 @@ def render_parts_filters(
         selected_equipment_types=selected_equipment_types,
     )
     part_key = "parts_filter_part_types"
-    if part_key in st.session_state:
+    if any(value not in available_part_types for value in st.session_state.get(part_key, [])):
         st.session_state[part_key] = [
             value for value in st.session_state[part_key] if value in available_part_types
         ]

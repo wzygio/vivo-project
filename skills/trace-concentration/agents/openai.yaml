@@ -1,0 +1,3 @@
+interface:
+  display_name: "过货集中性分析"
+  short_description: "按选片比较 SPC 周度与腔室、AOI 日度及 Q-Time 批次线索并绘图"

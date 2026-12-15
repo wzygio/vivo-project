@@ -1,16 +1,16 @@
-"""TTL-driven maintenance for fabricated critical-parts snapshots."""
+"""Business-period maintenance for fabricated critical-parts snapshots."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
-import tempfile
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
+from src.shared_kernel.infrastructure.file_lock import publication_lock
+from src.shared_kernel.infrastructure.parquet_snapshot import publish_parquet
 from src.equipment_domain.core.parts_identity import build_fabricated_param_name
 from src.equipment_domain.infrastructure.fake_data import (
     FabricationPolicy,
@@ -32,7 +32,7 @@ class FabricatedUpdateResult:
 
 @dataclass(frozen=True)
 class FabricatedFileUpdateOutcome:
-    """Result of applying the TTL maintenance policy to one snapshot file."""
+    """Result of applying the growth policy to one snapshot file."""
 
     path: Path
     updated: bool
@@ -68,16 +68,9 @@ def _build_lifetime_by_key(spec_df: pd.DataFrame) -> dict[tuple[str, str, str], 
     return lifetime_by_key
 
 
-def update_fabricated_snapshot(
-    snapshot_df: pd.DataFrame,
-    spec_df: pd.DataFrame,
-    policy: FabricationPolicy,
-    *,
-    periods: int = 1,
-) -> FabricatedUpdateResult:
-    """Advance a snapshot through deterministic, near-arithmetic daily steps."""
-    if isinstance(periods, bool) or not isinstance(periods, int) or periods <= 0:
-        raise ValueError("update periods must be a positive integer")
+def _validated_inputs(
+    snapshot_df: pd.DataFrame, spec_df: pd.DataFrame,
+) -> tuple[pd.DataFrame, list[tuple[str, str, str]], dict[tuple[str, str, str], float], pd.Series, pd.Series]:
     missing = [column for column in SNAPSHOT_COLUMNS if column not in snapshot_df.columns]
     if missing:
         raise ValueError(f"missing fabricated snapshot columns: {missing}")
@@ -106,11 +99,25 @@ def update_fabricated_snapshot(
     if times.isna().any():
         raise ValueError("fabricated snapshot contains invalid measurement times")
 
+    return updated, keys, lifetime_by_key, values, times
+
+
+def update_fabricated_snapshot(
+    snapshot_df: pd.DataFrame,
+    spec_df: pd.DataFrame,
+    policy: FabricationPolicy,
+    *,
+    periods: int = 1,
+) -> FabricatedUpdateResult:
+    """Advance a snapshot through deterministic, near-arithmetic growth steps."""
+    if isinstance(periods, bool) or not isinstance(periods, int) or periods <= 0:
+        raise ValueError("update periods must be a positive integer")
+    updated, keys, lifetime_by_key, values, times = _validated_inputs(snapshot_df, spec_df)
     reset_rows = 0
     current_values = values.astype(float).to_numpy(copy=True)
     current_times = pd.Series(times, index=updated.index)
     for _ in range(periods):
-        next_times = current_times + pd.Timedelta(hours=policy.snapshot_ttl_hours)
+        next_times = current_times + pd.Timedelta(hours=policy.growth_period_hours)
         next_values: list[float] = []
         for key, current_value, next_time in zip(
             keys,
@@ -140,6 +147,11 @@ def update_fabricated_snapshot(
 
     updated["value"] = pd.Series(current_values, index=updated.index, dtype=float)
     updated["glass_start_time"] = current_times
+    if "last_advanced_at" in updated.attrs:
+        anchor = _normalize_timestamp(updated.attrs["last_advanced_at"], name="last_advanced_at")
+        updated.attrs["last_advanced_at"] = (
+            anchor + pd.Timedelta(hours=policy.growth_period_hours * periods)
+        ).isoformat()
     return FabricatedUpdateResult(
         snapshot_df=updated,
         summary={
@@ -161,20 +173,91 @@ def _normalize_timestamp(value: pd.Timestamp, *, name: str) -> pd.Timestamp:
     return timestamp
 
 
-def _write_snapshot_atomically(snapshot_df: pd.DataFrame, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(
-        prefix=f".{path.stem}-",
-        suffix=path.suffix,
-        dir=path.parent,
-        delete=False,
-    ) as temporary_file:
-        temporary_path = Path(temporary_file.name)
-    try:
-        snapshot_df.loc[:, SNAPSHOT_COLUMNS].to_parquet(temporary_path, index=False)
-        temporary_path.replace(path)
-    finally:
-        temporary_path.unlink(missing_ok=True)
+def _maintain_snapshot(
+    path: Path,
+    specs: pd.DataFrame,
+    policy: FabricationPolicy,
+    now: pd.Timestamp,
+    *,
+    force: bool,
+    create: bool,
+    measurement_end: pd.Timestamp,
+) -> FabricatedFileUpdateOutcome:
+    """Read and publish the measurements and their business clock as one generation."""
+    step = pd.Timedelta(hours=policy.growth_period_hours)
+    created = not path.exists()
+    if created and not create:
+        raise FileNotFoundError(f"fabricated snapshot not found: {path}")
+
+    summary = {"updated_rows": 0, "reset_rows": 0}
+    if created:
+        generated = generate_fabricated_snapshot(specs, policy, as_of=measurement_end)
+        frame = generated.snapshot_df
+        summary.update(generated.summary)
+    else:
+        frame = pd.read_parquet(path)
+    if frame.empty or not set(SNAPSHOT_COLUMNS).issubset(frame.columns):
+        raise ValueError("Empty or incomplete fabricated snapshot")
+    times = pd.to_datetime(frame["glass_start_time"], errors="raise")
+    if times.isna().any():
+        raise ValueError("Invalid fabricated measurement times")
+
+    # A legacy file has no reliable period count. Preserve its values and phase
+    # differences, recording the old maximum so original times are recoverable.
+    legacy = "last_advanced_at" not in frame.attrs
+    if legacy:
+        frame.attrs["legacy_latest_at"] = times.max().isoformat()
+    anchor = now if created or legacy else _normalize_timestamp(
+        frame.attrs["last_advanced_at"], name="last_advanced_at",
+    )
+    elapsed = max(now - anchor, pd.Timedelta(0))
+    completed = elapsed // step
+    periods = 1 if force else completed
+    if periods:
+        result = update_fabricated_snapshot(frame, specs, policy, periods=periods)
+        summary.update(result.summary)
+        frame = result.snapshot_df
+        times = frame["glass_start_time"]
+
+    # A forced step consumes at most one period. An early forced step must
+    # neither put the clock in the future nor discard a partial period.
+    advanced = min(now, anchor + step * min(periods, completed))
+    start = now - pd.Timedelta(days=policy.max_age_days)
+    repair = times.min() < start or times.max() > now
+    if repair:
+        times = times + (measurement_end - times.max())
+        if times.min() < start:
+            raise ValueError("Fabricated time spread exceeds the reporting window")
+        frame["glass_start_time"] = times
+
+    changed = created or legacy or repair or periods > 0 or anchor > now
+    if changed:
+        if not periods and not created:
+            _validated_inputs(frame, specs)
+        frame.attrs["last_advanced_at"] = advanced.isoformat()
+        publish_parquet(path, frame.loc[:, SNAPSHOT_COLUMNS])
+
+    reason = "snapshot-valid"
+    if created:
+        reason = "snapshot-created"
+    elif force:
+        reason = "forced"
+    elif legacy:
+        reason = "legacy-migrated"
+    elif periods:
+        reason = "periods-advanced"
+    elif repair or anchor > now:
+        reason = "time-repaired"
+    return FabricatedFileUpdateOutcome(
+        path=path, created=created, updated=changed and not created,
+        summary={
+            **summary, "reason": reason, "update_periods": periods,
+            "growth_period_hours": policy.growth_period_hours,
+            "last_advanced_at": advanced.isoformat(),
+            "age_hours": elapsed.total_seconds() / 3600,
+            "time_repaired": bool(repair),
+        },
+    )
 
 
 def update_fabricated_snapshot_file(
@@ -185,66 +268,13 @@ def update_fabricated_snapshot_file(
     now: pd.Timestamp,
     force: bool = False,
 ) -> FabricatedFileUpdateOutcome:
-    """Update an expired fabricated snapshot; never create an initial dataset."""
-    snapshot_path = build_fabricated_snapshot_path(spec_df, output_dir)
-    if not snapshot_path.exists():
-        raise FileNotFoundError(f"fabricated snapshot not found: {snapshot_path}")
-
-    current_time = _normalize_timestamp(now, name="now")
-    modified_time = datetime.fromtimestamp(snapshot_path.stat().st_mtime)
-    age_hours = (
-        current_time.to_pydatetime() - modified_time
-    ).total_seconds() / 3600
-    existing = pd.read_parquet(snapshot_path)
-    measurement_times = pd.to_datetime(existing["glass_start_time"], errors="raise")
-    future_offset = measurement_times.max() - current_time
-    repaired = future_offset > pd.Timedelta(0)
-    if repaired:
-        existing = existing.copy()
-        existing["glass_start_time"] = measurement_times - future_offset
-    if not force and age_hours < policy.snapshot_ttl_hours:
-        if repaired:
-            _write_snapshot_atomically(existing, snapshot_path)
-        return FabricatedFileUpdateOutcome(
-            path=snapshot_path,
-            updated=bool(repaired),
-            summary={
-                "updated_rows": 0,
-                "reset_rows": 0,
-                "age_hours": float(age_hours),
-                "ttl_hours": int(policy.snapshot_ttl_hours),
-                "reason": "future-time-repaired" if repaired else "snapshot-valid",
-                "update_periods": 0,
-            },
+    """Manual maintenance never creates a missing snapshot."""
+    path = build_fabricated_snapshot_path(spec_df, output_dir)
+    current = _normalize_timestamp(now, name="now")
+    with publication_lock(path):
+        return _maintain_snapshot(
+            path, spec_df, policy, current, force=force, create=False, measurement_end=current,
         )
-
-    update_periods = (
-        1
-        if force
-        else max(1, int(age_hours // policy.snapshot_ttl_hours))
-    )
-    result = update_fabricated_snapshot(
-        existing,
-        spec_df,
-        policy,
-        periods=update_periods,
-    )
-    # Forced updates and legacy snapshots must never move timestamps past now.
-    updated_times = result.snapshot_df["glass_start_time"]
-    future_offset = updated_times.max() - current_time
-    if future_offset > pd.Timedelta(0):
-        result.snapshot_df["glass_start_time"] = updated_times - future_offset
-    _write_snapshot_atomically(result.snapshot_df, snapshot_path)
-    return FabricatedFileUpdateOutcome(
-        path=snapshot_path,
-        updated=True,
-        summary={
-            **result.summary,
-            "age_hours": float(age_hours),
-            "ttl_hours": int(policy.snapshot_ttl_hours),
-            "reason": "forced" if force else "snapshot-expired",
-        },
-    )
 
 
 def ensure_fabricated_snapshot_file(
@@ -253,31 +283,13 @@ def ensure_fabricated_snapshot_file(
     *,
     output_dir: str | Path,
     now: pd.Timestamp,
+    measurement_end: pd.Timestamp | None = None,
 ) -> FabricatedFileUpdateOutcome:
-    """Create a missing snapshot or advance an expired snapshot automatically."""
-    current_time = _normalize_timestamp(now, name="now")
-    snapshot_path = build_fabricated_snapshot_path(spec_df, output_dir)
-    if snapshot_path.exists():
-        return update_fabricated_snapshot_file(
-            spec_df,
-            policy,
-            output_dir=output_dir,
-            now=current_time,
+    """Bootstrap or advance a snapshot under the shared page/inspection lock."""
+    current = _normalize_timestamp(now, name="now")
+    end = current if measurement_end is None else min(current, measurement_end)
+    path = build_fabricated_snapshot_path(spec_df, output_dir)
+    with publication_lock(path):
+        return _maintain_snapshot(
+            path, spec_df, policy, current, force=False, create=True, measurement_end=end,
         )
-
-    generated = generate_fabricated_snapshot(spec_df, policy, as_of=current_time)
-    _write_snapshot_atomically(generated.snapshot_df, snapshot_path)
-    return FabricatedFileUpdateOutcome(
-        path=snapshot_path,
-        created=True,
-        updated=False,
-        summary={
-            **generated.summary,
-            "updated_rows": 0,
-            "reset_rows": 0,
-            "update_periods": 0,
-            "age_hours": 0.0,
-            "ttl_hours": int(policy.snapshot_ttl_hours),
-            "reason": "snapshot-created",
-        },
-    )

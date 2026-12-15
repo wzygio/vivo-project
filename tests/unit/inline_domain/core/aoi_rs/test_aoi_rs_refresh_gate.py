@@ -11,10 +11,10 @@ from pathlib import Path
 import pandas as pd
 
 from src.inline_domain.application.aoi_rs.decoration_service import prepare_aoi_rs_decoration
+from src.inline_domain.core.aoi_rs.aoi_rs_decoration import AOI_RS_OOS_KEY_COLUMNS
 from src.inline_domain.infrastructure.shared import (
     alert_ledger_repository as oos_decoration,
 )
-from src.inline_domain.core.shared.oos_decoration import REFRESH_META_SHEET_NAME
 
 NOW = datetime(2026, 8, 18, 12, 0, 0)
 
@@ -79,11 +79,11 @@ def test_prepare_aoi_rs_decoration_scope_gates_workbook_writes(
     write_calls = _spy_writes(monkeypatch)
     kwargs = dict(scope="aoi_rs", product_revision="R1", decision_signature="sig-1")
 
-    # 首次：产品 sheet + 决策台账 + meta 一起写入
+    # 首次仅生成产品明细页
     first = prepare_aoi_rs_decoration(
         _lot_points(), _sheet_points(), _spec_df(), tmp_path, "M678", now=NOW, **kwargs
     )
-    assert write_calls == [("M678", "M678__flags", REFRESH_META_SHEET_NAME)]
+    assert write_calls == [("M678",)]
     assert set(first.decoration_df["chart_kind"]) == {"lot", "sheet"}
 
     # 未变化且 TTL 未到 → 不写文件，但仍返回 merge 结果
@@ -101,7 +101,7 @@ def test_prepare_aoi_rs_decoration_scope_gates_workbook_writes(
         now=NOW + timedelta(hours=2),
     )
     assert len(write_calls) == 2
-    assert write_calls[-1] == ("M678", REFRESH_META_SHEET_NAME)
+    assert write_calls[-1] == ("M678",)
 
     # 决策签名变化 → 重写
     prepare_aoi_rs_decoration(
@@ -121,7 +121,7 @@ def test_prepare_aoi_rs_decoration_without_scope_keeps_legacy_always_write(
     prepare_aoi_rs_decoration(_lot_points(), _sheet_points(), _spec_df(), tmp_path, "M678")
     prepare_aoi_rs_decoration(_lot_points(), _sheet_points(), _spec_df(), tmp_path, "M678")
 
-    assert write_calls == [("M678", "M678__flags"), ("M678",)]
+    assert write_calls == [("M678",), ("M678",)]
 
 
 def test_prepare_aoi_rs_decoration_migrates_legacy_product_sheet_flags(
@@ -163,6 +163,6 @@ def test_prepare_aoi_rs_decoration_migrates_legacy_product_sheet_flags(
     sheet_row = result.decoration_df[result.decoration_df["chart_kind"] == "sheet"]
     assert sheet_row["flag"].tolist() == [False]
     decisions = oos_decoration.load_alert_decisions(
-        tmp_path, "aoi_rs_oos_decoration.xlsx", "M678"
+        tmp_path, "aoi_rs_oos_decoration.xlsx", "M678", key_columns=AOI_RS_OOS_KEY_COLUMNS
     )
     assert decisions["flag"].tolist().count(False) == 1

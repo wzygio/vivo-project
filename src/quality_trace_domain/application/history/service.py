@@ -1,12 +1,8 @@
 """Read-only cross-domain orchestration over authorized, explicit ID batches."""
 
-import logging
-
 from src.quality_trace_domain.application.history.id_history import FACTORS
 from src.quality_trace_domain.core.history.events import public_event
-from src.shared_kernel.infrastructure.api_workbook_cache import WorkbookVersionError
 
-LOG = logging.getLogger(__name__)
 TRENDS = {
     "SPC-CPK": "SPC",
     "SPC-CPM": "SPC",
@@ -15,18 +11,6 @@ TRENDS = {
     "IQC-LIFETIME": "IQC_LIFETIME",
     "IQC-MATERIAL": "IQC_MATERIAL",
 }
-
-
-def _trend(read, factor):
-    for attempt in range(2):
-        try:
-            return read(factor)
-        except WorkbookVersionError:
-            if attempt:
-                return {"status": "unavailable", "reason": "source_changed", "matches": []}
-        except (ValueError, TypeError, OSError, KeyError, OverflowError) as exc:
-            LOG.warning("TRACE_SOURCE_UNAVAILABLE factor=%s cause=%s", factor, type(exc).__name__)
-            return {"status": "unavailable", "reason": "result_unavailable", "matches": []}
 
 
 def query_history(
@@ -86,7 +70,7 @@ def query_history(
             elif not any(len(s) == 11 for s in ids["sheet"]):
                 result = {"status": "not_applicable", "reason": "sheet_length", "matches": []}
             else:
-                result = _trend(trend_query, factor)
+                result = trend_query(factor)
                 if any(len(s) != 11 for s in ids["sheet"]) and result["status"] != "unavailable":
                     result = dict(result, status="partial", reason="sheet_length")
             collect("trend_history", factor, result)

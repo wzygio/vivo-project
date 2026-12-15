@@ -79,6 +79,10 @@ def test_weekly_total_uses_shifted_snapshot_final_pipeline_exemptions_and_specs(
         {"prod_code": "P", "period_label": "2026-W45", "total_projects": 1},
         {"prod_code": "P", "period_label": "2026-W46", "total_projects": 0},
     ]
+    projects = _source(tmp_path, metadata).read_weekly_projects(
+        "P", ["2026-W45", "2026-W46"], metric=metric, as_of="2026-11-17",
+    )
+    assert projects.project_keys.tolist() == [(("ARRAY", "100", "CD"),), ()]
     assert original.read_bytes() == before
     assert not (tmp_path / "decisions.xlsx").exists()
     pd.testing.assert_frame_equal(metadata["catalog"], _frames()[1]["catalog"])

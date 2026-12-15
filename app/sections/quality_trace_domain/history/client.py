@@ -10,7 +10,7 @@ import requests
 
 _STATUS = {
     401: "当前无法验证查询权限，请联系报表维护人员。",
-    403: "当前查询范围未获授权，请检查产品、查询项目或追溯模块。",
+    403: "追溯服务拒绝了请求，请联系报表维护人员。",
     410: "查询结果已过期，请重新查询。",
     413: "结果过大，请减少查询的 ID 数量并分批提交。",
     422: "查询条件无效或结果版本已变化，请检查输入后重新查询。",
@@ -43,19 +43,40 @@ def access_revision() -> bytes:
     return sha256("\0".join(_config()).encode()).digest()
 
 
-def _read(session: requests.Session, payload: dict) -> dict:
+def _read(session: requests.Session, payload: dict, route: str = "query") -> dict:
     endpoint, key = _config()
     parsed = urlsplit(endpoint)
     if (not key or parsed.scheme not in ("http", "https") or not parsed.hostname
             or parsed.username is not None or parsed.query or parsed.fragment):
         raise QueryError("无法确认追溯服务地址或查询凭证，请联系报表维护人员。")
     response = session.post(
-        f"{endpoint}/api/v1/quality-traces/query", json=payload, headers={"X-API-Key": key},
+        f"{endpoint}/api/v1/quality-traces/{route}", json=payload, headers={"X-API-Key": key},
         timeout=(5, 110), allow_redirects=False,
     )
+    if route == "concentration" and response.status_code == 413:
+        raise QueryError("结果过大，请限定产品后重试。")
     if response.status_code != 200:
         raise QueryError(_STATUS.get(response.status_code, _UNAVAILABLE))
     return response.json()
+
+
+def concentration(payload: dict, products: list[str]) -> dict:
+    from api.quality_trace.concentration import Analysis
+    try:
+        with requests.Session() as session:
+            session.trust_env = False
+            data = Analysis.model_validate(_read(session, payload, "concentration"))
+        selected = [payload["product"]] if payload["product"] else products
+        if (data.input_count != len(payload["sheet_ids"])
+                or {row.product for row in data.coverage} != set(selected)
+                or any(row.product not in selected or row.module != payload["module"]
+                       or row.factory != payload["factory"] for row in (*data.series, *data.coverage))):
+            raise QueryError(_INVALID)
+        return data.model_dump(mode="json")
+    except requests.RequestException as exc:
+        raise QueryError(_UNAVAILABLE) from exc
+    except (KeyError, ValueError, TypeError, AttributeError) as exc:
+        raise QueryError(_INVALID) from exc
 
 
 def _scope(meta: dict, payload: dict) -> tuple[list[str], list[str], list[str]]:

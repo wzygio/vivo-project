@@ -53,7 +53,7 @@ def test_atomic_iqc_index(tmp_path):
     assert len(read_index(path, "Z517")["glasses"]) == 2
 
 
-def test_iqc_explicit_grant_public_projection(monkeypatch, tmp_path):
+def test_iqc_public_projection_with_standard_key(monkeypatch, tmp_path):
     from hashlib import sha256
 
     from fastapi.testclient import TestClient
@@ -84,9 +84,6 @@ def test_iqc_explicit_grant_public_projection(monkeypatch, tmp_path):
     }
     with TestClient(app, headers={"X-API-Key": "test-only"}) as session:
         url = "/api/v1/quality-traces/query"
-        assert session.post(url, json=query).status_code == 403
-        caller[0] = ApiClient("trial", key, ("Z517",), ("OLED",), ("IQC_LIFETIME",))
-        assert session.get("/api/v1/sheet-anomalies").status_code == 403
         response = session.post(url, json=query)
         assert response.status_code == 200
         data = response.json()

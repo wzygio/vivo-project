@@ -15,6 +15,7 @@ equipment:
     warning_threshold: 90.0
     over_threshold: 100.0
   fabrication:
+    growth_period_hours: 12  # 业务增长周期，独立于全局缓存有效期
     random_seed: 20260715
     initial_value_ratio_range: [0.0, 1.0]
     initial_lookback_days: 2

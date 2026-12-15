@@ -10,7 +10,7 @@ from streamlit.testing.v1 import AppTest
 
 from app.components import page_header
 from src.shared_kernel.config import ConfigLoader
-from app.sections.yield_domain import resource_config
+from app.sections.yield_domain import resource_config, weekly_export
 from app.utils.app_setup import AppSetup
 from src.shared_kernel.infrastructure import db_handler
 from src.yield_domain import composition
@@ -55,17 +55,26 @@ def test_page_publishes_results_and_defers_sheet_failure_until_details_requested
     monkeypatch.setattr(analysis, "get_sheet_defect_rates", sheet_failure)
     monkeypatch.setattr(analysis, "get_mapping_data", lambda *args, **kwargs: pd.DataFrame())
     page = Path(__file__).resolve().parents[4] / "app/pages/入库不良率分析看板.py"
-    app = AppTest.from_file(str(page)).run(timeout=20)
+    # A download created before the first query must reflect the new publications.
+    monkeypatch.setattr(ConfigLoader, "get_enabled_products", lambda **_: ["M678"])
+    monkeypatch.setattr(weekly_export, "_input_revision", lambda _: ((tmp_path / "lots.xlsx").exists(),))
+    app = AppTest.from_file(str(page))
+    app.session_state["yield_weekly_report"] = weekly_export.WeeklyYieldExport(
+        weekly_export.ReportWeek.previous(), ("M678",), b"old", (False,),
+    )
+    app.run(timeout=20)
     assert not app.exception
     assert (tmp_path / "lots.xlsx").exists()
     assert (tmp_path / "trends.xlsx").exists()
+    assert not app.get("download_button")
+    assert any("周报数据已更新" in item.value for item in app.info)
     assert publisher.read("M678", "lot", day).status == "no_data"
     assert publisher.read("M678", "trend", day).status == "no_data"
     assert not app.error
     assert not sheet_calls
     assert any('Group Level' in item.value for item in app.subheader)
-    assert [item.label for item in app.expander[:2]] == [
-        'Lot 超规预警中心（周度，ISO周）', '趋势预警中心（周度，ISO周）',
+    assert [item.label for item in app.expander[:3]] == [
+        '良率周报导出（PPT）', 'Lot 超规预警中心（周度，ISO周）', '趋势预警中心（周度，ISO周）',
     ]
     assert all("internal source failure" not in item.value for item in app.error)
     versions = {path.name: path.stat().st_mtime_ns for path in tmp_path.glob("*.xlsx")}

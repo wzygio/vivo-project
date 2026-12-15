@@ -34,7 +34,25 @@ python -m tools.replay_aoi_traces --product Z517 --scope aoi_tt --end 2026-12-13
 
 ## IQC 共用的批次映射
 
-两类 IQC 查询均需额外模块授权。每个 Glass 必须在本产品索引中唯一对应蒸镀批次。缺失或多批冲突的半片不参与关联，另一半有独立证据时仍可使用。无索引或完全无法确认批次时为 `no_batch_evidence`，部分映射不确定时可见 `batch_unverified`。有映射但正式记录不足以覆盖相关 Glass 时可见 `source_incomplete`。
+两类 IQC 查询均使用统一 API Key。每个 Glass 必须在本产品索引中唯一对应蒸镀批次。缺失或多批冲突的半片不参与关联，另一半有独立证据时仍可使用。无索引或完全无法确认批次时为 `no_batch_evidence`，部分映射不确定时可见 `batch_unverified`。有映射但正式记录不足以覆盖相关 Glass 时可见 `source_incomplete`。
+
+### 从 Sheet 取得蒸镀批次
+
+[离线读取器](../../../../src/quality_trace_domain/infrastructure/history/evaporation.py)按启用产品读取 `mdw.spot_glass_batch_info`。与 [Yield 的批次查询](../../../../src/yield_domain/infrastructure/data_loader.py)使用同一规则，传入相同窗口时可逐片复核。
+
+1. 按 `productcode` 和 `glass_id` 前 11 位组成的 `sheet_id` 分组。按 `timekey` 降序排列，同一时刻按完整 `lot` 降序，空值排在最后。
+2. 取首行 `lot` 的前 8 位为 `batch_no`。例如 `26/11/01ABC` 对应 `26/11/01`，索引统一保存为 `2026-11-01`。最新记录缺少批次时不回退到旧记录。
+3. [追溯匹配](../../../../src/quality_trace_domain/core/history/evaporation.py)只保留来源实际出现、且自身最新批次与 Sheet 批次一致的 12 位 Glass。两半批次冲突时保留可核实的一半。不能用入库 Lot、预警日期或另一半的批次代替缺失证据。
+
+IQC 寿命巡检发布预警后刷新索引。默认覆盖截至参考日的 365 个自然日，`timekey` 从首日的 `YYYYMMDD` 起，到末日次日之前。此窗口决定能查到哪些批次，API 的历史日期参数只筛选事件。也可以[单独同步](../../../../tools/sync_iqc_batches.py)，省略产品时覆盖全部启用产品。
+
+```powershell
+python -m tools.sync_iqc_batches --product Z517
+```
+
+可用 `--start` 和 `--end` 指定包含两端的日期。每次按产品替换自动索引，缩短窗口会缩小覆盖范围。空结果保留该产品上次发布，禁止用更早的截止日覆盖新版。单次读取超过 50 万行会中止发布。自动同步只更新 Glass 到批次的关系，保留手工发布的整份产品索引。验证见[批次关联测试](../../../../tests/unit/test_quality_trace_batches.py)。
+
+### 手工发布完整映射
 
 维护人员用[发布工具](../../../../tools/publish_iqc_trace.py)读取已核验的 UTF-8 CSV。Glass 表必须包含 `product,glass_id,batch`，材料表包含 `product,batch,material`。批次支持 `YY/MM/DD`、`YYYY/M/D`、`YYYYMMDD` 或 ISO 日期。先核对业务批次含义，再统一成日期键。
 

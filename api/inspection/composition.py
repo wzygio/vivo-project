@@ -16,6 +16,12 @@ def produce_yield(product: str, reference_date: date) -> list[dict]:
              'status': 'success' if result.get('status') == 'success' else 'failed'}]
 
 
+def qtime_details_publisher(products: tuple[str, ...]):
+    from src.quality_trace_domain.composition import concentration_store
+    from src.quality_trace_domain.infrastructure.concentration.publish import publish_qtime
+    return partial(publish_qtime, concentration_store(), products)
+
+
 def produce_qtime(products: tuple[str, ...], reference_date: date) -> list[dict]:
     from src.indicator_domain.composition import build_qtime_service, build_qtime_alert_results
     from src.indicator_domain.application.qtime.cached_monitoring import publish_refreshed_qtime_alerts
@@ -24,7 +30,8 @@ def produce_qtime(products: tuple[str, ...], reference_date: date) -> list[dict]
     refreshes = service.refresh_snapshots(as_of=reference_date)
     if not refreshes or not all(row.refreshed_from_database for row in refreshes):
         raise ValueError('Q-Time source refresh did not complete')
-    if not publish_refreshed_qtime_alerts(service, refreshes, as_of=reference_date):
+    if not publish_refreshed_qtime_alerts(service, refreshes, as_of=reference_date,
+                                          publish_details=qtime_details_publisher(products)):
         raise ValueError('Q-Time publication failed')
     reader = build_qtime_alert_results()
     for product in products:

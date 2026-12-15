@@ -99,7 +99,7 @@ def test_aoi_tt_preparation_reads_renamed_decision_file(tmp_path):
 
     workbook = tmp_path / "manual-tt.xlsx"
     key = dict(prod_code="M", step_id="100", tt_name="TDSUM", sheet_id="S1")
-    pd.DataFrame([{**key, "flag": "Delete"}]).to_excel(workbook, sheet_name="M__flags", index=False)
+    pd.DataFrame([{**key, "flag": "Delete"}]).to_excel(workbook, sheet_name="M", index=False)
     details = pd.DataFrame([{**key, "tt_qty": 9.0, "start_time": "2026-09-01"}])
     specs = pd.DataFrame([dict(step_id="100", tt_name="TDSUM", usl=5, ucl=3)])
     result = prepare_aoi_tt_decoration(details, specs, tmp_path / "ignored", "M",
@@ -118,7 +118,7 @@ def test_aoi_rs_preparation_reads_renamed_decision_file(tmp_path):
         {**key, "prod_code": "M", "chart_kind": "lot", "point_id": "L1", "flag": "Delete"},
         {**key, "prod_code": "M", "chart_kind": "sheet", "point_id": "S1", "flag": False},
     ])
-    decisions.to_excel(workbook, sheet_name="M__flags", index=False)
+    decisions.to_excel(workbook, sheet_name="M", index=False)
     lots = pd.DataFrame([{**key, "lot_id": "L1", "value": 2.5}])
     sheets = pd.DataFrame([{**key, "sheet_id": "S1", "rs_qty": 3}])
     specs = pd.DataFrame([{**key, "type_flag": kind, "spec": 1.0} for kind in ["LOT_RATIO", "SHEET_ID"]])

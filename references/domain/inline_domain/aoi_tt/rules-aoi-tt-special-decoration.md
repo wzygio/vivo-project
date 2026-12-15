@@ -40,9 +40,9 @@ aoi_tt:
 
 ### 2.1 台账、人工决定与发布
 
-[全局资源配置](../../../../config/global.yaml)中的 `aoi_tt_oos_decoration` 和 `aoi_tt_ooc_decoration` 分别指向 `aoi_tt_oos_decoration.xlsx` 和 `aoi_tt_ooc_decoration.xlsx`。每本工作簿内两类对象共用产品明细页与 `<产品>__flags` 决策页。业务键为 `prod_code + step_id + tt_name + chart_kind + point_id`。
+[全局资源配置](../../../../config/global.yaml)中的 `aoi_tt_oos_decoration` 和 `aoi_tt_ooc_decoration` 分别指向 `aoi_tt_oos_decoration.xlsx` 和 `aoi_tt_ooc_decoration.xlsx`。每本工作簿内 Sheet 与 Lot 共用产品明细页，直接在对应行维护 `flag`。业务键为 `prod_code + step_id + tt_name + chart_kind + point_id`。
 
-旧表缺少 `chart_kind` 和 `point_id` 时，按 `sheet_id` 还原 Sheet 身份。即使记录附带所属批次，也不生成 Lot 决策。下次刷新从原始测量计算批次点，沿用旧单片决定。新键按各自的默认设置初始化，当前两类台账均默认 `True`，参数豁免另行处理。
+旧表缺少 `chart_kind` 和 `point_id` 时，按 `sheet_id` 还原 Sheet 身份。即使记录附带所属批次，也不生成 Lot 决策。下次刷新从原始测量计算批次点，沿用旧单片决定。仅首次建键时初始化，当前默认 `True`。重算和重新命中均保留行内决定。暂未命中的键保留在明细页，退出当期预警。详见 [AOI 明细页与行内决定](../shared/rules-inline-alert-decoration.md#aoi-明细页与行内决定)。
 
 Lot 的 `False` 允许发布该批记录，`True` 和 `Delete` 均不发布。三者都不改变批内单片的数值或决定。单片 OOS 的修饰见下节。TT 沿用自己的检测片分母和 UCL 修饰规则，未引入 [AOI_RS 的 Lot 归零](../aoi_rs/rules-aoi-rs-special-decoration.md)。
 

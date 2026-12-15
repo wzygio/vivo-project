@@ -2,7 +2,7 @@
 
 [趋势与批次关联](rules-trend-history.md) · [寿命规格点决定](../../../../docs/ADR/0048-iqc-lifetime-specification-alerts.md)
 
-查询输入片所在蒸镀批次是否存在寿命规格预警。模块为 `IQC_LIFETIME`，因子为 `IQC-LIFETIME`。需要 OLED 厂别和寿命模块授权。
+查询输入片所在蒸镀批次是否存在寿命规格预警。模块为 `IQC_LIFETIME`，因子为 `IQC-LIFETIME`。按 OLED 蒸镀批次关联，使用统一 API Key 即可。
 
 ## 关联链
 

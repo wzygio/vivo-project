@@ -1,4 +1,4 @@
-"""Update an existing fabricated critical-parts snapshot under its 24-hour TTL."""
+"""Update an existing fabricated critical-parts snapshot by complete business periods."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument(
         "--now",
-        help="ISO timestamp used for the 24-hour freshness check; defaults to local time.",
+        help="ISO timestamp used for the growth period calculation; defaults to local time.",
     )
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)

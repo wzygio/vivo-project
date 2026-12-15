@@ -4,6 +4,7 @@
 
 - 工作簿 `resources/inline_domain/aoi_tt/aoi_tt_oos_decoration.xlsx`，每产品一个 sheet，
   复用共享引擎的三态语义：flag=Delete 删除该行、False 释放真实值、True（默认）自动截断；
+- 仅产品明细页的 flag 生效。新键初始化一次，已有键保留人工决定，历史行不参与本次图表。
 - 无工作簿 / 缺产品 sheet 时按空修饰语义处理，超过 UCL 的行默认截断到 UCL 内；
 - OOS 工作簿明细仍按 USL 判定；自动截断使用 UCL，缺失时不回退到 USL；
 - 配置命中的参数豁免自动截断并保留真实值，Delete 仍优先；
@@ -23,6 +24,7 @@ from src.inline_domain.core.aoi_tt.alert_points import (
     TT_POINT_COLUMNS, TT_POINT_KEYS, TT_SHEET_KEYS, build_tt_alert_points, normalize_tt_identity,
 )
 from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
+from src.inline_domain.core.shared.aoi_ledger import current_aoi_detail
 
 from src.inline_domain.core.shared.auto_decoration import apply_tri_state_decoration
 from src.inline_domain.core.shared.decoration_window import DecorationWindow, decoration_window_mask
@@ -75,7 +77,7 @@ def apply_aoi_tt_decoration(
 ) -> pd.DataFrame:
     """Apply factory/date-scoped or standard tri-state UCL decoration."""
     # A Lot release or deletion applies only to its alert, never to its members.
-    decoration_df = normalize_tt_identity(decoration_df)
+    decoration_df = normalize_tt_identity(current_aoi_detail(decoration_df))
     if "chart_kind" in decoration_df:
         decoration_df = decoration_df.loc[decoration_df["chart_kind"].eq("sheet")].copy()
         decoration_df["sheet_id"] = decoration_df["point_id"]

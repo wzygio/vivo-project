@@ -37,6 +37,9 @@ def render_capability_monitor_results(view: CpkMonitorViewModel, *, metric: str)
     name = metric.upper()
     st.markdown(f"#### {name} 汇总表")
     st.dataframe(view.summary_df.astype(str), hide_index=True, width="stretch")
+    if not view.period_methods_df.empty:
+        st.caption("同一产品、厂别、站点和参数在周期内只计一次，任一周预警即判为该周期预警。"
+                   "历史明细不全时按最大周估算，且不低于已知项目数。")
     st.markdown("#### 全产品汇总趋势图")
     st.plotly_chart(
         create_capability_trend_chart(view.summary_df, metric=metric),
@@ -53,6 +56,16 @@ def render_capability_monitor_results(view: CpkMonitorViewModel, *, metric: str)
                         width="stretch", key=f"{metric}_monitor_pass_rate_chart_{product}",
                         config={"scrollZoom": False},
                     )
+    if not view.period_methods_df.empty:
+        with st.expander("监控参数与统计口径", expanded=False):
+            st.caption("历史周仅列出已知预警参数。无周记录的历史期间保留原值。")
+            months, weeks, methods = st.tabs(["月度参数", "周度参数", "各期统计口径"])
+            with months:
+                st.dataframe(view.monthly_projects_df, hide_index=True, width="stretch")
+            with weeks:
+                st.dataframe(view.project_df, hide_index=True, width="stretch")
+            with methods:
+                st.dataframe(view.period_methods_df, hide_index=True, width="stretch")
     if is_admin_mode(st.query_params) and not view.refresh_status_df.empty:
         st.markdown(f"#### {name} 数据更新状态（管理员）")
         st.dataframe(view.refresh_status_df, hide_index=True, width="stretch")

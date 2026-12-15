@@ -22,11 +22,16 @@ CAPABILITY_DISPLAY_NAMES = {
 }
 
 
-def hidden_row(reader: BoundedWorkbookCache, display_name: str, product: str) -> bool:
+def read_switches(reader: BoundedWorkbookCache) -> dict:
+    """Capture one set of public visibility decisions for a batch of scopes."""
     path = ConfigLoader.get_compliance_config_path()
     stat = path.stat()
     frames = reader(str(path.resolve()), stat.st_mtime_ns, stat.st_size)
-    switches = parse_matrix_config(frames["全指标预警看板"])
+    return parse_matrix_config(frames["全指标预警看板"])
+
+
+def hidden_row(reader: BoundedWorkbookCache, display_name: str, product: str) -> bool:
+    switches = read_switches(reader)
     key = (display_name, product)
     if key not in switches:
         raise ValueError("Public policy unavailable")

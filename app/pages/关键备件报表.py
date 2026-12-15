@@ -57,7 +57,7 @@ from src.equipment_domain.composition import create_parts_alert_store
 
 BASELINE_PATH = ConfigLoader.get_domain_resource_path("equipment_domain", "critical_parts_baseline", "critical_parts_baseline.csv")
 CVD_PATH = ConfigLoader.get_domain_resource_path("equipment_domain", "cvd_parts", "供应商关键备件寿命管控清单-CVD.xlsx")
-PARTS_REPORT_CACHE_SIGNATURE = "parts_report_replacement_dates_v7"
+PARTS_REPORT_CACHE_SIGNATURE = "parts_report_freshness_v9"
 logger = logging.getLogger(__name__)
 
 

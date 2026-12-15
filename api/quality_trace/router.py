@@ -1,7 +1,7 @@
 """Only explicit IDs enter this API. Authentication and budgets belong to the host."""
 
 import logging
-from typing import Annotated
+from typing import Annotated, get_args
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Security
@@ -9,57 +9,54 @@ from fastapi import FastAPI, HTTPException, Security
 from api.anomaly.limits import ReadBusy, ReadTimeout
 from api.anomaly.pagination import CursorError, SnapshotExpired, SnapshotLimit
 from api.anomaly.settings import ApiClient
-from api.quality_trace.schemas import Coverage, Match, QualityQuery, QualityResponse
+from api.quality_trace.schemas import (
+    Coverage,
+    Match,
+    Module,
+    QualityQuery,
+    QualityResponse,
+)
 from src.quality_trace_domain.core.history.events import signature, summarize
 
 LOG = logging.getLogger(__name__)
 
 
-def _authorize(query, principal):
+def _resolve_filters(query: QualityQuery):
+    """A valid host key covers all trace modules. Only business filters narrow the reads."""
     from src.quality_trace_domain.application.history.id_history import FACTORS
     from src.quality_trace_domain.application.history.service import TRENDS
 
-    factories = principal.factories
-    if query.history_factory:
-        if query.history_factory not in factories:
-            raise HTTPException(403, "forbidden")
-        factories = (query.history_factory,)
-    if not factories or set(query.modules).difference(principal.sub_domains):
-        raise HTTPException(403, "forbidden")
+    factories = (query.history_factory,) if query.history_factory else ("ARRAY", "OLED", "TP")
     known = {
         "id_history": {f"{d}-{name}": d for d, names in FACTORS.items() for name in names},
         "trend_history": TRENDS,
     }
-    permitted = {}
+    selected = {}
     used = set()
     for section in query.sections or known:
-        available = {
+        factors = {
             name: domain
             for name, domain in known[section].items()
-            if domain in principal.sub_domains
-            and (domain != "Q-Time" or name.split("-")[-1] in factories)
+            if (not query.modules or domain in query.modules)
+            and (not query.factors or name in query.factors)
+            and (domain != "Q-Time" or name.rsplit("-", 1)[-1] in factories)
             and (not domain.startswith("IQC_") or "OLED" in factories)
         }
-        selected = {
-            name: domain
-            for name, domain in available.items()
-            if (not query.modules or domain in query.modules) and (not query.factors or name in query.factors)
-        }
-        if selected:
-            permitted[section] = tuple(selected)
-            used.update(selected.values())
-    if set(query.modules) - used:
+        if factors:
+            selected[section] = tuple(factors)
+            used.update(factors.values())
+    if (
+        not selected
+        or set(query.modules) - used
+        or set(query.factors).difference(*selected.values())
+        or query.sections
+        and len(selected) != len(query.sections)
+    ):
         raise HTTPException(422, "incompatible_filters")
-    if query.sections and len(permitted) != len(query.sections):
-        if query.modules:
-            raise HTTPException(422, "incompatible_filters")
-        raise HTTPException(403, "forbidden")
-    if not permitted or set(query.factors).difference(*permitted.values()):
-        raise HTTPException(403, "forbidden")
-    return factories, tuple(d for d in dict.fromkeys(principal.sub_domains) if d in used), permitted
+    return factories, tuple(name for name in get_args(Module) if name in used), selected
 
 
-def _project(data, product, factories, permitted, allowed_ids):
+def _project(data, product, factories, selected, allowed_ids):
     rows = [Match.model_validate(row).model_dump(mode="json") for row in data["matches"]]
     coverage = [
         Coverage.model_validate({"product": product, **item}).model_dump(mode="json")
@@ -68,13 +65,13 @@ def _project(data, product, factories, permitted, allowed_ids):
     if not coverage:
         raise ValueError("Missing coverage")
     for item in coverage:
-        if item["product"] != product or item["factor"] not in permitted.get(item["section"], ()):
+        if item["product"] != product or item["factor"] not in selected.get(item["section"], ()):
             raise ValueError("Invalid source")
     for row in rows:
         if (
             row["product"] != product
             or row["factory"] not in factories
-            or row["factor"] not in permitted.get(row["section"], ())
+            or row["factor"] not in selected.get(row["section"], ())
             or any(ref["id"] not in allowed_ids[ref["type"]] for ref in row["matched_inputs"])
         ):
             raise ValueError("Invalid projection")
@@ -88,20 +85,20 @@ def register_quality(app: FastAPI, authenticate, enabled_products, clock, reads,
         service = build_history()
 
     def run(query, principal, day, products):
-        factories, domains, permitted = _authorize(query, principal)
+        factories, domains, selected = _resolve_filters(query)
         ids = {"lot": query.lot_ids, "sheet": query.sheet_ids}
         options = {
             name: getattr(query, name)
             for name in ("factors", "history_start", "history_end")
             if getattr(query, name)
         }
-        sections = tuple(permitted)
+        sections = tuple(selected)
         allowed_ids = {k: set(v) for k, v in ids.items()}
         rows, coverage = [], []
         for product in products:
             try:
                 data = service(product, ids, sections, factories, domains, day, **options)
-                events, sources = _project(data, product, factories, permitted, allowed_ids)
+                events, sources = _project(data, product, factories, selected, allowed_ids)
             except (ValueError, TypeError, KeyError, OSError, OverflowError) as exc:
                 LOG.warning("QUALITY_PRODUCT_UNAVAILABLE product=%s cause=%s", product, type(exc).__name__)
                 coverage.extend(
@@ -112,7 +109,7 @@ def register_quality(app: FastAPI, authenticate, enabled_products, clock, reads,
                         status="unavailable",
                         reason="result_unavailable",
                     ).model_dump(mode="json")
-                    for section, factors in permitted.items()
+                    for section, factors in selected.items()
                     for factor in factors
                 )
             else:
@@ -155,15 +152,13 @@ def register_quality(app: FastAPI, authenticate, enabled_products, clock, reads,
     )
     async def history(query: QualityQuery, principal: Annotated[ApiClient, Security(authenticate)]):
         try:
-            products = tuple(
-                dict.fromkeys(
-                    p
-                    for p in enabled_products()
-                    if p in principal.products and (query.product is None or p == query.product)
-                )
-            )
+            products = tuple(dict.fromkeys(enabled_products()))
             if not products:
-                raise HTTPException(403, "forbidden")
+                raise HTTPException(503, "service_unavailable")
+            if query.product is not None:
+                if query.product not in products:
+                    raise HTTPException(422, "product_not_enabled")
+                products = (query.product,)
             day = clock().astimezone(ZoneInfo("Asia/Shanghai")).date()
             return await reads.run(run, query, principal, day, products)
         except ReadBusy:

@@ -11,6 +11,8 @@ import pandas as pd
 import streamlit as st
 
 from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_identity
+from src.inline_domain.core.shared.aoi_ledger import current_aoi_detail
+from src.inline_domain.infrastructure.shared.aoi_refresh import read_aoi_refresh
 from src.shared_kernel.utils import excel_tools
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.core.monitor.excel_contract import ExcelAlarmReadError
@@ -79,7 +81,10 @@ class ExcelAlarmStore:
         from src.inline_domain.infrastructure.shared.oos_history_store import OosHistoryStore
         if scope == "aoi_tt":
             frame = normalize_tt_identity(frame)
-        if not frame.empty and get_decision_sheet_name(product) in sheets:
+        aoi = scope in {"aoi_tt", "aoi_rs"}
+        if aoi:
+            frame = current_aoi_detail(frame)
+        elif not frame.empty and get_decision_sheet_name(product) in sheets:
             keys = list(OosHistoryStore.contract_for(scope).key_columns)
             latest = decision_rows(sheets, product, keys, True).set_index(keys)["flag"]
             current_keys = pd.MultiIndex.from_frame(frame[keys].astype(str))
@@ -101,7 +106,7 @@ class ExcelAlarmStore:
             raise ExcelAlarmReadError(f"{scope}/{product}: {exc}") from exc
         return {
             "frame": frame,
-            "refresh_meta": sheets.get("__refresh_meta__", pd.DataFrame()).copy(),
+            "refresh_meta": read_aoi_refresh(path, sheets) if aoi else sheets.get("__refresh_meta__", pd.DataFrame()).copy(),
         }
 
     def source_signature(self, products: list[str], scopes: list[str]) -> str:

@@ -5,6 +5,8 @@ import logging, io
 from pathlib import Path
 from typing import Optional
 
+from app.components.product_labels import get_product_label_formatter
+from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.config_model import AppConfig
 from src.shared_kernel.utils.excel_tools import read_workbook_sheet, replace_workbook_sheet
 from src.yield_domain.application.excel_service import ExcelService
@@ -25,26 +27,41 @@ def _product_sheet_name(prod_code: str, template_sheet_name: str) -> str:
 def _refresh_uploaded_config(config: AppConfig, config_key: str) -> None:
     """Refresh affected Yield products through the existing revision/reset boundary."""
     from app.components import page_header
-    from src.shared_kernel.config import ConfigLoader
 
     current = config.data_source.product_code
     products = ConfigLoader.get_enabled_products() if config_key == "mapping_config" else [current]
     for product in products:
         if product != current:
             page_header.invalidate_page_cache(product_code=product, indicator_keys=YIELD_UPLOAD_INDICATORS)
-    page_header.perform_hard_reset(product_cache_scope=current, product_cache_indicators=YIELD_UPLOAD_INDICATORS)
+    page_header.perform_hard_reset(product_cache_scope=current, product_cache_indicators=YIELD_UPLOAD_INDICATORS,
+                                   update_session_product=False)
 
 
 @st.fragment
-def render_yield_config_uploader_interaction(config: AppConfig, product_dir: Path) -> None:
-    render_yield_config_uploader(config, product_dir)
+def render_yield_config_uploader_interaction() -> None:
+    render_yield_config_uploader()
 
-def render_yield_config_uploader(config: AppConfig, product_dir: Path):
-    """
-    [企业级后台组件] 渲染开发者专属的 Yield 配置与数据管理中心。
-    使用 st.tabs 支持多个 YAML 配置文件的上传与无缝重载。
-    """
-    with st.expander("开发者后台：Yield 配置与数据管理", expanded=False):
+def render_yield_config_uploader(config: AppConfig | None = None, product_dir: Path | None = None):
+    """Select the workbook target independently of the main report query."""
+    with st.expander("开发者后台：Yield 配置与数据管理", on_change="rerun", key="yield_config_panel") as panel:
+        if not panel.open:
+            return
+        try:
+            if config is None:
+                products = ConfigLoader.get_enabled_products(strict=True)
+                if not products:
+                    st.info("暂无可维护的产品。")
+                    return
+                product = st.selectbox("配置产品型号", products, key="yield_config_product",
+                                       format_func=get_product_label_formatter(),
+                                       help="修饰表、规格线和 Sheet 覆写按此型号读写。Mapping 配置由全部产品共用。")
+                config = ConfigLoader.load_config(product)
+            if product_dir is None:
+                product_dir = ConfigLoader.get_domain_resource_dir("yield_domain") / config.data_source.product_code
+        except (ValueError, OSError, KeyError):
+            logging.exception("Yield configuration could not be loaded")
+            st.error("产品配置暂不可用，请稍后重试。")
+            return
         
         # 建立多标签页视图
         tab1, tab2, tab3, tab4 = st.tabs(["入库良率修饰表", "⚠️ 预警规格线配置", "🎯 Sheet不良率覆写", "🗺️ Mapping修饰配置"])
@@ -207,8 +224,10 @@ def _render_file_manager_tab(
         target_path = product_dir.parent / override_res.file_name
         file_name = target_path.name
         prod_code = config.data_source.product_code
+        widget_key = f"{config_key}_{prod_code}"
     else:
         per_product_sheets = False
+        widget_key = config_key
         file_name = target_path.name
 
     col1, col2 = st.columns([1, 1])
@@ -244,20 +263,20 @@ def _render_file_manager_tab(
             data=output.getvalue(),
             file_name=file_name,
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            key=f"dl_{config_key}", on_click="ignore",
+            key=f"dl_{widget_key}", on_click="ignore",
         )
         
     # ---------------- 📤 步骤 2: 上传覆写逻辑 ----------------
     with col2:
         st.markdown("#### 📤 步骤 2: 上传覆盖文件")
-        uploaded_file = st.file_uploader(f"请上传填好的 Excel 文件", type=['xlsx'], key=f"up_{config_key}")
+        uploaded_file = st.file_uploader("请上传填好的 Excel 文件", type=['xlsx'], key=f"up_{widget_key}")
         
         if uploaded_file is not None:
             if st.button(
                 f"确认覆盖并刷新 ({file_name})",
                 type="primary",
                 width="stretch",
-                key=f"btn_{config_key}",
+                key=f"btn_{widget_key}",
             ):
                 try:
                     if per_product_sheets:

@@ -17,13 +17,17 @@ from src.inline_domain.core.shared.date_exclusion import InlineDateExclusion, ex
 from src.inline_domain.core.monitor.capability_trend import (
     normalize_capability_history, week_owner_month,
 )
-from src.inline_domain.core.spc.cpk_decoration import CPK_KEY_COLUMNS
-from src.inline_domain.core.monitor.cpk_latest import public_capability_history, released_capability_mask
+from src.inline_domain.core.monitor.capability_projects import EXACT, encode_projects, project_rollup
+from src.inline_domain.core.monitor.cpk_latest import public_capability_history
 from src.shared_kernel.config import ConfigLoader
 
 
 class CpkSummaryReader(Protocol):
     def read(self) -> pd.DataFrame: ...
+
+    def refresh_projects(
+        self, weekly_rows: pd.DataFrame, ledger: pd.DataFrame, *, as_of: pd.Timestamp,
+    ) -> pd.DataFrame: ...
 
     def refresh_latest(
         self, detail: pd.DataFrame, *, products: Iterable[str],
@@ -37,7 +41,7 @@ class CpkLatestReader(Protocol):
 
 
 class CapabilityWeeklySource(Protocol):
-    def read_weekly_totals(
+    def read_weekly_projects(
         self, product: str, weeks: Iterable[str], *, metric: str, as_of: pd.Timestamp,
     ) -> pd.DataFrame: ...
 
@@ -134,9 +138,9 @@ class CpkWorkbookMonitorService:
         return weeks
 
     def _weekly_rows(
-        self, product: str, weeks: list[str], ledger: pd.DataFrame | None, as_of: pd.Timestamp,
+        self, product: str, weeks: list[str], as_of: pd.Timestamp,
     ) -> pd.DataFrame:
-        totals = self._weekly_source.read_weekly_totals(product, weeks, metric=self._metric, as_of=as_of)
+        totals = self._weekly_source.read_weekly_projects(product, weeks, metric=self._metric, as_of=as_of)
         required = {"prod_code", "period_label", "total_projects"}
         if not isinstance(totals, pd.DataFrame) or not required.issubset(totals.columns):
             raise ValueError("Weekly capability totals unavailable")
@@ -145,70 +149,57 @@ class CpkWorkbookMonitorService:
         totals = totals.loc[totals["period_label"].isin(weeks)].copy()
         if set(totals["period_label"]) != set(weeks):
             raise ValueError(f"Incomplete weekly capability totals for {product}")
-        warnings = pd.Series(dtype="int64")
-        if ledger is not None and not ledger.empty:
-            if missing := {*CPK_KEY_COLUMNS, "flag"} - set(ledger.columns):
-                raise ValueError(f"Capability alert history missing columns: {sorted(missing)}")
-            rows = ledger.loc[ledger["prod_code"].eq(product) & ledger["period_type"].eq("week")
-                              & ledger["period_label"].isin(weeks) & released_capability_mask(ledger, self._metric)]
-            warnings = rows.drop_duplicates(CPK_KEY_COLUMNS).groupby("period_label").size()
+        if "project_keys" not in totals:
+            raise ValueError("Missing weekly project identities")
         total_column, rate_column = capability_summary_columns(self._metric)[6:8]
         rows = []
         for item in totals.itertuples(index=False):
             total = item.total_projects
-            warning = int(warnings.get(item.period_label, 0))
             if pd.isna(total) or not isinstance(total, Real) or isinstance(total, bool) or not float(total).is_integer() or total < 0:
                 raise ValueError(f"Invalid weekly project total for {product}/{item.period_label}")
             total = int(total)
             rows.append({"产品": product, "监控类型": "SPC", "厂别": "ALL", "周期类型": "周度",
-                         "时间标签": item.period_label, total_column: total, "预警项目数": warning,
-                         "达标项目数": total - warning, rate_column: (total - warning) / total if total else 1.0})
+                         "时间标签": item.period_label, total_column: total, "预警项目数": 0,
+                         "达标项目数": total, rate_column: 1.0, "统计口径": EXACT,
+                         "周度参数": encode_projects(item.project_keys)})
         return normalize_capability_history(pd.DataFrame(rows), metric=self._metric)
 
     def _build_trend_dashboard(
         self, products: tuple[str, ...], factories: tuple[str, ...], as_of: pd.Timestamp,
     ) -> CpkMonitorViewModel:
-        """Refresh closed weekly counts from local report inputs and saved flags.
-
-        Alert history already owns qualification. Do not reapply corrected-value,
-        span or threshold decisions while counting its explicit false flags.
-        Missing weekly contribution history requests the complete owning month
-        before rebuilding it, preventing partial-month totals from wiping history.
-        """
+        """Catch up missing closed weeks and recompute the latest week on each query."""
         current = self._store.read()
         previous = as_of - pd.Timedelta(days=as_of.weekday() + 1)
         iso = previous.isocalendar()
         label = f"{iso.year}-W{iso.week:02d}"
         month = week_owner_month(label)
-        updates, complete_months, statuses, details = [], [], [], []
+        updates, statuses, details = [], [], []
         if products and self._latest_reader is None:
             raise ValueError("Capability alert workbook reader unavailable")
         for product in products:
             baseline = current.loc[current["产品"].eq(product) & current["监控类型"].eq("SPC")
                                    & current["厂别"].eq("ALL")]
-            has_week = (baseline["周期类型"].eq("周度") & baseline["时间标签"].eq(label)).any()
-            has_month = (baseline["周期类型"].eq("月度") & baseline["时间标签"].eq(month)).any()
-            weeks = [label] if has_week and has_month else self._owned_completed_weeks(month, as_of)
-            if not (has_week and has_month):
-                complete_months.append((product, "SPC", "ALL", month))
-            elif set(self._owned_completed_weeks(month, as_of)).issubset(
-                    set(baseline.loc[baseline["周期类型"].eq("周度"), "时间标签"])):
-                complete_months.append((product, "SPC", "ALL", month))
+            closed = baseline.loc[baseline["周期类型"].eq("周度") & baseline["时间标签"].le(label), "时间标签"]
+            if closed.empty:
+                weeks = self._owned_completed_weeks(month, as_of)
+            else:
+                last = closed.max()
+                last_sunday = pd.Timestamp.fromisocalendar(int(last[:4]), int(last[-2:]), 7)
+                weeks = [day.strftime("%G-W%V") for day in
+                         pd.date_range(last_sunday + pd.Timedelta(days=7), previous, freq="W-SUN")] or [label]
             ledger = self._latest_reader.read_product(product)
-            updates.append(self._weekly_rows(product, weeks, ledger, as_of))
+            updates.append(self._weekly_rows(product, weeks, as_of))
             if ledger is not None and not ledger.empty:
                 details.append(ledger)
             statuses.append({"product": product, "period": label, "source": "snapshot", "message": ""})
-        if updates:
-            records = self._store.refresh_weeks(pd.concat(updates, ignore_index=True),
-                                               complete_months=complete_months, as_of=as_of)
-        else:
-            records = current
+        detail = pd.concat(details, ignore_index=True) if details else pd.DataFrame(columns=CPK_DETAIL_COLUMNS)
+        records = self._store.refresh_projects(
+            pd.concat(updates, ignore_index=True), detail, as_of=as_of,
+        ) if updates else current
         selected = records.loc[records["产品"].isin(products) & records["监控类型"].eq("SPC")
                                & records["厂别"].eq("ALL")]
-        detail = pd.concat(details, ignore_index=True) if details else pd.DataFrame(columns=CPK_DETAIL_COLUMNS)
-        active_detail = exclude_inline_period_records(detail, ConfigLoader.get_inline_data_exclusion(), as_of=as_of)
-        selected = public_capability_history(selected, active_detail, self._metric)
+        selected, projects = project_rollup(selected, detail, metric=self._metric, as_of=as_of, public=True)
+        methods = selected.reindex(columns=["产品", "周期类型", "时间标签", "统计口径"]).dropna()
         if not detail.empty:
             detail = detail.loc[detail["period_type"].eq("week") & detail["period_label"].eq(label)
                                 & detail["factory"].isin(factories)
@@ -217,5 +208,6 @@ class CpkWorkbookMonitorService:
             build_cpk_summary_from_records(selected, end_date=as_of, expected_products=products,
                                            week_count=4, metric=self._metric),
             detail, refresh_status_df=pd.DataFrame(statuses),
+            project_df=projects, period_methods_df=methods,
             product_summary_dfs=self._product_summaries(selected, products, as_of),
         )

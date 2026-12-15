@@ -5,11 +5,6 @@ async page => {
   });
   const generate = panel.getByRole("button", { name: "生成上周报告（PPT）", exact: false });
   const downloadButton = panel.getByRole("button", { name: "下载上周报告（PPT）", exact: false });
-  const query = page.locator("button").filter({ hasText: /^查询$/ });
-  await panel.or(query).first().waitFor({ timeout: 180_000 });
-  if (!(await panel.isVisible())) {
-    await query.click();
-  }
   await panel.waitFor({ timeout: 180_000 });
   if (!(await generate.isVisible())) {
     await panel.getByText("良率周报导出（PPT）", { exact: true }).click();

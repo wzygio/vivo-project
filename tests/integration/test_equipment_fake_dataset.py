@@ -1,5 +1,6 @@
 from dataclasses import replace
 from pathlib import Path
+from shutil import copyfile
 
 import pandas as pd
 import pytest
@@ -71,7 +72,8 @@ def test_current_baseline_fabrication_covers_every_part_type_with_recent_times(
     monkeypatch,
 ) -> None:
     now = pd.Timestamp("2026-08-12 18:30:00")
-    baseline_path = ConfigLoader.get_domain_resource_path("equipment_domain", "critical_parts_baseline")
+    baseline_path = tmp_path / "critical_parts_baseline.csv"
+    copyfile(ConfigLoader.get_domain_resource_path("equipment_domain", "critical_parts_baseline"), baseline_path)
     spec_df = load_spec_baseline(baseline_path)
     runtime = replace(get_equipment_runtime_config(), snapshot_dir=tmp_path)
     monkeypatch.setattr(data_loader, "get_equipment_runtime_config", lambda: runtime)
@@ -100,7 +102,8 @@ def test_report_service_prefers_real_snapshot_and_fills_its_gaps_from_fabricatio
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    baseline_path = ConfigLoader.get_domain_resource_path("equipment_domain", "critical_parts_baseline")
+    baseline_path = tmp_path / "critical_parts_baseline.csv"
+    copyfile(ConfigLoader.get_domain_resource_path("equipment_domain", "critical_parts_baseline"), baseline_path)
     spec_df = load_spec_baseline(baseline_path)
     runtime = get_equipment_runtime_config()
     as_of = pd.Timestamp.now().floor("s")

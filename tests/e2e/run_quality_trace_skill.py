@@ -29,7 +29,7 @@ def main():
         ("ARRAY", "OLED", "TP"),
         ("SPC", "AOI_TT", "AOI_RS", "Q-Time", "Yield"),
     )
-    app = create_app(clients_provider=lambda: (auth,))
+    app = create_app(clients_provider=lambda: (auth,), enabled_products=lambda: ["Z517"])
     calls = []
 
     @app.middleware("http")

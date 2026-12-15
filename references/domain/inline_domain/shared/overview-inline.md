@@ -285,7 +285,7 @@ OOS 点位修饰可能间接改变均值，但这不等于另有 OOC 自动修�
 
 ### 7.4 AOI_TT：按 UCL 截断，按 USL 维护 OOS 台账
 
-- OOS 台账候选为 `tt_qty > USL`，匹配键是产品、站点、TT 名、Sheet。
+- OOS 台账候选为 `tt_qty > USL`，匹配键是产品、站点、TT 名、`chart_kind` 和 `point_id`。Sheet 用单片数量，Lot 用批均值。
   数值修饰另外按站点与 TT 名匹配 UCL：`tt_qty > UCL` 时默认回调至 UCL 的
   85%～95%。同一输入使用稳定哈希，重复计算结果一致。
 - 缺少有效 UCL 时不回退到 USL；无工作簿或缺少匹配决策时仍执行默认自动截断。
@@ -335,10 +335,10 @@ Particle Size 的 S/M/L/H 按比例生成属于另一个数据生成步骤，见
   页头不增加产品单选或页面级刷新数据；刷新操作继续遵循现有管理员展示边界。
 
 - 当前组合根为 OOS/OOC 装配 `ExcelAlarmReader`，读取各 scope 的产品 sheet，
-  不在读报警时重算原始测量，也不重新合并 `__flags`。生成明细时无已有决策默认填 `True`。
+  不在读报警时重算原始测量。AOI 只筛选当前有效的产品明细行，直接使用行内 `flag`。
 - 读取器只保留 `flag=False` 的明细进入 `alerts_df`；`True`、`Delete` 和空 flag
   均不进入报警结果。这里是报警过滤，不是把工作簿中的观测值改写到规格以内。
-- AOI 参数豁免在明细生成/保存阶段落为 `flag=False`，读取器消费该有效状态；
+- AOI 参数豁免只在新键初始化时影响 `flag`，已有键的决定保持不变；
   不在读报警时另加豁免或改写工作簿。此规则不扩展 SPC/CTQ 的 Sheet OOS 豁免范围。
 - 汇总以用户工作簿为基线：本周计数由当前报警重算，年/季/月总量按
   “旧累计 − 已计入的本周贡献 + 新本周贡献”替换。缺少来源时保留已有汇总并报告缺口。
@@ -361,8 +361,7 @@ Particle Size 的 S/M/L/H 按比例生成属于另一个数据生成步骤，见
 ### 7.7 工作簿、共享职责与源校正边界
 
 资源位置由 [global.yaml](../../../../config/global.yaml) 的全局资源注册表注入，
-下表路径均相对 `resources/inline_domain/`；OOS/OOC 文件通常每产品一个明细 sheet，
-另有供生成流程维护的决策页和刷新元数据。
+下表路径均相对 `resources/inline_domain/`。AOI 的 OOS/OOC 每产品只保留明细页，首次建键默认 `flag=True`，后续沿用人工决定。详见 [AOI 明细页与行内决定](rules-inline-alert-decoration.md#aoi-明细页与行内决定)。SPC 和 CTQ 的单片台账继续使用各自的决策页。
 
 | 用途 | 文件 |
 |---|---|

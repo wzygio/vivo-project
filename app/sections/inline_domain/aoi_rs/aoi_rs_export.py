@@ -25,7 +25,7 @@ from app.components.indicator_cache import (
     get_indicator_product_revision,
 )
 from app.sections.inline_domain.shared.constants import INLINE_FACTORY_OPTIONS
-from app.utils.step_labels import format_step_label
+from app.utils.step_labels import format_step_label, get_cached_step_description_map
 from src.inline_domain.application.aoi_rs.aoi_rs_service import (
     AoiRsReportService,
     AoiRsReportViewModel,
@@ -158,10 +158,11 @@ def build_aoi_rs_pdf(
 
 def render_aoi_rs_export(
     *,
-    current_product: str,
+    current_product: str | None = None,
     start_date: date,
     end_date: date,
-    db_manager: DatabaseManager,
+    db_manager: DatabaseManager | None = None,
+    db_manager_factory: Callable[[], DatabaseManager] | None = None,
     step_desc_map: dict[str, str] | None = None,
 ) -> None:
     """Render only for the repository's explicit administrator display mode."""
@@ -218,14 +219,14 @@ def render_aoi_rs_export(
             "点击生成报告后，再点击下载按钮保存；临时图片会自动清理。"
         )
 
-        def load_report(product: str) -> AoiRsReportViewModel:
+        def load_report(product: str, *, manager: DatabaseManager) -> AoiRsReportViewModel:
             if product not in ConfigLoader.get_enabled_products():
                 raise AoiRsExportError("导出产品范围已变化，请刷新页面后重试。")
             query = AoiRsQueryConfig(
                 prod_code=product, start_date=start_date.isoformat(), end_date=end_date.isoformat(),
             )
             return AoiRsReportService.get_aoi_rs_report_data(
-                _data_port=build_aoi_rs_repository(db_manager, product),
+                _data_port=build_aoi_rs_repository(manager, product),
                 query_config_json=query.model_dump_json(),
                 snapshot_signature=build_indicator_product_cache_signature(
                     "aoi_rs_report_v1", product, ("aoi_rs_oos",),
@@ -235,9 +236,13 @@ def render_aoi_rs_export(
             )
 
         def build() -> bytes:
+            manager = db_manager_factory() if db_manager_factory else db_manager
+            descriptions = step_desc_map
+            if descriptions is None and db_manager_factory:
+                descriptions = get_cached_step_description_map(manager)
             return build_aoi_rs_pdf(
-                products, factories=factories, load_report=load_report,
-                start_date=start_date, end_date=end_date, step_desc_map=step_desc_map,
+                products, factories=factories, load_report=lambda product: load_report(product, manager=manager),
+                start_date=start_date, end_date=end_date, step_desc_map=descriptions,
             )
 
         render_report_export_actions(
@@ -250,13 +255,9 @@ def render_aoi_rs_export(
 
 @st.fragment
 def render_aoi_rs_export_interaction(
-    *, start_date: date, end_date: date, db_manager,
-    current_product: str,
-    step_desc_map: dict[str, str] | None = None,
+    *, start_date: date, end_date: date, db_manager_factory: Callable[[], DatabaseManager],
 ) -> None:
     """Isolate export controls from unrelated report loading and other exports."""
     render_aoi_rs_export(
-        start_date=start_date, end_date=end_date, db_manager=db_manager,
-        current_product=current_product,
-        step_desc_map=step_desc_map,
+        start_date=start_date, end_date=end_date, db_manager_factory=db_manager_factory,
     )

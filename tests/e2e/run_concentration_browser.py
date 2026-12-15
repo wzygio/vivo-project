@@ -1,0 +1,99 @@
+"""Exercise real publication → HTTP → Streamlit → browser with synthetic points only."""
+from datetime import date
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+import pandas as pd
+
+from api.anomaly.main import create_app
+from api.anomaly.settings import ApiClient
+from src.quality_trace_domain.composition import build_concentration
+from src.quality_trace_domain.infrastructure.concentration.publish import publish_inline
+from src.quality_trace_domain.infrastructure.concentration.store import ConcentrationStore
+from src.shared_kernel.config import ConfigLoader
+from tests.e2e.run_z622_spc_browser import owned_run
+from tests.e2e.test_anomaly_api_sheet_membership_e2e import _live_server
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def selected(query, products, factories, day, size):
+    return [dict(product=products[0], kind="lot", factory="ARRAY", iso_week="2026-W01", level="group",
+                 defect_group="demo", defect_desc=None, warehousing_date=None, rate=.1, spec_limit=.05,
+                 previous_rate=None, rules=[], lots=[dict(lot_id="Z00000000", selection="positive",
+                 sheet_ids=[f"Z{i:010d}" for i in range(9)])])], []
+
+
+def verify_skill(tmp: Path, url: str, token: str, product: str, output: Path) -> None:
+    env = {name: os.environ[name] for name in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATH")
+           if name in os.environ}
+    env.update(VIVO_TRACE_API_URL=url, VIVO_TRACE_API_KEY=token, PYTHONUTF8="1")
+    scripts = ROOT / "skills/trace-concentration/scripts"
+    target = tmp / "example"
+    subprocess.run([sys.executable, "-S", str(scripts / "query.py"), "--product", product,
+                    "--from-yield", "--factory", "ARRAY", "--module", "SPC", "--output", str(target)],
+                   check=True, env=env, cwd=tmp, timeout=35)
+    data = target / "concentration.json"
+    result = json.loads(data.read_text(encoding="utf-8"))
+    assert result["input_count"] == 9 and result["complete"] and len(result["series"]) == 2
+    subprocess.run([sys.executable, "-S", str(scripts / "draw_report.py"), str(data), "again.html"],
+                   check=True, env=env, cwd=tmp, timeout=20)
+    report = (target / "report.html").read_text(encoding="utf-8")
+    assert report == (tmp / "again.html").read_text(encoding="utf-8")
+    assert report.count("<svg") == 2 and "CH-A" in report and "集中 · " in report
+    assert all(v not in report + data.read_text(encoding="utf-8") for v in [token, "MUST_NOT_LEAK", "flag"])
+    assert 'href="#s0"' in report
+    (output / "synthetic-report.html").write_text(
+        report.replace("集中性分析</h1>", "集中性分析 · 模拟数据示例</h1>"), encoding="utf-8")
+
+
+def main() -> None:
+    output = ROOT / "output/test-results/concentration"
+    output.mkdir(parents=True, exist_ok=True)
+    counts = output / "events.txt"
+    counts.write_text("", encoding="ascii")
+    products = ConfigLoader.get_enabled_products(strict=True)
+    token = secrets.token_urlsafe()
+    principal = ApiClient("browser", sha256(token.encode()).hexdigest(), tuple(products), ("ARRAY",))
+    with TemporaryDirectory(dir=output) as tmp:
+        store = ConcentrationStore(Path(tmp))
+        today = date.today()
+        for product in products:
+            facts = [dict(prod_code=product, factory="ARRAY", sheet_id=f"Z{i:010d}", param_name="Thickness",
+                          step_id="11000", sheet_start_time=pd.Timestamp(today), param_value=value,
+                          lsl=1., usl=11., main_eqp_type="CHAMBER", flag="MUST_NOT_LEAK",
+                          main_process_unit_id="CH-A" if i < 6 else "CH-B")
+                     for i in range(9) for value in ((3., 10.) if i < 6 else (5., 7.))]
+            report = SimpleNamespace(raw_measurements_df=pd.DataFrame(facts))
+            publish_inline(store, "spc", product, today, today, report)
+        service = build_concentration(store, visible=lambda *_: True)
+
+        def counted(*args):
+            with counts.open("a", encoding="ascii") as f:
+                f.write("query\n")
+            return service(*args)
+
+        app = create_app(concentration_service=counted, trace_service=SimpleNamespace(read=selected),
+                         enabled_products=lambda: products,
+                         clients_provider=lambda: [principal])
+        with _live_server(app, output / "api.json") as url:
+            record = owned_run(
+                ROOT / "tests/e2e/fixtures/concentration_app.py", output,
+                browser_script="tests/e2e/concentration_browser.js",
+                environment_overrides={"VIVO_TRACE_API_KEY": token, "VIVO_TRACE_API_URL": url,
+                                       "PYTHON_DOTENV_DISABLED": "1", "CONCENTRATION_COUNTERS": str(counts)},
+            )
+            verify_skill(Path(tmp), url, token, products[0], output)
+    assert record["cleaned"] and json.loads((output / "api.json").read_text())["cleaned"]
+    print("Browser passed. Temporary listeners and processes released.")
+
+
+if __name__ == "__main__":
+    main()

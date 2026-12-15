@@ -5,12 +5,13 @@ rejects swallowed source failures and verifies actual saved publications.
 """
 from __future__ import annotations
 
+import logging
+import re
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
-import re
 
 import pandas as pd
 
@@ -142,14 +143,11 @@ class _RefreshedPartsPort:
 
     def load_snapshots(self, spec_df: pd.DataFrame, *, as_of: pd.Timestamp,
                        max_age_days: int) -> tuple[pd.DataFrame, pd.DataFrame]:
-        from src.equipment_domain.infrastructure.data_loader import (
-            filter_recent_part_life_measurements, load_fabricated_part_life_snapshot,
+        from src.equipment_domain.infrastructure.data_loader import prepare_report_snapshots
+
+        return prepare_report_snapshots(
+            self.refreshed, spec_df, as_of=as_of, max_age_days=max_age_days,
         )
-        from src.shared_kernel.report_cutoff_config import load_report_cutoff_policy
-        source = filter_recent_part_life_measurements(self.refreshed, as_of=as_of, max_age_days=max_age_days)
-        fabricated = load_fabricated_part_life_snapshot(spec_df, now=as_of)
-        cutoff = load_report_cutoff_policy()
-        return cutoff.filter_frame(source, 'glass_start_time'), cutoff.filter_frame(fabricated, 'glass_start_time')
 
 
 def _produce_parts(products: tuple[str, ...], reference: date) -> int:
@@ -211,8 +209,28 @@ def _produce_lifetime(products: tuple[str, ...], reference: date) -> int:
     specs = load_lifetime_specs()
     store = build_lifetime_alert_store()
     report = build_lifetime_service(enabled_products=products).get_report(sample_numberer=store.reserve_sample_numbers)
-    return len(publish_lifetime_alerts(report, specs, store=store,
+    count = len(publish_lifetime_alerts(report, specs, store=store,
                                        reference_date=reference, products=products))
+    _refresh_trace_batches(products, reference)
+    return count
+
+
+def _refresh_trace_batches(products: tuple[str, ...], reference: date) -> None:
+    """The derived trace index is independent of alert production and mail readiness."""
+    logger = logging.getLogger(__name__)
+    try:
+        from src.quality_trace_domain.composition import refresh_evaporation_batches
+
+        counts = refresh_evaporation_batches(products, reference)
+    except Exception as exc:  # noqa: BLE001 - isolate optional indexing from alert publication
+        logger.error("IQC_TRACE_BATCH_REFRESH_FAILED cause=%s", type(exc).__name__)
+        return
+    for product, count in counts.items():
+        if count == 0:
+            logger.warning("IQC_TRACE_NO_BATCH_ROWS product=%s", product)
+        else:
+            logger.info("IQC_TRACE_BATCH_REFRESH product=%s glasses=%s", product,
+                        count if count is not None else "manual")
 
 
 @dataclass(frozen=True)

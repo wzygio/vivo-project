@@ -4,6 +4,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_ledger
+from src.inline_domain.core.shared.aoi_ledger import aoi_detail, aoi_flags, is_aoi_ledger
 from src.inline_domain.core.shared.oos_decoration import (
     _normalize_flag_action, _normalize_key_columns, get_decision_sheet_name,
 )
@@ -21,6 +22,8 @@ def normalize_decision_keys(frame: pd.DataFrame, keys: list[str]) -> pd.DataFram
 
 
 def decision_rows(frames: dict, product: str, keys: list[str], default: bool) -> pd.DataFrame:
+    if is_aoi_ledger(keys):
+        return aoi_flags(frames.get(product, pd.DataFrame()), keys)
     columns = [*keys, "flag"]
     ledger = frames.get(get_decision_sheet_name(product), pd.DataFrame(columns=columns))
     detail = frames.get(product, pd.DataFrame(columns=columns)).copy()
@@ -48,14 +51,22 @@ class AlertDecisionWorkbook:
         frames = read_workbook_sheets(self.path, preserve_text=True)
         ledger = decision_rows(frames, product, self.keys, self.default)
         revision = decision_revision(f"{self.path.name}/{product}", ledger, self.keys)
+        if is_aoi_ledger(self.keys):
+            detail = aoi_detail(frames.get(product, ledger), self.keys)
+            return {"决策台账": detail.assign(flag=ledger["flag"]),
+                    VERSION_SHEET: pd.DataFrame({"revision": [revision]})}
         return {"决策台账": ledger, "当前明细": normalize_tt_ledger(frames.get(product, pd.DataFrame()), self.keys),
                 VERSION_SHEET: pd.DataFrame({"revision": [revision]})}
 
     def update(self, product: str, uploaded: pd.DataFrame, *, revision: str | None = None) -> bool:
         keys = self.keys
-        if not uploaded.columns.is_unique or set(uploaded) != {*keys, "flag"}:
+        inline = is_aoi_ledger(keys)
+        required = [*keys, "flag"]
+        if not uploaded.columns.is_unique or set(required) - set(uploaded) or (
+            not inline and set(uploaded) != set(required)
+        ):
             raise ValueError("请保留下载表的业务键与 flag 列")
-        changes = normalize_decision_keys(uploaded, keys)
+        changes = normalize_decision_keys(uploaded[required], keys)
         if changes.duplicated(keys).any() or not changes["prod_code"].eq(product).all():
             raise ValueError("产品不匹配或业务键重复")
         changes["flag"] = changes["flag"].map(parse_decoration_flag)
@@ -71,11 +82,12 @@ class AlertDecisionWorkbook:
                 return False
             ledger["flag"] = ledger["flag"].astype(object)
             ledger.loc[updates.index, "flag"] = updates.to_numpy()
-            sheets = {get_decision_sheet_name(product): ledger.reset_index()}
+            sheets = {} if inline else {get_decision_sheet_name(product): ledger.reset_index()}
             detail = frames.get(product)
-            if detail is not None and "flag" in detail and not detail.empty:
+            if detail is not None and not detail.empty and (inline or "flag" in detail):
                 current_keys = pd.MultiIndex.from_frame(normalize_decision_keys(detail, keys)[keys])
-                sheets[product] = detail.assign(flag=ledger["flag"].reindex(current_keys).to_numpy())
+                flag_column = "Flag" if "Flag" in detail and "flag" not in detail else "flag"
+                sheets[product] = detail.assign(**{flag_column: ledger["flag"].reindex(current_keys).to_numpy()})
             outcome = replace_workbook_sheets(self.path, sheets)
             if not outcome.written:
                 raise OSError(outcome.error or "预警决策写入失败")

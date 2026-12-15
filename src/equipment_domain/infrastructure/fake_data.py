@@ -12,6 +12,8 @@ import numpy as np
 import pandas as pd
 
 from src.equipment_domain.core.parts_matcher import _compile_like_pattern
+from src.shared_kernel.infrastructure.parquet_snapshot import publish_parquet
+from src.shared_kernel.infrastructure.file_lock import publication_lock
 from src.equipment_domain.core.parts_identity import build_fabricated_param_name
 
 
@@ -33,7 +35,8 @@ class FabricationPolicy:
     initial_lookback_days: int
     update_increment_ratio: float
     reset_ratio_range: tuple[float, float]
-    snapshot_ttl_hours: int
+    growth_period_hours: int
+    max_age_days: int = 3
 
     def __post_init__(self) -> None:
         ranges = (self.initial_value_ratio_range, self.reset_ratio_range)
@@ -45,8 +48,10 @@ class FabricationPolicy:
             raise ValueError("initial lookback days must be positive")
         if self.update_increment_ratio <= 0:
             raise ValueError("update increment ratio must be positive")
-        if self.snapshot_ttl_hours <= 0:
-            raise ValueError("fabricated snapshot TTL must be positive")
+        if type(self.growth_period_hours) is not int or self.growth_period_hours <= 0:
+            raise ValueError("fabrication.growth_period_hours must be a positive integer")
+        if self.initial_lookback_days * 24 + self.growth_period_hours > self.max_age_days * 24:
+            raise ValueError("Initial spread and growth period exceed the measurement window")
 
 
 @dataclass(frozen=True)
@@ -182,6 +187,7 @@ def generate_fabricated_snapshot(
         snapshot_df["value"] = snapshot_df["value"].astype(float)
         snapshot_df["glass_start_time"] = pd.to_datetime(snapshot_df["glass_start_time"])
 
+    snapshot_df.attrs["last_advanced_at"] = timestamp.isoformat()
     summary: dict[str, Any] = {
         "source_rows": int(len(spec_df)),
         "monitorable_rows": int(monitorable_mask.sum()),
@@ -236,8 +242,8 @@ def write_fabricated_snapshot(
     if missing:
         raise ValueError(f"missing fabricated snapshot columns: {missing}")
     output_path = build_fabricated_snapshot_path(spec_df, output_dir)
-    if output_path.exists() and not overwrite:
-        raise FileExistsError(f"fabricated snapshot already exists: {output_path}")
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    snapshot_df.loc[:, SNAPSHOT_COLUMNS].to_parquet(output_path, index=False)
+    with publication_lock(output_path):
+        if output_path.exists() and not overwrite:
+            raise FileExistsError(f"fabricated snapshot already exists: {output_path}")
+        publish_parquet(output_path, snapshot_df.loc[:, SNAPSHOT_COLUMNS])
     return output_path

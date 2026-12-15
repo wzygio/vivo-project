@@ -54,6 +54,9 @@ class Service:
         return CpkMonitorViewModel(
             summary, pd.DataFrame([{"flag": "PRIVATE_DETAIL"}]),
             product_summary_dfs=product_summaries,
+            project_df=pd.DataFrame([dict(产品="M626", 周度="2026-W46", 所属月份="2026-11",
+                                          厂别="ARRAY", 站点="100", 参数="CD", 周判定="预警")]),
+            period_methods_df=pd.DataFrame([{"产品": "M626", "统计口径": "参数去重"}]),
         )
 
 

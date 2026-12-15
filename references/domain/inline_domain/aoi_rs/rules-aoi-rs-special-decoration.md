@@ -37,12 +37,12 @@ aoi_rs:
 
 [Lot 计算](../../../../src/inline_domain/core/aoi_rs/aoi_rs_calculator.py)使用过货明细作为分母。分母缺失或为零时，批均值不可用，不能据此判超规。[AOI_TT](../aoi_tt/rules-aoi-tt-special-decoration.md)也按两类对象记录预警，其分母来自 TT 检测明细，两类对象共用 USL/UCL。
 
-[全局资源配置](../../../../config/global.yaml)分别注册 `aoi_rs_oos_decoration` 和 `aoi_rs_ooc_decoration`。OOS 决策页 `<产品>__flags` 按图类型和点位分别保存决定。新增 OOS 记录当前默认 `flag=True`，参数豁免另行处理。
+[全局资源配置](../../../../config/global.yaml)分别注册 `aoi_rs_oos_decoration` 和 `aoi_rs_ooc_decoration`。每个产品只有一个明细页。首次创建记录时默认 `flag=True`，后续重算只更新计算字段和当前状态。手工修改直接写在对应明细行，历史键再次命中时沿用原决定。详见 [AOI 明细页与行内决定](../shared/rules-inline-alert-decoration.md#aoi-明细页与行内决定)。
 
 - `aoi_rs_oos_decoration.xlsx` 的业务键为 `prod_code + factory + step_id + rs_code + chart_kind + point_id`。先读 `chart_kind` 即可确定 `point_id` 表示片号还是批号，无需另设两列 ID。两类图点都把首次事件时间 `first_start_time` 写入 `sheet_start_time`。
 - `aoi_rs_ooc_decoration.xlsx` 保留空表。当前没有独立控制限来源，[OOC 构造函数](../../../../src/inline_domain/core/shared/ooc_decoration.py)不会用 RS 规格线生成超控记录。
 
-报表与全指标看板的“AOI_RS Sheet/Lot 超规”行按上一完整 ISO 周、有效 `flag=False` 筛选 OOS。旧“AOI_RS 单片异常”显示配置继续生效。API 保留对象类型及对应编号。历史预警明细可查看批次，报警片数只计 Sheet。台账读写与筛选入口见 [Inline 预警与修饰规则](../shared/rules-inline-alert-decoration.md)。
+报表与全指标看板的“AOI_RS Sheet/Lot 超规”行仅从本次仍超规的明细中筛选上一完整 ISO 周内 `flag=False` 的记录。旧“AOI_RS 单片异常”显示配置继续生效。API 保留对象类型及对应编号。历史预警明细可查看批次，报警片数只计 Sheet。台账读写与筛选入口见 [Inline 预警与修饰规则](../shared/rules-inline-alert-decoration.md)。
 
 ## 3. 专用处理顺序
 

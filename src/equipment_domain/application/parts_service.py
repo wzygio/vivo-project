@@ -207,16 +207,27 @@ class PartsReportService:
         normal_count = int((report_df["预警状态"] == "正常").sum())
 
         # 最后更新时间
+        expires = []
+        anchor = fabricated_snapshot_df.attrs.get("last_advanced_at")
+        if anchor:
+            period = runtime_config.fabrication_policy.growth_period_hours
+            expires.append(pd.Timestamp(anchor) + pd.Timedelta(hours=period))
         valid_times = report_df["测量时间"].dropna()
         if not valid_times.empty:
             parsed_times = pd.to_datetime(valid_times, errors="coerce")
             valid_parsed = parsed_times.dropna()
+            if not valid_parsed.empty:
+                # as_of is second-precision and the lower bound is inclusive.
+                expires.append(valid_parsed.min().floor("s") + pd.Timedelta(
+                    days=runtime_config.measurement_max_age_days, seconds=1,
+                ))
             last_update = valid_parsed.max().strftime("%Y-%m-%d") if not valid_parsed.empty else ""
         else:
             last_update = ""
 
         return {
             "report_df": report_df,
+            "expires_at": min(expires).isoformat() if expires else "",
             "total_count": len(report_df),
             "over_count": over_count,
             "warning_count": warning_count,
@@ -237,7 +248,7 @@ class PartsReportService:
         cvd_signature: str = "",
     ) -> PartsReportViewModel:
         """读取缓存载荷，并在 pickle 边界之外构造当前模块的 ViewModel。"""
-        payload = PartsReportService.fetch_report_payload(
+        inputs = dict(
             _db_manager=_db_manager,
             baseline_path=baseline_path,
             snapshot_signature=snapshot_signature,
@@ -248,6 +259,15 @@ class PartsReportService:
             cvd_path=cvd_path,
             cvd_signature=cvd_signature,
         )
+        fetch = PartsReportService.fetch_report_payload
+        payload = fetch(**inputs)
+        deadline = payload.get("expires_at")
+        if (_data_port is None and deadline
+                and (not as_of_date or as_of_date == date.today().isoformat())
+                and pd.Timestamp.now() >= pd.Timestamp(deadline)):
+            # Invalidate only this report key, even if the global TTL is longer.
+            fetch.clear(**inputs)
+            payload = fetch(**inputs)
         report_df = payload.get("report_df")
         report_df = report_df if isinstance(report_df, pd.DataFrame) else pd.DataFrame()
         return PartsReportViewModel(

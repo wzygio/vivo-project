@@ -40,5 +40,6 @@ analysis_files/
 # 工具脚本
 Scripts/
 !skills/trace-id-history/scripts/
+!skills/trace-concentration/scripts/
 decrypted_files/
 .playwright-cli/

@@ -139,7 +139,7 @@ def test_aoi_tt_page_gates_main_report_and_renders_pdf_export_first(monkeypatch,
         with pytest.raises(StopException):
             runpy.run_path(str(page_path), run_name="__main__")
         assert header_kwargs["stop_if_no_product"] is False
-        assert events == ["pdf"] and not loaded_queries
+        assert events == ["pdf", "weekly"] and not loaded_queries
         return
     runpy.run_path(str(page_path), run_name="__main__")
 

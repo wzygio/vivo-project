@@ -34,7 +34,7 @@ const counters = () => {
       steps[label] = counters();
       console.log(label, steps[label]);
     };
-    const waitResult = async (scope = '全部授权产品') => {
+    const waitResult = async (scope = '全部启用产品') => {
       await text(scope + ' · 追溯结果').waitFor();
       await button('下载本次查询 JSON').first().waitFor();
     };
@@ -75,16 +75,16 @@ const counters = () => {
     const result = await download();
     assert(result.matches.length > 0 && result.meta.product === null);
     assert.deepEqual([...result.meta.products].sort(), published ? ['Z517'] : ['M678', 'Z517']);
-    assert.deepEqual([...result.meta.modules].sort(), published ? ['SPC'] : ['AOI_RS', 'AOI_TT', 'SPC']);
+    assert.deepEqual([...result.meta.modules].sort(), ['AOI_RS', 'AOI_TT', 'IQC_LIFETIME', 'IQC_MATERIAL', 'Q-Time', 'SPC']);
     assert.deepEqual([...result.meta.sections].sort(), ['id_history', 'trend_history']);
     assert(result.coverage.every(item => result.meta.products.includes(item.product)));
     assert(result.matches.some(m => m.matched_inputs.some(i => i.id === process.env.TRACE_E2E_SHEET)));
     if (published) assert(result.matches.some(m => m.factor === 'SPC-CPK'));
     await check('manual');
     if (!published) {
-      assert.equal(result.matches.length, 12);
+      assert.equal(result.matches.length, 18);
       assert.deepEqual([...new Set(result.matches.map(m => m.product))].sort(), ['M678', 'Z517']);
-      assert.equal(result.summary.matched_count, 1);
+      assert.equal(result.summary.matched_count, 2);
       assert.equal(result.input_rows.length, 2);
       await page.screenshot({ path: path.join(output, 'manual.png'), fullPage: true });
       await set('input[placeholder^="输入 ID、站点"]', 'nothing');
@@ -118,9 +118,11 @@ const counters = () => {
       await select('modules', 'IQC 寿命');
       await button('下载本次查询 JSON').waitFor({ state: 'detached' });
       await submit.click();
-      await page.getByText(/查询范围未获授权/).waitFor();
-      assert.equal(await button('下载本次查询 JSON').count(), 0);
-      await check('denied');
+      await waitResult();
+      const iqc = await download();
+      assert.deepEqual([...iqc.meta.modules].sort(), ['AOI_RS', 'IQC_LIFETIME', 'SPC']);
+      assert(iqc.matches.some(m => m.factor === 'IQC-LIFETIME'));
+      await check('iqc');
       await select('steps', 'ID 超规');
       const box = page.locator('.st-key-quality_trace_modules');
       await box.getByText('IQC 寿命', { exact: true }).waitFor({ state: 'detached' });
@@ -221,6 +223,18 @@ const counters = () => {
       await check('reload');
       assert(counters().page > steps.initial.page);
       assert.equal(counters().request, 13);
+      await set('.st-key-quality_trace_lots textarea', 'L3Z66A006');
+      for (const name of ['SPC', 'AOI_TT', 'AOI_RS', 'Q-Time', 'IQC 寿命', 'IQC 蒸镀材料']) {
+        await select('modules', name);
+        await page.locator('.st-key-quality_trace_modules').getByText(name, {exact: true}).waitFor();
+      }
+      assert.equal(counters().request, 13);
+      await submit.click();
+      await waitResult();
+      await text('趋势关联需要 Sheet ID。请补充后重新查询。').waitFor();
+      assert.deepEqual((await download()).meta.modules, result.meta.modules);
+      assert.equal(counters().request, 14);
+      await check('all_modules_lot');
     }
     fs.writeFileSync(path.join(output, 'checks.json'), JSON.stringify(steps, null, 2));
   } finally {

@@ -26,11 +26,12 @@ REQUIRED_QUERY_ROUTES = {
     ("GET", "/api/v1/sheet-anomalies"),
     ("GET", "/api/v1/yield-traces"),
     ("POST", "/api/v1/quality-traces/query"),
+    ("POST", "/api/v1/quality-traces/concentration"),
 }
 
 
 def create_app(*, service: Any = None, trace_service: Any = None, clients_provider: Callable = load_clients,
-               quality_service: Any = None,
+               quality_service: Any = None, concentration_service: Any = None,
                enabled_products: Callable | None = None, clock: Callable | None = None,
                settings: ApiSettings | None = None) -> FastAPI:
     if enabled_products is None:
@@ -61,7 +62,7 @@ def create_app(*, service: Any = None, trace_service: Any = None, clients_provid
         host = request.client.host if request.client else 'unknown'
         if not network_limit.allow(host):
             response = JSONResponse(status_code=429, headers={'Retry-After': '60'}, content={'error': {'code': 'rate_limit_exceeded', 'message': '请求过于频繁，请稍后重试。'}})
-        elif request.url.path.rstrip('/') == '/api/v1/quality-traces/query' and request.method == 'POST' and (
+        elif ('POST', request.url.path.rstrip('/')) in REQUIRED_QUERY_ROUTES and request.method == 'POST' and (
             not request.headers.get('content-length', '').isascii()
             or not request.headers.get('content-length', '').isdigit()
             or len(request.headers['content-length']) > 7
@@ -182,6 +183,9 @@ def create_app(*, service: Any = None, trace_service: Any = None, clients_provid
 
     from api.quality_trace.router import register_quality
     register_quality(app, authenticate, enabled_products, clock, reads, snapshots, quality_service)
+
+    from api.quality_trace.concentration import register_concentration
+    register_concentration(app, authenticate, enabled_products, clock, reads, concentration_service)
 
     @app.get('/openapi.json', include_in_schema=False)
     def schema(principal: Annotated[ApiClient, Security(authenticate)]) -> dict[str, Any]:

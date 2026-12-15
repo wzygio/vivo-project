@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 history = import_module('src.quality_trace_domain.application.history.id_history')
+publications = import_module('src.quality_trace_domain.infrastructure.history.publications')
 yield_source = import_module('skills.trace-id-history.scripts.trace_id_history')
 cli = import_module('skills.trace-id-history.scripts.query')
 LOT = 'L3Z66900T'
@@ -81,7 +82,7 @@ def test_readers_and_public_projection(monkeypatch):
         return dict(frame=frame, refresh_meta=pd.DataFrame())
 
     monkeypatch.setattr(ExcelAlarmStore, 'read', read)
-    monkeypatch.setattr(history, 'hidden_row', lambda *args: False)
+    monkeypatch.setattr(publications, 'hidden_row', lambda *args: False)
     alerts = pd.DataFrame([
         dict(shop=shop, prodcode=product, step_desc='A->B', f_step='A', t_step='B',
              lot_id=LOT+'AB', q_spec=2, wait_time=3, over_hours=1, timekey='20261112120000',
@@ -94,9 +95,9 @@ def test_readers_and_public_projection(monkeypatch):
     for shop in ('ARRAY', 'OLED'):
         sheets['alerts_'+shop] = sheets['products_'+shop] = alerts[alerts.shop == shop]
     pub = QTimeAlertResults(SimpleNamespace(read=lambda: sheets), ttl_seconds=3600)
-    monkeypatch.setattr(history, 'build_qtime_alert_results', lambda **kw: pub)
+    monkeypatch.setattr(publications, 'build_qtime_alert_results', lambda **kw: pub)
     ids = {'lot': {LOT: []}, 'sheet': {LOT+'0'+str(i): [] for i in range(1, 5)}}
-    result = history.lookup('Z517', ids, ('ARRAY', 'OLED'), ('SPC', 'AOI_TT', 'AOI_RS', 'Q-Time'))
+    result = publications.lookup('Z517', ids, ('ARRAY', 'OLED'), ('SPC', 'AOI_TT', 'AOI_RS', 'Q-Time'))
     assert len(result) == 8
     assert result['SPC-OOC']['status'] == 'unavailable'
     assert result['AOI_RS-OOS']['status'] == 'unavailable'
@@ -112,8 +113,8 @@ def test_readers_and_public_projection(monkeypatch):
 
 
 def test_scope_and_missing_ids_do_not_read(monkeypatch):
-    monkeypatch.setattr(history, 'hidden_row', lambda *_: pytest.fail('unexpected read'))
-    result = history.lookup('Z517', {'sheet': {'X': []}, 'lot': {}}, ('OLED',), ('Q-Time',))
+    monkeypatch.setattr(publications, 'hidden_row', lambda *_: pytest.fail('unexpected read'))
+    result = publications.lookup('Z517', {'sheet': {'X': []}, 'lot': {}}, ('OLED',), ('Q-Time',))
     assert result['Q-Time-OLED']['status'] == 'not_applicable'
     assert not any(value['matches'] for value in result.values())
 
@@ -136,9 +137,9 @@ def test_inconsistent_evidence_is_not_a_hit(value):
 
 
 def test_hidden_and_limited_scopes_do_not_load_workbooks(monkeypatch):
-    monkeypatch.setattr(history, 'hidden_row', lambda *_: True)
-    monkeypatch.setattr(history, '_inline', lambda *_: pytest.fail('unexpected read'))
-    result = history.lookup('Z517', {'sheet': {'X': []}, 'lot': {LOT: []}}, ('OLED',), ('SPC',))
+    monkeypatch.setattr(publications, 'hidden_row', lambda *_: True)
+    monkeypatch.setattr(publications, '_inline', lambda *_: pytest.fail('unexpected read'))
+    result = publications.lookup('Z517', {'sheet': {'X': []}, 'lot': {LOT: []}}, ('OLED',), ('SPC',))
     assert result['SPC-OOC'] == {'status': 'no_match', 'matches': []}
     assert result['AOI_TT-OOC']['status'] == 'not_applicable'
 

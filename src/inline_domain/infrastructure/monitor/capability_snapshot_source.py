@@ -114,12 +114,17 @@ class SnapshotCapabilitySource:
     def read_weekly_totals(
         self, product: str, weeks: Iterable[str], *, metric: str, as_of: object,
     ) -> pd.DataFrame:
+        return self.read_weekly_projects(product, weeks, metric=metric, as_of=as_of)[TOTAL_COLUMNS]
+
+    def read_weekly_projects(
+        self, product: str, weeks: Iterable[str], *, metric: str, as_of: object,
+    ) -> pd.DataFrame:
         labels = tuple(dict.fromkeys(weeks))
         provider_signature = getattr(self.metadata_provider, "source_signature", None)
         if provider_signature is None or self.decoration_port is not None or self.outlier_rules is not None:
             return self._read_weekly_totals(product, labels, metric=metric, as_of=as_of)
         signature = self._product_signature(product)
-        return _cached_totals(signature, product, labels, metric,
+        return _cached_totals(("project-keys-v1", *signature), product, labels, metric,
                               pd.Timestamp(as_of).date().isoformat(), _source=self)
 
     def source_signature(self, products: Iterable[str]) -> str:
@@ -168,7 +173,7 @@ class SnapshotCapabilitySource:
             raise ValueError(f"Unsupported capability metric: {metric}")
         labels = list(dict.fromkeys(weeks))
         if not labels:
-            return pd.DataFrame(columns=TOTAL_COLUMNS)
+            return pd.DataFrame(columns=[*TOTAL_COLUMNS, "project_keys"])
         today = pd.Timestamp(as_of).normalize()
         starts = [_week_start(label) for label in labels]
         current_monday = today - pd.Timedelta(days=today.weekday())
@@ -176,7 +181,7 @@ class SnapshotCapabilitySource:
             raise SnapshotCapabilityInputError("Only completed ISO weeks may be recomputed")
         points = self._snapshot_points(product, min(starts), max(starts) + pd.Timedelta(days=6), today)
         if points.empty:
-            return pd.DataFrame([[product, label, 0] for label in labels], columns=TOTAL_COLUMNS)
+            return pd.DataFrame([[product, label, 0, ()] for label in labels], columns=[*TOTAL_COLUMNS, "project_keys"])
         metadata = self.metadata_provider(product)
         if (not {"catalog", "specs"}.issubset(metadata)
                 or any(not isinstance(metadata[name], pd.DataFrame) or metadata[name].empty
@@ -214,9 +219,16 @@ class SnapshotCapabilitySource:
                 raw_measurements=measurements,
                 sigma_source=ConfigLoader.get_spc_period_sigma_source(), previous_week_only=True,
             )
-            count = 0 if capability.empty else int(pd.to_numeric(capability[metric], errors="coerce").notna().sum())
-            records.append([product, label, count])
-        return pd.DataFrame(records, columns=TOTAL_COLUMNS)
+            projects = ()
+            if not capability.empty:
+                valid = pd.to_numeric(capability[metric], errors="coerce").notna()
+                keys = capability.loc[valid, ["factory", "step_id", "param_name"]]
+                if keys.isna().any().any():
+                    raise SnapshotCapabilityInputError("Incomplete capability identity")
+                projects = tuple(sorted({tuple(str(value).strip() for value in key)
+                                         for key in keys.itertuples(index=False, name=None)}))
+            records.append([product, label, len(projects), projects])
+        return pd.DataFrame(records, columns=[*TOTAL_COLUMNS, "project_keys"])
 
     def _snapshot_points(
         self, product: str, first: pd.Timestamp, last: pd.Timestamp, as_of: pd.Timestamp,

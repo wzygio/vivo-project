@@ -13,10 +13,11 @@
 | 预警邮件推送、责任人分派、测试收件人覆盖、SMTP、定时任务及失败重试 | [预警邮件规则](domain/api/notification/rules-alert-notification.md) |
 | Lot、Sheet、Glass、Panel、膜位、厂别等制造术语 | [术语表](domain/GLOSSARY.md) |
 | 全局工单类型白名单、各模块数据源及实际筛选范围 | [工单类型筛选规则](domain/shared_kernel/rules-work-order-type-scope.md) |
+| 北极星专项风险台账、风险品处理结果、报废数量与影响物料、未流入模组、续流及留空 | [北极星专项风险台账编写规则](domain/shared_kernel/shared/rules-polaris-risk-ledger.md) |
 | Inline 范围、SPC / CTQ / Monitor / AOI 职责 | [Inline 概览](domain/inline_domain/shared/overview-inline.md) |
 | Inline 共享测量、制备管线、快照、Z553 固定历史保留起点、薄投影与装配 | [Inline 基础设施架构](domain/inline_domain/shared/architecture-inline-infrastructure.md) |
 | Z622 按模块、厂别查看取数表、ARRAY PDS 批次及 OLED 产品映射 | [Z622 取数表](domain/inline_domain/shared/data-source-z622-by-module-and-factory.md) |
-| SPC 按日过货、能力元数据、周度 Sheet 成员和历史副本的字段、读写入口及点位定位 | [SPC 本地快照的用途与结构](domain/inline_domain/shared/data-source-spc-snapshots.md) |
+| SPC 按日过货、能力元数据、周度 Sheet 成员和历史副本的字段、读写入口及点位定位 | [SPC 本地快照的用途与结构](domain/inline_domain/spc/data-source-spc-snapshots.md) |
 | Inline data_exclusion、厂别日期排除、去重与修饰之前过滤、快照与历史保留 | [Inline 日期排除规则](domain/inline_domain/shared/rules-inline-date-exclusion.md) |
 | SPC 后端输入、分层处理、前端筛选、预警与图表数据流；Z622 三厂取数、ARRAY PDS 批次与监控清单 | [SPC 数据流](domain/inline_domain/spc/data-flow-spc.md) |
 | SPC 超规片判定、人工决策台账、传统→专用点位修饰、中央规格区间、稳定哈希 margin、修饰与参数豁免/预警过滤的边界 | [SPC 超规片与点位修饰规则](domain/inline_domain/spc/rules-spc-point-decoration.md) |
@@ -31,7 +32,8 @@
 | API 调用、Python 查询程序、完整CSV下载、跨设备测试、分页、OOS/OOC与CPK/CPM完整周查询 | [API 调用说明](domain/api/anomaly/interaction-sheet-anomaly-api-client.md) |
 | 入库不良率超规追溯、趋势周 Lot_ID 回填、Sheet 集中性与正良损回退 | [追溯查询与维护](domain/api/yield_trace/interaction-yield-trace-api.md) · [集中性规则](domain/yield_domain/shared/rules-yield-alert-results.md#周趋势的-lot-清单与-sheet-追溯) |
 | 不良追溯整体框架、入库取号和回链、按功能查看 SPC／AOI／Q-Time／IQC | [追溯功能总览](domain/quality_trace_domain/history/overview-quality-trace.md) · [入库取号](domain/quality_trace_domain/history/data-flow-yield-input.md) |
-| Lot 和 Sheet 直接超规、9 位批号、周度和日度趋势成员、Glass 批次、离线回算与材料实耗证据 | [ID 超规历史](domain/quality_trace_domain/history/rules-id-history.md) · [趋势与批次关联](domain/quality_trace_domain/history/rules-trend-history.md) |
+| 选片集中性分析、过货周、同周腔室、AOI 日均缺陷、Q-Time 批次线索、双轴图和独立报告 | [架构和数据流](domain/quality_trace_domain/concentration/architecture-concentration.md) · [集中性算法](domain/quality_trace_domain/concentration/algorithm-concentration.md) · [查询契约](domain/api/quality_trace/interaction-quality-trace.md#集中性查询) |
+| Lot 和 Sheet 直接超规、9 位批号、周度和日度趋势成员、Glass 与蒸镀批次 batch_no、离线回算与材料实耗证据 | [ID 超规历史](domain/quality_trace_domain/history/rules-id-history.md) · [趋势与批次关联](domain/quality_trace_domain/history/rules-trend-history.md) |
 | 统一追溯 API、批量 ID、跨产品查询、模块筛选、文件上传、报表鉴权、Skill 与统一重启 | [统一追溯 API 与报表](domain/api/quality_trace/interaction-quality-trace.md) |
 | API 程序架构、能力周期对象、查询流程、缓存与容量、安全边界 | [API 程序介绍](domain/api/anomaly/architecture-sheet-anomaly-api.md)；[ADR-0037](../docs/ADR/0037-published-anomaly-api.md) |
 | 预警展示解耦、报表与矩阵共用结果读取／筛选／内存缓存、生产与图像隔离、Q-Time与AOI趋势结果发布、AOI趋势预警台账与按日更新 | [已发布结果预警展示设计](design/shared_kernel/architecture-published-alert-display.md) |
@@ -47,7 +49,7 @@
 | AOI_RS 上一周平均每片 RS 个数、PPT 模板、无过货、Array 层别及站点筛选 | [AOI_RS 周度报告](domain/inline_domain/aoi_rs/rules-aoi-rs-weekly-report.md) |
 | AOI_RS 昨日趋势预警、当日超规双条件、上次密度与五天均值、七天跨日比较、1.2倍、缺测与自动图像 | [AOI_RS 趋势预警规则](domain/inline_domain/aoi_rs/rules-aoi-rs-trend-alerts.md) |
 | AOI_RS Sheet/Lot 预警、point_id 与规格来源、OOC 空表、厂别产品范围、Sheet 修饰、Lot 归零及周日限幅 | [AOI_RS 专用修饰规则](domain/inline_domain/aoi_rs/rules-aoi-rs-special-decoration.md) |
-| Inline Sheet/Lot OOS、OOC、三态修饰与人工台账 | [Inline 预警与修饰规则](domain/inline_domain/shared/rules-inline-alert-decoration.md) |
+| Inline Sheet/Lot OOS、OOC、三态修饰、AOI 产品明细页行内 Flag 与历史行保留 | [Inline 预警与修饰规则](domain/inline_domain/shared/rules-inline-alert-decoration.md) |
 | Step_ID → Data_Type、SPC / CTQ / AOI 站点分类 | [站点类型映射](domain/inline_domain/shared/mapping-step-id-data-type.json) |
 | Yield 良率分析职责与分层 | [Yield 概览](domain/yield_domain/shared/overview-yield.md) |
 | Yield 报表数据流、共享输入版本、请求缓存、按需详情、覆盖表读取与暂停 Array 时间查询／排序 | [Yield 报表数据流](domain/yield_domain/shared/data-flow-yield-report.md) |
@@ -57,7 +59,7 @@
 | MWD 月周日趋势、修饰表、Code / Group 汇总与跨月平滑 | [MWD 趋势算法](domain/yield_domain/mwd_trend/algorithm-mwd-trend.md) |
 | 全产品半年／季度／月度不良率、独立过货数、Excel历史快照、Code筛选及季报Top5 | [年度趋势历史规则](domain/yield_domain/mwd_trend/rules-period-trend-history.md) |
 | Sheet / Lot 不良率、热点分配与覆盖率计算 | [Sheet / Lot 算法](domain/yield_domain/sheet_lot/algorithm-sheet-lot.md) |
-| 共享内核、配置、日志、缓存与数据库公共能力 | [共享内核概览](design/shared_kernel/shared/overview-shared-kernel.md) |
+| 共享内核、配置、日志、缓存与数据库公共能力 | [共享内核概览](design/shared_kernel/overview-shared-kernel.md) |
 | QTime 取数、重点站点修饰、蒸镀腔室停留时间 | [QTime 数据源](domain/indicator_domain/qtime/datasource-Q-Time数据源分析.md)、[站点修饰算法](design/indicator_domain/qtime/algorithm-qtime-data-decoration.md)、[腔室数据库规则](domain/indicator_domain/qtime/rules-chamber-database.md) |
 | Indicator data_exclusion、Q-Time/IJP 显示日期过滤、聚合前排除、缓存失效 | [Indicator 日期排除规则](domain/indicator_domain/shared/rules-indicator-date-exclusion.md) |
 | 密集点测试、产品配对、detail 明细箱线图、修正后膜位汇总、企业加密读取 | [密集点测试报表规则](domain/indicator_domain/point_test/rules-point-test-report.md) |
@@ -65,7 +67,7 @@
 | IQC 寿命测试 JNCD、四点回归、北极星 WRGB 规格、寿命衰减预警与取数缓存 | [寿命监控与取数规则](domain/iqc_domain/lifetime/rules-lifetime-monitoring.md)；原始来源分析按 `docs/dev_docs/dev_spec/iqc_domain/lifetime/` 定位，匿名边界见 `docs/ADR/0030-*` |
 | IQC 蒸镀材料、物料／批次／产品多对多关联、已启用产品筛选、产品型号展示、默认检验日期范围、按物料／特性的 IQC-1/COA-1 点位趋势与规格线、10% span 测点显示修饰、IQC/COA NG 上一周自动预警与 Excel 快照 | [蒸镀材料产品范围规则](domain/iqc_domain/eva_materials/rules-evaporation-product-scope.md)；来源分析按 `docs/dev_docs/dev_spec/iqc_domain/eva_materials/` 定位，决策见 `docs/ADR/0029-*` |
 | 关键备件规格、测量、快照与寿命报表；数据读取、通用仿造、CVD 特殊规则仿造、厂别-MMDD Sheet 更新、小数年限与自然月、98% 更换、使用进度 >100% 自动预警与 Excel 快照 | [关键备件数据流](domain/equipment_domain/parts/data-flow-critical-parts.md) |
-| 日期前推、offset_days、源日期与显示日期、跨模块报表时间链路 | [报表日期前推数据链路](domain/shared_kernel/shared/data-flow-report-date-forward.md) |
+| 日期前推、offset_days、源日期与显示日期、跨模块报表时间链路 | [报表日期前推数据链路](domain/shared_kernel/data-flow-report-date-forward.md) |
 
 ### 跨域范式与功能设计
 
@@ -73,10 +75,10 @@
 |---|---|
 | Streamlit UI 开发、改造、排障、评审必读；预加载／按需查询、级联筛选、fragment、重复加载、缓存与刷新、Plotly 和页面滚动、浏览器验收 | [UI 交互与性能设计规范](design/shared_kernel/interaction-streamlit-ui-standard.md) |
 | 数据修饰统一语义、主表内 Flag、历史留存与时间筛选、分层职责 | [数据修饰架构范式](design/shared_kernel/architecture-data-decoration.md) |
-| Infrastructure 刷新、原始快照、增量回读、TTL、强刷、中午截止、Yield 精确入库时间；Streamlit 定时启动/重启、Windows 计划任务及进程清理 | [系统数据刷新机制](design/shared_kernel/shared/data-flow-infrastructure-refresh.md) |
-| 多用户共享缓存、max_entries、同键并发、查询收起、定向失效与跨进程边界 | [看板共享缓存设计](design/shared_kernel/shared/architecture-shared-dashboard-cache.md) |
-| 数据健康、空窗口、失败降级、应用出站端口、缓存隔离与架构守卫 | [数据健康与出站端口](design/shared_kernel/shared/architecture-data-health-and-outbound-ports.md) |
-| 门户节点、Inline指标、寿命测试入口、专项资料分组目录及上传/下载/预览 | [门户导航与专项资料](design/shared_kernel/shared/interaction-portal-documents.md) |
+| Infrastructure 刷新、原始快照、增量回读、TTL、强刷、中午截止、Yield 精确入库时间；Streamlit 定时启动/重启、Windows 计划任务及进程清理 | [系统数据刷新机制](design/shared_kernel/data-flow-infrastructure-refresh.md) |
+| 多用户共享缓存、max_entries、同键并发、查询收起、定向失效与跨进程边界 | [看板共享缓存设计](design/shared_kernel/architecture-shared-dashboard-cache.md) |
+| 数据健康、空窗口、失败降级、应用出站端口、缓存隔离与架构守卫 | [数据健康与出站端口](design/shared_kernel/architecture-data-health-and-outbound-ports.md) |
+| 门户节点、Inline指标、寿命测试入口、专项资料分组目录及上传/下载/预览 | [门户导航与专项资料](design/shared_kernel/interaction-portal-documents.md) |
 | Inline / SPC 滚动入口、CSS 作用域和历史验收案例 | [UI 规范：页面滚动](design/shared_kernel/interaction-streamlit-ui-standard.md#6-页面滚动与-plotly-交互) |
 | Inline 周度 PPT 输出设计、density 规格判定、红绿字体、八产品分页与共用数据契约 | [周度 PPT 输出设计规范](design/inline_domain/shared/architecture-weekly-summary-ppt.md) |
 

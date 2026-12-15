@@ -55,32 +55,38 @@ current_product = render_page_header(
     cached_funcs=extract_cached_funcs(YieldAnalysisService),
     product_cache_indicators=("yield_trend_fluctuation", "yield_lot_oos", "yield_sheet_oos", YIELD_SOURCE_INDICATOR),
     product_refresh_handler=refresh_yield_product,
+    stop_if_no_product=False,
 )
 
-active_config = ConfigLoader.load_config(current_product)
-product_dir = ConfigLoader.get_domain_resource_dir("yield_domain") / current_product
-source_signature = build_yield_source_signature(active_config.data_source.product_code)
-product_cache_signature = build_indicator_product_cache_signature(
-    YIELD_DASHBOARD_CACHE_SIGNATURE,
-    active_config.data_source.product_code,
-    ("yield_trend_fluctuation",),
-)
-lot_cache_signature = build_indicator_product_cache_signature(
-    YIELD_DASHBOARD_CACHE_SIGNATURE, active_config.data_source.product_code,
-    ("yield_lot_oos",),
-)
-sheet_cache_signature = build_indicator_product_cache_signature(
-    YIELD_DASHBOARD_CACHE_SIGNATURE, active_config.data_source.product_code,
-    ("yield_sheet_oos",),
-)
-
-# 依赖注入：初始化数据库连接
-db_manager = DatabaseManager()
-
-# [Refactor] 4. 渲染 Yield 配置文件上传组件
 if is_admin_mode(st.query_params):
-    render_yield_config_uploader(active_config, product_dir)
+    render_yield_config_uploader()
+if not current_product:
+    render_yield_weekly_export()
+    if ConfigLoader.get_enabled_products():
+        st.info("如需查看主报表，请选择产品并点击「查询」。")
+    st.stop()
+
+load_error = "Yield 报表配置或资源读取失败，请稍后重试。"
 try:
+    active_config = ConfigLoader.load_config(current_product)
+    product_dir = ConfigLoader.get_domain_resource_dir("yield_domain") / current_product
+    source_signature = build_yield_source_signature(active_config.data_source.product_code)
+    product_cache_signature = build_indicator_product_cache_signature(
+        YIELD_DASHBOARD_CACHE_SIGNATURE,
+        active_config.data_source.product_code,
+        ("yield_trend_fluctuation",),
+    )
+    lot_cache_signature = build_indicator_product_cache_signature(
+        YIELD_DASHBOARD_CACHE_SIGNATURE, active_config.data_source.product_code,
+        ("yield_lot_oos",),
+    )
+    sheet_cache_signature = build_indicator_product_cache_signature(
+        YIELD_DASHBOARD_CACHE_SIGNATURE, active_config.data_source.product_code,
+        ("yield_sheet_oos",),
+    )
+
+    # 依赖注入：初始化数据库连接
+    db_manager = DatabaseManager()
     active_config = get_dashboard_resource_config(active_config, source_signature)
     # Resource edits follow the original explicit-refresh policy.
     yield_cache_context = YieldAnalysisService.build_cache_context(
@@ -88,17 +94,9 @@ try:
         product_dir,
         resource_revision=source_signature,
     )
-except Exception:
-    logging.exception("Yield report inputs could not be prepared")
-    render_saved_yield_alerts(active_config.data_source.product_code, pd.Timestamp.today().date())
-    st.error("Yield 报表配置或资源读取失败，请稍后重试。")
-    st.stop()
 
-# ==============================================================================
-#  数据加载
-# ==============================================================================
-# Publish prepared alerts before any Sheet/Mapping or chart-only gates.
-try:
+    # Publish prepared alerts before any Sheet/Mapping or chart-only gates.
+    load_error = "Yield 预警结果暂时无法更新，请稍后重试。"
     with st.spinner("正在加载预警分析数据..."):
         alert_generation = generate_yield_alert_publications(
             analysis=YieldAnalysisService,
@@ -114,10 +112,14 @@ try:
 except YieldSourceGenerationChanged:
     st.rerun()
 except Exception:
-    logging.exception("Yield alert results could not be updated")
-    render_saved_yield_alerts(active_config.data_source.product_code, pd.Timestamp.today().date())
-    st.error("Yield 预警结果暂时无法更新，请稍后重试。")
+    logging.exception("Yield dashboard load failed for %s: %s", current_product, load_error)
+    render_yield_weekly_export()
+    render_saved_yield_alerts(current_product, pd.Timestamp.today().date())
+    st.error(load_error)
     st.stop()
+
+# 查询可能改写预警工作簿，发布后再校验已有下载。
+render_yield_weekly_export()
 mwd_group_data = alert_generation["mwd_group_data"]
 mwd_code_data = alert_generation["mwd_code_data"]
 lot_data = alert_generation["lot_data"]
@@ -134,7 +136,6 @@ saved_alerts = render_saved_yield_alerts(
     active_config.data_source.product_code,
     pd.Timestamp(yield_cache_context['analysis_end_date']).date(),
 )
-render_yield_weekly_export(db_manager=db_manager)
 if alert_generation["errors"]:
     st.error("Yield 报表数据加载失败，请稍后重试。")
     st.stop()

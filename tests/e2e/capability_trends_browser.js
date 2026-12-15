@@ -90,6 +90,14 @@ const fs = require('node:fs');
     if (countAxis.range[0] !== 0 || countAxis.range[1] !== 70 || countAxis.step !== 10) throw Error('Expected a 10-count tick above the 60-count bar');
     await text('CPK calls: 1');
     await text('Page runs: 1');
+    const details = filterPanel('cpk').getByTestId('stExpander').filter({ hasText: '监控参数与统计口径' });
+    await details.locator('summary').click();
+    for (const name of ['月度参数', '周度参数', '各期统计口径']) {
+      await details.getByRole('tab', { name }).click();
+      await details.getByRole('tabpanel').getByTestId('stDataFrame').waitFor();
+    }
+    await text('CPK calls: 1');
+    await clean();
     await productPanel.screenshot({ path: path.join(output, 'product-tabs.png') });
     await page.screenshot({ path: path.join(output, 'ordinary.png'), fullPage: true });
     await page.goto(`${base}/?admin=true`);
@@ -135,7 +143,7 @@ const fs = require('node:fs');
       'actual history page', 'query gate', 'CPM available in ordinary mode', 'collapsed filters', 'bar counts and rate line',
       'four period colors', 'lines split at period boundaries', 'zero count 100%', 'three months/four weeks',
       'fragment isolation and retained sibling result', 'failure safe UI', 'empty data', '1440/768/375 layouts',
-      'wheel over chart scrolls page without zooming',
+      'weekly and monthly project tabs and period methods', 'wheel over chart scrolls page without zooming',
       'visible count and rate labels on summary and product charts', 'nested product expander with client-side tabs',
     ] }, null, 2));
     console.log('Capability trend browser E2E passed');

@@ -35,7 +35,7 @@ API 与 Streamlit 报表独立运行。关闭报表页面不等于关闭 API；�
 
 ### 3.1 已完成首次配置：双击启动／重启
 
-异常明细、入库追溯和[不良追溯](../quality_trace/interaction-quality-trace.md)共用一个 API 进程。三项服务随同一入口重启，不需要逐个启动。托管服务及部署脚本集中在 `api/anomaly/`。已有计划任务和登录快捷方式可通过 `tools/` 中的兼容入口调用迁移后的服务。
+异常明细、入库追溯和[不良追溯](../quality_trace/interaction-quality-trace.md)共用一个 API 进程。三项服务随同一入口重启，不需要逐个启动。统一追溯对所有有效 API Key 开放全部启用产品、厂别和追溯模块。部署配置内的产品、厂别及子域授权仍适用于异常明细和入库追溯。托管服务及部署脚本集中在 `api/anomaly/`。已有计划任务和登录快捷方式可通过 `tools/` 中的兼容入口调用迁移后的服务。
 
 在项目根目录双击 [start_api.cmd](../../../../start_api.cmd)。它会调用 [PowerShell 启动脚本](../../../../api/anomaly/start_anomaly_api.ps1)，自动定位项目虚拟环境，并复用 [后台托管工具](../../../../api/anomaly/anomaly_api_service.py)。不需要先激活环境，也不需要管理员权限。
 
@@ -147,7 +147,7 @@ uv run --no-sync python api/anomaly/anomaly_api_service.py start --install-start
 | 检查 | 地址／方式 | 说明 |
 |---|---|---|
 | 本机存活 | `http://127.0.0.1:8890/health/live` | 预期 `{"status":"ok"}`，不访问数据库 |
-| 本机就绪 | `http://127.0.0.1:8890/health/ready` | 检查凭证、启用产品配置和三条业务查询路由的路径及请求方法 |
+| 本机就绪 | `http://127.0.0.1:8890/health/ready` | 检查凭证、启用产品配置和四条业务查询路由的路径及请求方法，包括[选片集中性](../quality_trace/interaction-quality-trace.md#集中性查询) |
 | 其它设备访问 | `http://10.72.26.31:8890/health/live` | 必须在另一台设备验证，不能用本机结果代替 |
 | 业务取数 | 按 [调用说明](interaction-sheet-anomaly-api-client.md) 执行 | 带密钥，并核对来源完整性与一条真实记录 |
 

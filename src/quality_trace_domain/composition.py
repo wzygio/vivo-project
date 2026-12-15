@@ -1,5 +1,6 @@
-"""Assemble only published, read-only domain adapters, lazily per requested factor."""
+"""Compose published history and concentration reads, plus offline trace producers."""
 
+from datetime import date, timedelta
 from functools import partial
 
 from src.shared_kernel.infrastructure.api_workbook_cache import BoundedWorkbookCache
@@ -7,15 +8,51 @@ from src.shared_kernel.infrastructure.public_visibility import (
     CAPABILITY_DISPLAY_NAMES,
     DISPLAY_NAMES,
     hidden_row,
+    read_switches,
 )
+
+
+def concentration_store():
+    from src.quality_trace_domain.infrastructure.concentration.store import ConcentrationStore
+    from src.shared_kernel.config import ConfigLoader
+
+    return ConcentrationStore(ConfigLoader.get_project_root() / "data" / "quality_trace_domain" / "concentration")
+
+
+def build_concentration(store=None, visible=None):
+    from src.inline_domain.core.spc.spc_calculator import calculate_cpk, calculate_cpm
+    from src.quality_trace_domain.application.concentration.service import query
+    from src.shared_kernel.config import ConfigLoader
+
+    reader = BoundedWorkbookCache()
+    storage = store if store is not None else concentration_store()
+
+    def capability(*values):
+        return calculate_cpk(*values), calculate_cpm(*values)
+
+    def run(products, modules, factories, sheets, today):
+        switches = read_switches(reader) if visible is None else {}
+
+        def public(product, module):
+            labels = CAPABILITY_DISPLAY_NAMES.values() if module == "SPC" else [DISPLAY_NAMES[module]]
+            return all(switches[name, product] is False for name in labels)
+
+        return query(products, modules, factories, sheets, today, read=storage.read,
+                     visible=visible or public, capability=capability,
+                     sigma_source=ConfigLoader.get_spc_period_sigma_source() if "SPC" in modules else "")
+
+    return run
 
 
 def build_history():
     reader = BoundedWorkbookCache()
 
     def read(product, ids, sections, factories, domains, today, **filters):
-        from src.quality_trace_domain.application.history.id_history import lookup
         from src.quality_trace_domain.application.history.service import query_history
+        from src.quality_trace_domain.infrastructure.history.publications import (
+            lookup,
+            read_trend,
+        )
 
         weekly = None
         sheets = tuple(s for s in ids["sheet"] if len(s) == 11)
@@ -67,8 +104,30 @@ def build_history():
             domains,
             today,
             id_query=partial(lookup, reader=reader),
-            trend_query=trend,
+            trend_query=partial(read_trend, trend),
             **filters,
         )
 
     return read
+
+
+def refresh_evaporation_batches(
+    products: tuple[str, ...], end: date, *, start: date | None = None
+) -> dict[str, int | None]:
+    """Publish verified Glass links for both IQC factors outside the HTTP read path."""
+    from src.iqc_domain.infrastructure.trace.index import index_path, publish_batches
+    from src.quality_trace_domain.infrastructure.history.evaporation import load_batches
+    from src.shared_kernel.infrastructure.db_handler import DatabaseManager
+
+    start = start or end - timedelta(days=364)
+    engine = DatabaseManager().engine
+    if engine is None:
+        raise RuntimeError("BATCH_SOURCE_UNAVAILABLE")
+    mappings = load_batches(engine, products, start, end)
+    if not mappings:
+        raise ValueError("BATCH_WINDOW_EMPTY")
+    counts = {}
+    for product in products:
+        mapping = mappings.get(product)
+        counts[product] = publish_batches(index_path(product), product, mapping, start, end) if mapping else 0
+    return counts

@@ -6,6 +6,10 @@
 
 [Task0–Task3](../dev_docs/dev_spec/inline_domain/monitor/task-cpk_cpm_summary.md)要求把报警率、CPK、CPM 三种维护历史拆分为三个资源文件，按 SPC 现有计算逻辑重算指定历史周，并把能力看板改为总项目数与达标率趋势。原查询仅用维护分母扣减最新周预警，不向上更新月、季、年；其缺失周期补零、零分母0%及最新项目明细已不满足本次需求。
 
+## 2026-12-15 变更
+
+下文保留原始决定。现行查询按产品保存周度参数，用项目并集计算月、季、年，历史缺少明细时采用最大周估算。仅计入仍符合预警条件的释放记录。具体判定、迁移和展示见[现行汇总规则](../../references/domain/inline_domain/monitor/rules-cpk-summary-workbook.md)。
+
 ## 决定
 
 1. 报警率继续使用资源键 `monitor_summary_workbook`，CPK、CPM 分别使用 `cpk_summary_workbook` 和 `cpm_summary_workbook`。独立文件保存各自的产品 Sheet，资源路径仍由全局注册表拥有。原始快照、维护预警台账及报警率统计规则保留原职责。
