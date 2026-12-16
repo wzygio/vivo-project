@@ -36,8 +36,7 @@ def render_capability_monitor_results(view: CpkMonitorViewModel, *, metric: str)
     st.markdown(f"#### {name} 汇总表")
     st.dataframe(view.summary_df.astype(str), hide_index=True, width="stretch")
     if not view.period_methods_df.empty:
-        st.caption("同一产品、厂别、站点和参数每月只计一次，任一周预警即判为当月预警。年度按各月项目数累加。"
-                   "历史明细不全时按最大周估算，且不低于已知项目数。")
+        st.caption("同一产品、厂别、站点和参数每月只计一次，任一周预警即判为当月预警。年度按各月项目数累加。")
     st.markdown("#### 全产品汇总趋势图")
     chart = create_capability_trend_chart(view.summary_df, metric=metric)
     chart_key = f"{metric}_monitor_pass_rate_chart"

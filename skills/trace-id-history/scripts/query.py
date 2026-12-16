@@ -9,11 +9,11 @@ import sys
 
 if __package__:
     from .trace_client import MODULES, Client, QueryError, quality_query
-    from .report import markdown
+    from .report import markdown, save_report
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from trace_client import MODULES, Client, QueryError, quality_query
-    from report import markdown
+    from report import markdown, save_report
 
 SECTIONS = ('id_history', 'trend_history', 'both')
 BATCH_SIZE = 1000
@@ -87,6 +87,7 @@ def main():
     parser.add_argument('--module', dest='modules', choices=MODULES, action='append',
                         help='指定追溯模块，可重复。默认查询所有适用模块')
     parser.add_argument('--format', choices=('markdown', 'json'), default='markdown')
+    parser.add_argument('--report-file', type=Path, help='同时保存标准 Markdown 报告，目标文件须不存在')
     source = parser.add_argument_group('可选入库来源')
     source.add_argument('--from-yield', action='store_true', help='通过入库追溯 API 获取目标 ID')
     source.add_argument('--kind', choices=('lot', 'trend'))
@@ -95,9 +96,19 @@ def main():
     source.add_argument('--limit', type=int, help='入库 API 每页条数，自动翻页')
     args = vars(parser.parse_args())
     output = args.pop('format')
+    target = args.pop('report_file')
     try:
         result = run(**args)
-        print(markdown(result) if output == 'markdown' else json.dumps(result, ensure_ascii=False, allow_nan=False))
+        report = markdown(result) if output == 'markdown' or target else ''
+        rendered = report if output == 'markdown' else json.dumps(result, ensure_ascii=False, allow_nan=False) + '\n'
+        if target:
+            try:
+                save_report(target, report)
+            except FileExistsError:
+                raise QueryError('报告文件已存在，请更换文件名。') from None
+            except OSError:
+                raise QueryError('报告保存失败，请检查目标目录和写入权限。') from None
+        sys.stdout.write(rendered)
         return 0 if result['complete'] else 2
     except QueryError as exc:
         print(json.dumps({'error': str(exc)}, ensure_ascii=False))

@@ -13,10 +13,10 @@ from tkinter import filedialog, ttk
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from query import MODULES, SECTIONS, QueryError, run
-    from report import STATUS, SOURCE, evidence, reason_text, refs, show, windows
+    from report import STATUS, SOURCE, evidence, markdown, reason_text, refs, save_report, show, windows
 else:
     from .query import MODULES, SECTIONS, QueryError, run
-    from .report import STATUS, SOURCE, evidence, reason_text, refs, show, windows
+    from .report import STATUS, SOURCE, evidence, markdown, reason_text, refs, save_report, show, windows
 
 COLUMNS = {
     '因子概览': ('产品', '监控因子', '查询状态', '记录数', '覆盖区间', '缺口', '说明'),
@@ -132,6 +132,9 @@ class Window:
         self.submit.pack(fill='x', pady=6)
         self.save = ttk.Button(left, text='保存完整结果 JSON', command=self.export, state='disabled')
         self.save.pack(fill='x')
+        self.report_button = ttk.Button(left, text='保存标准报告 Markdown',
+                                        command=lambda: self.export(report=True), state='disabled')
+        self.report_button.pack(fill='x', pady=4)
         right = ttk.Frame(root, padding=(0, 18, 18, 18))
         right.pack(side='right', fill='both', expand=True)
         options = ttk.LabelFrame(right, text='追溯模块（默认查询全部适用模块）', padding=6)
@@ -216,6 +219,7 @@ class Window:
         self.keyword.set('')
         self.scope.set('')
         self.save.configure(state='disabled')
+        self.report_button.configure(state='disabled')
         self.book.select(0)
 
     def search(self):
@@ -295,14 +299,21 @@ class Window:
         self.displayed = self._submitted_key()
         self.result = result
         self.save.configure(state='normal')
+        self.report_button.configure(state='normal')
 
-    def export(self):
-        path = filedialog.asksaveasfilename(parent=self.root, defaultextension='.json',
-                                            filetypes=[('JSON', '*.json')], initialfile='id-history.json')
+    def export(self, *, report=False):
+        suffix, label = ('.md', 'Markdown') if report else ('.json', 'JSON')
+        path = filedialog.asksaveasfilename(parent=self.root, defaultextension=suffix,
+                                            filetypes=[(label, '*' + suffix)], initialfile='id-history' + suffix)
         if path:
             try:
-                Path(path).write_text(json.dumps(self.result, ensure_ascii=False, indent=2, allow_nan=False),
-                                      encoding='utf-8')
+                if report:
+                    save_report(Path(path), markdown(self.result))
+                else:
+                    Path(path).write_text(json.dumps(self.result, ensure_ascii=False, indent=2, allow_nan=False),
+                                          encoding='utf-8')
+            except FileExistsError:
+                self.status.set('报告文件已存在，请更换文件名。')
             except (OSError, ValueError):
                 self.status.set('保存失败，请检查目标文件是否可写。')
 

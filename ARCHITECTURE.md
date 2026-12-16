@@ -105,7 +105,7 @@ The root `api/` package groups the `anomaly`, `yield_trace`, `quality_trace`, `i
 `api/anomaly/` owns the authenticated published-anomaly HTTP adapter, Windows host, deployment scripts and station dictionary maintenance command.
 `api/yield_trace/` registers the [Yield trace endpoint](references/domain/api/yield_trace/interaction-yield-trace-api.md) on that host. Its service joins public Lot and weekly trend alerts with the Sheet index produced by inspection or explicit offline backfill. Yield owns weekly Lot membership and Sheet selection in `core/sheet_lot/trace.py` and index assembly in `application/sheet_lot/trace_index.py`.
 
-The project-local [ID history skill](skills/trace-id-history/SKILL.md) queries ID and trend history for manually supplied IDs or optional Yield selections. Its CLI and desktop tester share the same read-only query and public visibility checks. The [behavior tests](tests/unit/tools/test_trace_id_history.py) exercise the join and output contracts.
+The project-local [ID history skill](skills/trace-id-history/SKILL.md) queries ID and trend history for manually supplied IDs or optional Yield selections. Its CLI and desktop tester share the same read-only query, public visibility checks and [Markdown report renderer](skills/trace-id-history/scripts/report.py). The [behavior tests](tests/unit/tools/test_trace_id_history.py) exercise the join contract. The [portable tests](tests/unit/tools/test_portable_quality_trace.py) verify that all export paths deliver the same report.
 `api/notification/core.py` owns pure routing
 and public projections, `application.py` owns query/delivery orchestration,
 `infrastructure.py` binds the portable HTTP client and SMTP/MIME adapters,

@@ -10,7 +10,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
-from draw_report import render_report
+from draw_report import render_report, summary
 
 MODULES = ("SPC", "AOI_TT", "AOI_RS", "Q-Time")
 FACTORIES = ("ARRAY", "OLED", "TP")
@@ -142,8 +142,7 @@ def main() -> int:
         args.output.mkdir(parents=True)
         (args.output / "concentration.json").write_text(data, encoding="utf-8")
         (args.output / "report.html").write_text(html, encoding="utf-8")
-        print(f"输入 {result['input_count']} 片，生成 {len(result['series'])} 项对比。"
-              + ("查询覆盖不完整。" if not result["complete"] else ""))
+        print(summary(result))
         return 0 if result["complete"] else 2
     except QueryError as exc:
         print(str(exc), file=sys.stderr)

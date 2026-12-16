@@ -1,4 +1,4 @@
 interface:
   display_name: "ID 与趋势超规追溯"
   short_description: "按 Lot、Sheet 或入库预警查询 ID 超规历史和趋势关联，生成追溯报告"
-  default_prompt: "使用 $trace-id-history 追溯上一完整周的入库超规 ID，分别列出直接超规和趋势关联，并说明覆盖缺口。"
+  default_prompt: "使用 $trace-id-history 追溯上一完整周的入库超规 ID，按 SKILL.md 原样交付脚本生成的标准 Markdown 报告，保留摘要、明细和覆盖缺口。"

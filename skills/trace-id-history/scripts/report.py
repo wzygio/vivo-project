@@ -1,7 +1,9 @@
 """Display API summaries, evidence and optional caller-side references."""
 from __future__ import annotations
 
+from collections import Counter
 from html import escape
+from pathlib import Path
 
 STATUS = {'hit': '命中', 'no_match': '已覆盖未命中', 'no_control_limit': '缺少控制限',
           'not_applicable': '不适用', 'unavailable': '数据不可用', 'partial': '部分覆盖'}
@@ -42,7 +44,7 @@ def show(value):
     if isinstance(value, list):
         return '、'.join(map(show, value)) or '—'
     if isinstance(value, dict):
-        return '，'.join(f'{k} {show(v)}' for k, v in value.items()) or '—'
+        return '，'.join(f'{k} {show(value[k])}' for k in sorted(value)) or '—'
     return str(value)
 
 
@@ -75,19 +77,48 @@ def _table(columns, rows):
     return [_row(*columns), _row(*(['---'] * len(columns))), *[_row(*row) for row in rows], '']
 
 
+def _summary(result):
+    yield '## 查询摘要'
+    yield ''
+    yield '查询完成' if result['complete'] else '**部分结果，存在数据缺口**'
+    yield ''
+    yield f"查询时间（UTC） {_cell(result['queried_at'])}"
+    yield ''
+    if not result['queries']:
+        yield '未取得可提交的 ID，未执行追溯查询。'
+        yield ''
+        return
+    rows = []
+    for index, query in enumerate(result['queries'], 1):
+        counts = query['summary']
+        sources = Counter(event['source'] for event in query['matches'])
+        limits = Counter(c['status'] for c in query['coverage'])
+        notes = [f'{STATUS[k]} {limits[k]}' for k in ('unavailable', 'partial', 'no_control_limit', 'not_applicable')
+                 if limits[k]]
+        if not query['meta']['complete'] or query['meta']['failed_sources']:
+            notes.insert(0, '部分结果')
+        rows.append([index, query['meta']['products'], counts['input_count'], counts['matched_count'],
+                     counts['event_count'], sources['official'], sources['replay'], sources['clue'], notes])
+    yield from _table(['批次', '产品', '输入 ID', '命中 ID', '事件', '正式', '历史回算', '待核实线索',
+                       '覆盖限制（产品与因子项数）'], rows)
+    if len(rows) > 1:
+        yield '同一事件可能出现在多个批次，请勿直接累加。'
+        yield ''
+
+
 def _overview(query):
     meta, counts = query['meta'], query['summary']
     yield f"查询项目　{_cell([SECTION[name] for name in meta['sections']])}　　追溯模块　{_cell(meta['modules'])}"
     yield ''
-    yield (f"输入 {counts['input_count']} 个，命中 {counts['matched_count']} 个，"
-           f"共 {counts['event_count']} 个事件。")
     if not meta['complete'] or meta['failed_sources']:
         yield '追溯数据存在缺口。' + _cell(meta['failed_sources'])
-    yield ''
-    yield from _table(
-        ['范围', '命中对象', '事件', '正式', '历史回算', '待核实线索'],
-        [(SECTION[name], s['matched_count'], s['event_count'], s['official'], s['replay'], s['clue'])
-         for name, s in counts['by_section'].items()])
+        yield ''
+    rows = []
+    for name, title in SECTION.items():
+        if name in counts['by_section']:
+            s = counts['by_section'][name]
+            rows.append([title, s['matched_count'], s['event_count'], s['official'], s['replay'], s['clue']])
+    yield from _table(['范围', '命中对象', '事件', '正式', '历史回算', '待核实线索'], rows)
     yield '### 数据覆盖'
     yield ''
     yield from _table(
@@ -128,8 +159,8 @@ def _details(query, include_refs):
 
 
 def markdown(result):
-    lines = ['# 不良追溯报告', '', '查询完成' if result['complete'] else '**部分结果，存在数据缺口**',
-             '', f"查询时间（UTC） {_cell(result['queried_at'])}", '']
+    """Canonical report shared by agents, the CLI and the desktop exporter."""
+    lines = ['# 不良追溯报告', '', *_summary(result)]
     include_refs = 'traces' in result
     if include_refs:
         lines.extend(['## 入库预警', '', _cell(result['period'][0]) + ' 至 ' + _cell(result['period'][1])
@@ -144,14 +175,25 @@ def markdown(result):
                 [(i, t['product'], t['iso_week'], t['kind'], t['factory'], t['defect_group'], t.get('defect_desc'),
                   len(t['lots']), sum(not lot['sheet_ids'] for lot in t['lots']))
                  for i, t in enumerate(result['traces'], 1)]))
-    queries = result['queries']
-    if len(queries) > 1:
-        lines.extend(['按请求分别列出摘要，同一事件可能出现在多个批次，请勿直接累加。', ''])
-    for index, query in enumerate(queries, 1):
+    for index, query in enumerate(result['queries'], 1):
         meta = query['meta']
         lines.extend([f"## {_cell(meta['products'])} · 第 {index} 批", '', *_overview(query),
                       *_details(query, include_refs),
                       f"查询标识 {_cell(meta['query_id'])}　数据版本 {_cell(meta['version'])}", ''])
-    if queries:
-        lines.append('未命中仅限已覆盖范围。周期或批次关联不能证明单片超规，也不能证明缺陷原因。')
+    lines.extend(['## 判读说明', '',
+                  '命中 ID 只统计正式记录和历史回算关联的去重输入，待核实线索只计入事件数。',
+                  '未命中仅限已覆盖范围。数据缺口、不适用和缺少控制限均不能判定为正常。',
+                  '周期或批次关联不能证明单片超规，也不能证明缺陷原因。', ''])
     return '\n'.join(lines)
+
+
+def save_report(path: Path, content: str) -> None:
+    """Write one complete UTF-8 report without replacing an earlier delivery."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    stream = path.open('x', encoding='utf-8', newline='\n')
+    try:
+        with stream:
+            stream.write(content)
+    except (OSError, UnicodeError):
+        path.unlink(missing_ok=True)
+        raise

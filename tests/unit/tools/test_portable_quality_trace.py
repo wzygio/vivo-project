@@ -140,6 +140,7 @@ def test_empty_yield_does_not_query_all(tmp_path):
     code, output, calls = standalone(tmp_path, lambda *_: (200, source_page(empty=True)), '--from-yield')
     assert code == 0
     assert '没有入库预警' in output
+    assert '未执行追溯查询' in output and '## 判读说明' in output
     assert len(calls) == 1 and calls[0][:2] == ('GET', '/api/v1/yield-traces')
 
 
@@ -235,12 +236,64 @@ def test_invalid_modules_fail_before_yield(modules):
 
 
 def test_standalone_direct_markdown_without_yield(tmp_path):
+    target = tmp_path / 'report.md'
     code, output, calls = standalone(
         tmp_path, lambda _, payload: (200, quality_page(payload)),
-        '--product', 'Z517', '--lot-id', LOT)
+        '--product', 'Z517', '--lot-id', LOT, '--report-file', str(target))
     assert code == 0
+    assert output == target.read_text(encoding='utf-8')
     assert '# ' in output and LOT + 'AA' in output and '11 > USL 10' in output
     assert '入库' not in output and len(calls) == 1
+
+
+@pytest.mark.parametrize('complete', [True, False])
+def test_canonical_report_matches_json_renderer_and_desktop(tmp_path, monkeypatch, complete):
+    cli = import_module('skills.trace-id-history.scripts.query')
+    ui = import_module('skills.trace-id-history.scripts.debug_ui')
+    target = tmp_path / '报告' / '追溯.md'
+    code, output, calls = standalone(
+        tmp_path, lambda _, body: (200, quality_page(body, complete=complete)),
+        '--product', 'Z517', '--sheet-id', SHEET, '--section', 'trend_history',
+        '--report-file', str(target), '--format', 'json')
+    assert code == (0 if complete else 2) and len(calls) == 1
+    result = json.loads(output)
+    report = cli.markdown(result)
+    assert target.read_bytes() == report.encode('utf-8')
+    assert [line for line in report.splitlines() if line.startswith('## ')] == [
+        '## 查询摘要', '## Z517 · 第 1 批', '## 判读说明']
+    assert '| 1 | Z517 | 1 | 1 | 1 | 0 | 1 | 0 |' in report
+    assert ('部分结果' in report) == (not complete)
+    assert '查询标识 q1' in report and '数据版本 r1' in report
+    desktop = tmp_path / 'desktop.md'
+    monkeypatch.setattr(ui.filedialog, 'asksaveasfilename', lambda **kwargs: str(desktop))
+    from types import SimpleNamespace
+    ui.Window.export(SimpleNamespace(root=None, result=result), report=True)
+    assert target.read_bytes() == desktop.read_bytes()
+
+
+def test_report_file_is_not_replaced_or_created_for_failed_query(tmp_path):
+    target = tmp_path / 'existing.md'
+    target.write_text('existing', encoding='utf-8')
+    args = ('--lot-id', LOT, '--report-file', str(target))
+    code, output, _ = standalone(tmp_path, lambda _, body: (200, quality_page(body)), *args)
+    assert code == 1 and '已存在' in output and target.read_text('utf-8') == 'existing'
+    target.unlink()
+    code, output, _ = standalone(tmp_path, lambda *_: (503, {}), *args)
+    assert code == 1 and not target.exists() and '不良追溯报告' not in output
+
+
+def test_report_keeps_clues_out_of_matched_ids_and_marks_limitations():
+    cli = import_module('skills.trace-id-history.scripts.query')
+    page = quality_page(dict(product='Z517', sheet_ids=[SHEET], sections=['trend_history']), complete=False)
+    page['matches'][0].update(source='clue', factor='IQC-MATERIAL')
+    page['meta']['modules'] = ['IQC_MATERIAL']
+    page['meta']['failed_sources'] = ['IQC-MATERIAL']
+    page['coverage'][0].update(status='partial', reason='material_unverified', factor='IQC-MATERIAL')
+    page['summary']['matched_count'] = 0
+    page['summary']['by_section']['trend_history'].update(matched_count=0, replay=0, clue=1)
+    report = cli.markdown(dict(complete=False, queries=[page], queried_at='2026-12-10'))
+    assert '| 1 | Z517 | 1 | 0 | 1 | 0 | 0 | 1 | 部分结果、部分覆盖 1 |' in report
+    assert '#### 待核实线索' in report and '材料实耗批次未核实' in report
 
 
 def test_standalone_yield_then_trace(tmp_path):
@@ -362,7 +415,10 @@ def test_multiple_batches_and_products_keep_separate_summaries():
     result = cli.run(client=Fake(), product='Z517', sheets=[f'{i:011d}' for i in range(1001)])
     assert len(result['queries']) == 2
     assert [len(c['sheet_ids']) for c in calls] == [1000, 1]
-    assert '请勿直接累加' in cli.markdown(result)
+    summary = cli.markdown(result).split('## Z517 · 第 1 批')[0]
+    assert '请勿直接累加' in summary
+    assert '| 1 | Z517 | 1000 |' in summary and '| 2 | Z517 | 1 |' in summary
+    assert '合计' not in summary
 
 
 def test_yield_products_not_combined_and_lot_without_sheet():
