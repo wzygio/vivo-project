@@ -1,5 +1,7 @@
 # ADR-0022：自动预警看板产品×参数矩阵与 Q-Time 缓存层
 
+> 2026-12-15 更新。本文保留初版背景。第 1 项的矩阵组装位置由 [ADR-0051](0051-alert-domain.md) 更新，现由预警域维护[行定义](../../src/alert_domain/core/matrix/registry.py)与[查询](../../src/alert_domain/application/matrix/alert_matrix_service.py)。当前范围见[矩阵说明](../../references/domain/alert_domain/matrix/architecture-alert-dashboard.md)。
+
 - Status: Accepted
 - Date: 2026-09-03
 - Scope: `app/pages/自动预警看板.py`、`app/sections/inline_domain/monitor/alert_matrix*.py`、`src/indicator_domain/application/qtime/`、`src/inline_domain/application/shared/decorated_features.py`、`src/yield_domain/`

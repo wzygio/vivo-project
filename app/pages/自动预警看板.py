@@ -21,7 +21,6 @@ import pandas as pd
 from app.manager.session_manager import SessionManager
 from app.utils.app_setup import AppSetup
 from app.sections.alert_domain.matrix.matrix_decision_admin import render_matrix_decision_admin
-from app.utils.step_labels import get_cached_step_description_map
 from app.sections.alert_domain.matrix.alert_matrix import (
     MATRIX_SELECTION_STATE_KEY,
     render_alert_matrix_board,
@@ -29,8 +28,6 @@ from app.sections.alert_domain.matrix.alert_matrix import (
     render_matrix_refresh_controls,
 )
 from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import has_daily_matrix_snapshot
-from app.sections.shared.published_alert_snapshots import PUBLISHED_ALERT_ROWS
-from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
 st.set_page_config(page_title="自动预警看板", layout="wide", initial_sidebar_state="collapsed")
 AppSetup.initialize_app()
@@ -99,12 +96,7 @@ def render_alert_matrix_panel() -> None:
         # 管理入口不依赖本会话是否查询过；查询仍使用跨会话共享的单元格缓存。
         render_matrix_refresh_controls()
         if st.session_state.get(ALERT_MATRIX_LOADED_STATE_KEY):
-            selected_row = str(st.session_state.get(MATRIX_SELECTION_STATE_KEY, '')).partition('|')[0]
-            # Only legacy detail charts need station descriptions from the DB.
-            db_manager = DatabaseManager() if selected_row and selected_row not in (*PUBLISHED_ALERT_ROWS, "qtime_sheet_oos") else None
             render_alert_matrix_board(
-                db_manager=db_manager,
-                step_desc_map=get_cached_step_description_map(db_manager) if db_manager is not None else None,
                 filter_selection=matrix_filter_selection,
                 show_refresh_controls=False,
             )

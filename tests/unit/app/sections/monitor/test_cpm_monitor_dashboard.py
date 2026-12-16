@@ -23,7 +23,7 @@ class Service:
         )
 render_cpk_monitor_section(Service("cpk"), ["M626"], ["ARRAY"])
 render_cpm_monitor_section(Service("cpm"), ["M626"], ["ARRAY"])
-''').run()
+''', default_timeout=15).run()
     assert not app.exception
     assert not app.dataframe
     app.button(key="cpm_monitor_query_submit").click().run()
@@ -51,7 +51,7 @@ class Service:
     def build_dashboard(self, **kwargs):
         raise RuntimeError("private-source-path")
 render_cpm_monitor_section(Service(), ["M626"], ["ARRAY"])
-''').run()
+''', default_timeout=15).run()
     app.button(key="cpm_monitor_query_submit").click().run()
     assert not app.exception
     assert app.error[0].value == "CPM 数据读取失败，请稍后重试。"

@@ -46,7 +46,7 @@ SMTP接受仍不能替代邮箱端收件证明，自动邮件不重试不确定�
 
 规格：`.scratch/automatic-inspection/PRD.md`；持续执行计划：`.planning/automatic-inspection/`。
 实现：`api/inspection/`、`api/notification/scheduled.py`。
-运行说明：[自动巡检](../../references/domain/api/architecture-automatic-inspection.md)。
+运行说明：[自动巡检](../../references/domain/api/inspection/architecture-automatic-inspection.md)。
 测试证据：`output/test-results/automatic-inspection/`；
 真实运行回执：`output/logs/alert_inspection/`。
 
@@ -71,7 +71,7 @@ SMTP接受仍不能替代邮箱端收件证明，自动邮件不重试不确定�
 结束后按相同产品范围和参考日期执行看板状态汇总，原tools脚本仅兼容转交。
 整体退出状态同时反映生产与预热结果；领域生产回执保留原语义，邮件无需依赖展示缓存。
 登记器备份并撤销已核验身份的旧09:02预热任务；`-InspectionOnly`支持不修改邮件计划。
-旧预热注册器退役，避免重新引入重复调度。展示组装和快照格式仍由app层拥有。
+旧预热注册器退役，避免重新引入重复调度。当时的展示组装和快照格式由 app 层拥有。2026-12-15 起由[预警域](0051-alert-domain.md)负责矩阵组装、预计算与快照格式，页面保留交互和内存缓存。
 
 合并验证314项测试通过；禁止数据库连接的真实预热91格均可读取，0加载失败。
 实际登记已核验旧任务不存在、统一任务单一每日07:15触发、邮件任务XML未变。

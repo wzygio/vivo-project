@@ -5,6 +5,7 @@ import pandas as pd
 from src.inline_domain.application.monitor import cpk_monitor_service as module
 from src.alert_domain.core.capability.cpk_summary import CPK_SUMMARY_COLUMNS
 from src.alert_domain.composition import build_live_cpk_monitor_service
+from src.shared_kernel.infrastructure.alert_input_cache import clear_alert_input_caches
 
 
 class Source:
@@ -37,7 +38,6 @@ class Store:
 
 
 def test_cache_signature_filter_exemption_and_workbook_readback(monkeypatch, tmp_path):
-    module._cached_cpk_inputs.clear()
     monkeypatch.setattr(module.ConfigLoader, "get_spc_capability_param_exemptions", lambda: ["EXEMPT"])
     monkeypatch.setattr(module, "prepare_capability_decoration", lambda df, *a, **kw: SimpleNamespace(period_capability_df=df))
     source, store = Source(), Store()
@@ -52,7 +52,16 @@ def test_cache_signature_filter_exemption_and_workbook_readback(monkeypatch, tmp
     source.signature = "configuration-changed"
     service.build_dashboard(**kwargs)
     assert source.calls == 2
-    module._cached_cpk_inputs.clear()
+    # A separate offline source may have the same generation and different measurements.
+    other = Source()
+    other.signature = source.signature
+    comparison = build_live_cpk_monitor_service(other, Store(), product_resource_root=tmp_path)
+    comparison.build_dashboard(**kwargs)
+    assert other.calls == 1
+
+    clear_alert_input_caches()
+    service.build_dashboard(**kwargs)
+    assert source.calls == 3
 
 
 def test_empty_selection_does_not_read_or_write():

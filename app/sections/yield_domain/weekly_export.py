@@ -7,7 +7,8 @@ import streamlit as st
 
 from app.charts.yield_domain.weekly_ppt import build_weekly_yield_ppt
 from app.components.product_labels import get_product_label_formatter
-from app.sections.yield_domain.group_trend_data import build_yield_source_signature, load_product_group_trends
+from src.yield_domain.infrastructure.publication_inputs import build_yield_source_signature
+from app.sections.yield_domain.group_trend_data import load_product_group_trends
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.ppt_template import read_ppt_template
 from src.yield_domain.application.weekly_report import (

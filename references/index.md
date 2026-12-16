@@ -24,7 +24,9 @@
 | SPC Cpk / Cpm、Sheet 均值 μ、点位标准差 σ、规格与能力计算边界；OOS 点位修饰、OOC 清单筛选与能力不达标的先后关系 | [SPC 能力计算规则](domain/inline_domain/spc/rules-spc-cpk&cpm.md) |
 | SPC 单片 OOS/OOC 与周度 CPK/CPM 台账分工、明细字段、上周重算与人工决定保留、跨度门槛及风险筛选 | [SPC 能力明细工作簿规则](domain/inline_domain/spc/rules-spc-cpk&cpm-decoration.md) |
 | 简要介绍 Cpk / Cpm 公式及各指标的计算方式 | [Cpk / Cpm 计算简要版](domain/inline_domain/spc/北极星-cpk_cpm计算公式.md) |
-| 全指标预警矩阵、计划任务、跨进程预计算快照、Yield/IJP 独立生产巡检、IJP/关键备件/IQC 已发布 Excel 状态与详情直读 | [预警看板架构](domain/inline_domain/monitor/architecture-alert-dashboard.md) |
+| `alert_domain`、自动预警看板与历史预警看板的职责、共用查询、来源适配和公开事件 | [预警域概览](domain/alert_domain/shared/overview-alert.md) |
+| 异常片历史、OOS/OOC 报警率、过货量、Total 去重、本周贡献与缺失周期补齐 | [异常片汇总规则](domain/alert_domain/history/rules-abnormal-sheet-history.md) |
+| 全指标预警矩阵、巡检后预计算、跨进程快照、局部刷新、IJP/关键备件/IQC 已发布 Excel 状态与详情直读 | [预警看板架构](domain/alert_domain/matrix/architecture-alert-dashboard.md) |
 | 按项目 / domain / sub_domain 汇总当前矩阵各模块触发条件、阈值、优先级及未接入项（2026-11-11 核对快照） | [模块预警方案 Excel](domain/inline_domain/monitor/模块预警方案.xlsx) |
 | 异常明细 API 入门、HTTP 查询原理、与看板的关系 | [API 基础知识与技术原理](domain/api/anomaly/overview-sheet-anomaly-api.md) |
 | API 服务部署、一键启动、进程关系与重复启动排查、凭证配置、站点字典、Yield厂别映射、CPK/CPM来源和公开政策 | [API 服务部署说明](domain/api/anomaly/interaction-sheet-anomaly-api-deployment.md) |
@@ -37,7 +39,7 @@
 | 统一追溯 API、批量 ID、跨产品查询、模块筛选、文件上传、报表鉴权、Skill 与统一重启 | [统一追溯 API 与报表](domain/api/quality_trace/interaction-quality-trace.md) |
 | API 程序架构、能力周期对象、查询流程、缓存与容量、安全边界 | [API 程序介绍](domain/api/anomaly/architecture-sheet-anomaly-api.md)；[ADR-0037](../docs/ADR/0037-published-anomaly-api.md) |
 | 预警展示解耦、报表与矩阵共用结果读取／筛选／内存缓存、生产与图像隔离、Q-Time与AOI趋势结果发布、AOI趋势预警台账与按日更新 | [已发布结果预警展示设计](design/shared_kernel/architecture-published-alert-display.md) |
-| CPK / CPM 独立汇总文件、快照分母、完整周向后归属、历史修复、最新周向上汇总与达标率柱线图 | [CPK / CPM 汇总工作簿规则](domain/inline_domain/monitor/rules-cpk-summary-workbook.md) |
+| CPK / CPM 独立汇总文件、快照分母、完整周向后归属、历史修复、最新周向上汇总与达标率柱线图 | [CPK / CPM 汇总工作簿规则](domain/alert_domain/capability/rules-cpk-summary-workbook.md) |
 | AOI_RS监控看板、半年季度月周密度、周期历史复用、无L1取数、按产品Sheet下载 | [AOI_RS 周期监控规则](domain/inline_domain/monitor/rules-aoi-rs-period-monitor.md) |
 | SPC 主制程设备 / 腔室、最近 OUT、履历回退；2120A PPID 产品归属、MQC 映射、非 UNI 参数屏蔽 | [SPC 主制程数据源与 2120A 特殊处理](domain/inline_domain/spc/data-source-spc-main-process.md) |
 | AOI_TT 来源表、字段与取数口径 | [AOI_TT 数据源](domain/inline_domain/aoi_tt/data-source-aoi-tt.md) |

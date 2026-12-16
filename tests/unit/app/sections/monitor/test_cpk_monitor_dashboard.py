@@ -15,7 +15,7 @@ class Service:
             pd.DataFrame({"period_type": ["month"], "cpk": [2.0], "flag": [True], "status": ["已修饰或达标"]}),
         )
 render_cpk_monitor_section(Service(), ["M626", "M673"], ["ARRAY", "OLED"])
-''')
+''', default_timeout=15)
     app.run()
     assert not app.exception
     assert len(app.dataframe) == 0

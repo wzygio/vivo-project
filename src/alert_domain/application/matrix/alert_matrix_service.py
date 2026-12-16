@@ -16,6 +16,13 @@ from src.alert_domain.core.shared.results import (
     CELL_STATE_ALERT, CELL_STATE_ERROR, CELL_STATE_NO_DATA, CELL_STATE_OK, UNAVAILABLE,
 )
 
+__all__ = [
+    "AlertMatrixContext", "AlertMatrixQuery", "AlertMatrixRow", "MATRIX_ROWS", "MATRIX_ROW_MAP",
+    "CELL_STATE_ALERT", "CELL_STATE_ERROR", "CELL_STATE_NO_DATA", "CELL_STATE_OK",
+    "build_alert_matrix_payload", "build_alert_matrix_signature", "compute_cell",
+    "get_alert_matrix_week_start",
+]
+
 logger = logging.getLogger(__name__)
 
 

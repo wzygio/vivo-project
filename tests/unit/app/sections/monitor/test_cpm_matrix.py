@@ -8,9 +8,9 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from app.sections.alert_domain.matrix import alert_matrix_cache as cache
-from app.sections.alert_domain.matrix import alert_matrix_detail as detail
+from app.sections.alert_domain.matrix import detail_inputs as detail
 from src.alert_domain.application.matrix import alert_matrix_service as service
-from src.alert_domain.infrastructure.adapters.matrix_replay import ReplayMatrixContext, build_latest_capability_alerts
+from tests.helpers.alert_matrix_replay import ReplayMatrixContext, build_latest_capability_alerts
 from app.sections.shared import alert_results
 from src.inline_domain.infrastructure.monitor import excel_alarm_store
 from src.inline_domain.core.monitor.cpk_latest import normalize_latest_cpk

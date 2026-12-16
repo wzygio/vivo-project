@@ -37,7 +37,7 @@ def default_span_policy(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_configured_span_applies_to_ledger_reader_page_and_matrix(
     monkeypatch, tmp_path, metric, minimum, hours, expected,
 ):
-    from src.alert_domain.infrastructure.adapters.matrix_replay import build_latest_cpk_alerts
+    from tests.helpers.alert_matrix_replay import build_latest_cpk_alerts
 
     current = [minimum]
     monkeypatch.setattr(ConfigLoader, "get_spc_capability_alert_min_span_hours", lambda: current[0])

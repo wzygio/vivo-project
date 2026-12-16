@@ -1,8 +1,10 @@
 # 已发布结果驱动的独立预警展示
 
-核验日期：2026-11-17。本文维护报表与自动预警矩阵共用的展示设计；各指标的业务阈值、周期、数据来源仍由各域规则拥有。矩阵行清单见 [看板架构](../../../domain/inline_domain/monitor/architecture-alert-dashboard.md)，决策见 [ADR-0036](../../../../docs/ADR/0036-shared-published-alert-display.md)。
+核验日期为 2026-12-15。本文维护报表与自动预警矩阵共用的展示设计；各指标的业务阈值、周期、数据来源仍由各域规则拥有。矩阵行清单见 [看板架构](../../domain/alert_domain/matrix/architecture-alert-dashboard.md)，决策见 [ADR-0036](../../../docs/ADR/0036-shared-published-alert-display.md)。
 
 ## 1. 生产与消费边界
+
+按 [ADR-0051](../../../docs/ADR/0051-alert-domain.md) 调整装配位置。[发布结果查询](../../../src/alert_domain/application/shared/query.py)负责产品选择、原生结果组合与错误隔离。报表和矩阵注入同一 Streamlit 缓存。巡检进程通过[后端组合根](../../../src/alert_domain/composition.py)直接查询，无需页面会话。HTTP 采用独立的[公开事件投影](../../../src/alert_domain/application/shared/public_events.py)，显式检查释放证据和访问范围。
 
 生产流程保持各域原有入口：前置处理、异常识别、人工决策、结果发布。发布成功后，正式 Excel 是预警展示的输入。报表和矩阵都调用 `app/sections/shared/alert_results.py::read_alert_result()`，不以计算函数刚返回的内存明细代替已保存结果。
 
@@ -41,7 +43,7 @@ Q-Time 报表按用户于 2026-11-05 的要求，不显示查询操作、空数�
 
 `alert_result_signature()` 汇总实际文件版本、规则配置、参考日、范围以及即时有效性。矩阵的单元格和详情签名也使用它。域特定读取和验证保持原有边界，不将不同工作簿强制改造成一套元数据格式。
 
-独立HTTP API复用Inline的LimitAlertQuery选择能力；其start_date／end_date可传包含首尾的日期，省略仍为上一ISO周，报表与矩阵默认行为不变。跨产品／分类授权聚合、部分失败标记和全局分页由API上层拥有，接口契约见[API调用说明](../../../domain/api/interaction-sheet-anomaly-api-client.md)，不将HTTP元数据加入页面共同载荷。
+独立HTTP API复用Inline的LimitAlertQuery选择能力；其start_date／end_date可传包含首尾的日期，省略仍为上一ISO周，报表与矩阵默认行为不变。跨产品／分类授权聚合、部分失败标记和全局分页由API上层拥有，接口契约见[API调用说明](../../domain/api/anomaly/interaction-sheet-anomaly-api-client.md)，不将HTTP元数据加入页面共同载荷。
 
 ## 3. 缓存与一致性
 
@@ -49,9 +51,9 @@ Q-Time 报表按用户于 2026-11-05 的要求，不显示查询操作、空数�
 
 备件快照是全厂共用、无产品归属的例外：页面以空产品读取时采用固定revision，不调用要求非空产品的单产品revision接口；文件版本、策略及即时有效性仍进入签名。矩阵按具体产品调用时继续保留该产品的手动revision，不虚构产品归属。
 
-工作簿解析缓存按绝对路径、`mtime_ns`、大小复用：Inline 四类 OOS 和 CPK／CPM 使用 `read_cached_alarm_workbook`；IJP／备件／IQC共用中立位置的快照读取器；Q-Time和Yield复用各自文件适配器。解析缓存负责文件复用，共同结果缓存负责预警选择复用。
+[预警输入缓存](../../../src/shared_kernel/infrastructure/alert_input_cache.py)按工作簿绝对路径、`mtime_ns` 和文件大小复用解析结果。Inline 四类 OOS、OOC 及 CPK／CPM 共用 `read_cached_alarm_workbook`，上限 32 项。Q-Time 和良率各用自己的文件适配器，上限分别为 16 项和 32 项。SPC 周度输入按来源版本、产品、周、指标和统计日复用，上限 64 项。有效期沿用全局配置。IJP、备件及 IQC 复用快照读取器。
 
-同一 Streamlit 进程中，报表与矩阵使用同一个缓存函数和缓存条目。`st.cache_data` 返回副本，调用方修改表格不会污染另一页面；这不是承诺共享可变 DataFrame 对象身份。独立定时进程与 Web 服务只能通过文件共享结果，不能共享进程内存。
+同一版本的并发请求共享一次加载，返回给调用方的是独立副本。不同文件可并行读取。失败后可重试，正在读取的旧版本不能覆盖已刷新的缓存。页头全局刷新同时清除输入和页面缓存，按文件或产品刷新保持原范围。页面、独立定时进程和 HTTP 服务通过文件交换已发布结果，各进程分别维护内存缓存。HTTP 读取仍采用独立的只读工作簿缓存和资源上限。
 
 时间有效性在结果缓存外检查：即使文件没改写，正式快照过期也会改变签名。PPA排除、日期排除和能力跨度配置也进入对应签名，不靠用户全局清缓存使规则生效。
 
@@ -66,7 +68,7 @@ Q-Time 报表按用户于 2026-11-05 的要求，不显示查询操作、空数�
 | Q-Time | 各厂别正常生产后发布完整告警与最小Lot归属投影；矩阵取全部厂别上周，报表显式传厂别、站点及滚动窗口。页面入口只补建缺失的结果表头；空预警表按达标，不受其旧发布元数据影响。非空预警仍验证发布日期、TTL、策略、覆盖与源健康，不查询补齐。 |
 | IJP／备件／IQC | 缺文件／业务表按达标，IQC未涵盖所选产品且无该产品预警记录时同样达标；已有记录仍验证成功状态、日期、TTL、条数及产品成员。仅表头模板仍为`no_data`，损坏、过期正式发布仍为`error`。 |
 
-Yield 的缺文件／完整缺产品 sheet 同样适用统一达标规则；部分产品表或已有失败元数据仍按发布不完整处理。具体边界见 [Yield 结果规则](../../../domain/yield_domain/shared/rules-yield-alert-results.md#3-元数据有效性与失败)。
+Yield 的缺文件／完整缺产品 sheet 同样适用统一达标规则；部分产品表或已有失败元数据仍按发布不完整处理。具体边界见 [Yield 结果规则](../../domain/yield_domain/shared/rules-yield-alert-results.md#3-元数据有效性与失败)。
 
 新增资源注册在 `config/global.yaml`：`resources.inline_domain.files.aoi_rs_trend_alerts`、`aoi_tt_trend_alerts`，以及 `resources.indicator_domain.files.qtime_alerts`。默认位于对应业务资源目录；读取和发布都通过注册解析，不改变原始Parquet、人工决策或规格工作簿。
 

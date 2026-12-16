@@ -67,6 +67,13 @@ def acquired_publications(capability_files, tmp_path, monkeypatch):
         assert path.resolve().is_relative_to(tmp_path.resolve())
         path.write_bytes(stage[key])
 
+    def fixture_workbook(path, *, preserve_text=False):
+        assert Path(path).resolve().is_relative_to(tmp_path.resolve())
+        if not Path(path).is_file():
+            return {}
+        return pd.read_excel(path, sheet_name=None, dtype=object if preserve_text else None,
+                             keep_default_na=not preserve_text)
+
     def inline(scope):
         from src.inline_domain.composition import build_limit_alert_query, build_capability_alert_query, build_trend_alert_results
         for event in ('oos', 'ooc'):
@@ -80,7 +87,13 @@ def acquired_publications(capability_files, tmp_path, monkeypatch):
                 assert build_capability_alert_query(metric).read('P1', NOW.date())['state'] == 'alert'
         else:
             if scope in ('aoi_tt', 'aoi_rs'):
-                publisher = build_trend_alert_results(scope)
+                from src.inline_domain.infrastructure.monitor import aoi_trace_index, trend_alert_workbook
+
+                monkeypatch.setattr(trend_alert_workbook, 'read_workbook_sheets', fixture_workbook)
+                monkeypatch.setattr(aoi_trace_index, 'trace_directory', lambda: tmp_path / "aoi_trace")
+                publisher = build_trend_alert_results(
+                    scope, reader=lambda path, *_: fixture_workbook(path, preserve_text=True),
+                )
                 publisher.publish('P1', NOW.date(), pd.DataFrame())
                 assert publisher.read('P1', NOW.date())['state'] == 'no_data'
         return [{'module': scope, 'product': 'P1', 'status': 'success'}]
@@ -106,7 +119,7 @@ def acquired_publications(capability_files, tmp_path, monkeypatch):
         from src.equipment_domain.infrastructure import parts_alert_workbook as parts
         from src.iqc_domain.infrastructure.eva_materials import alert_workbook as iqc
         from src.shared_kernel.infrastructure import alert_workbook as workbook_writer
-        from app.sections.shared import published_alert_snapshots as snapshots
+        from src.alert_domain.infrastructure.adapters import auxiliary as snapshots
 
         class Clock(datetime):
             @classmethod
@@ -116,13 +129,11 @@ def acquired_publications(capability_files, tmp_path, monkeypatch):
             def __new__(cls, *args, **kwargs): return pd.Timestamp(*args, **kwargs)
             @staticmethod
             def now(): return pd.Timestamp(NOW.replace(tzinfo=None))
-        def fixture_workbook(path, *, preserve_text=False):
-            assert Path(path).resolve().is_relative_to(tmp_path.resolve())
-            return pd.read_excel(path, sheet_name=None, dtype=object if preserve_text else None,
-                                 keep_default_na=not preserve_text)
         monkeypatch.setattr(workbook_writer, 'datetime', Clock)
         monkeypatch.setattr(workbook_writer, 'read_workbook_sheets', fixture_workbook)
-        monkeypatch.setattr(snapshots, 'pd', SimpleNamespace(Timestamp=Stamp, DataFrame=pd.DataFrame, Series=pd.Series, to_numeric=pd.to_numeric))
+        monkeypatch.setattr(snapshots, 'pd', SimpleNamespace(
+            Timestamp=Stamp, DataFrame=pd.DataFrame, Series=pd.Series, to_numeric=pd.to_numeric, isna=pd.isna,
+        ))
         monkeypatch.setattr(snapshots, 'read_workbook_sheets', fixture_workbook)
         if module in ('ijp_aa', 'ijp_hole'):
             from src.indicator_domain.core.ijp.alerts import ALERT_COLUMNS
@@ -146,6 +157,7 @@ def acquired_publications(capability_files, tmp_path, monkeypatch):
         else:
             from api.inspection.producers_auxiliary import _produce_lifetime
             from src.iqc_domain import composition
+            from src.quality_trace_domain import composition as trace_composition
             from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
             from tests.unit.test_iqc_lifetime import MemorySource, source_frame
 
@@ -155,9 +167,17 @@ def acquired_publications(capability_files, tmp_path, monkeypatch):
             monkeypatch.setattr(composition, 'build_lifetime_service', lambda **kw:
                                 LifetimeReportService(MemorySource(raw), **kw))
             monkeypatch.setattr(composition, 'load_lifetime_specs', lambda: {('P1', 'W'): 660})
+            trace_requests = []
+
+            def local_trace(products, reference):
+                trace_requests.append((products, reference))
+                return {"P1": 1}
+
+            monkeypatch.setattr(trace_composition, "refresh_evaporation_batches", local_trace)
             assert _produce_lifetime(('P1',), NOW.date()) == 1
+            assert trace_requests == [(('P1',), NOW.date())]
             row_key = 'iqc_lifetime_oos'
-        result = snapshots.read_published_alerts(row_key, 'P1', NOW.date())
+        result = snapshots.read_published_alerts(row_key, 'P1', NOW.date(), workbook=snapshots.batch_reader())
         if module == 'iqc_lifetime':
             assert result['state'] == 'alert'
             assert result['alerts']['规格点数值'].tolist() == pytest.approx([.9262])

@@ -86,7 +86,7 @@ SMTP 主机、端口、安全方式和超时统一由业务 YAML 的 `notificati
 失败的当前邮件也可能已经被服务器接受。不要直接整批自动重跑。
 2026-11-12起已注册独立邮件任务，每周一07:20、每周二11:00触发，先等待当天完整巡检成功。
 调度入口为 `python -m api.notification.scheduled`，其完整性门禁与统一任务注册方法见
-[自动巡检说明](../architecture-automatic-inspection.md)。上面的普通入口仍可独立手动使用。
+[自动巡检说明](../inspection/architecture-automatic-inspection.md)。上面的普通入口仍可独立手动使用。
 
 ## 验证入口
 

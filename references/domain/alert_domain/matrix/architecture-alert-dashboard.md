@@ -1,6 +1,6 @@
 # 全指标预警看板：By Domain / By 指标实现说明
 
-更新日期：2026-11-23。顶部矩阵十四行的预警状态与明细统一调用 `app/sections/shared/alert_results.py::read_alert_result()`，与对应监控报表共用已发布Excel的读取、预警筛选和进程内结果缓存。共享范围仅为预警显示，原始处理、修饰、统计与结果生产仍由各报表负责；缺结果文件或缓存miss不触发分析补齐。图像详情独立、按需加载，图像失败不能遮蔽预警表。范围不包含下方 Inline／CPK／CPM 历史汇总看板。通用设计由 [已发布结果展示设计](../../../design/inline_domain/shared/architecture-published-alert-display.md) 维护。
+核验日期为 2026-12-15。自动预警矩阵十四行与对应报表复用[已发布结果查询](../../../../src/alert_domain/application/shared/query.py)和进程内结果缓存。原始测量、人工决定、异常识别和发布归各源域。缺结果或缓存未命中不会触发补算。图像按需加载，取图失败时保留预警表。独立的[历史预警看板](../shared/overview-alert.md)使用异常片和能力汇总用例。通用展示契约见[已发布结果展示设计](../../../design/shared_kernel/architecture-published-alert-display.md)。
 
 ## 共同预警展示入口
 
@@ -47,9 +47,9 @@ Domain 仅用于文档分类和界面分组，**不参与刷新标识维度**。
 | aoi_tt | start_time | chart_kind + point_id（Sheet 或 Lot）／tt_name |
 | spc、ctq | sheet_start_time | sheet_id／param_name |
 
-AOI 只读取[当前有效的产品明细行](../shared/rules-inline-alert-decoration.md#aoi-明细页与行内决定)，使用同一行的 `flag`，历史保留行不参与预警。统一规范化后，以 [上周一 00:00, 本周一 00:00) 内 flag=False 的 OOS 记录判断是否预警。SPC额外使用 `spc.sheet_oos_alerts.excluded_param_name_contains`，参数名不区分大小写的普通文本匹配；当前排除PPA。报表、矩阵状态、详情与自动出图键均消费这份共同筛选，配置也参与缓存签名。参数预警排除不修改人工flag或点位，不等同于自动修饰豁免。aoi_tt_ooc_decoration.xlsx 等 **OOC** 文件不是这四行输入；IJP 使用下述独立快照行，不使用 Inline OOS/OOC 工作簿。
+AOI 只读取[当前有效的产品明细行](../../inline_domain/shared/rules-inline-alert-decoration.md#aoi-明细页与行内决定)，使用同一行的 `flag`，历史保留行不参与预警。统一规范化后，以 [上周一 00:00, 本周一 00:00) 内 flag=False 的 OOS 记录判断是否预警。SPC额外使用 `spc.sheet_oos_alerts.excluded_param_name_contains`，参数名不区分大小写的普通文本匹配；当前排除PPA。报表、矩阵状态、详情与自动出图键均消费这份共同筛选，配置也参与缓存签名。参数预警排除不修改人工flag或点位，不等同于自动修饰豁免。aoi_tt_ooc_decoration.xlsx 等 **OOC** 文件不是这四行输入；IJP 使用下述独立快照行，不使用 Inline OOS/OOC 工作簿。
 
-TT 结果读取遵守 [SPC 参数分类规则](../spc/data-flow-spc.md#23-匹配参数白名单与-spc-分类)：旧 AOI_TT Excel 中误收的 PPA 参数在 OOS/OOC 读取副本中排除，不修改工作簿或人工决策，不将 TT 数值拼装成 SPC 特征。SPC 预警仍读取自身结果文件。分类规则版本参与 Inline 单元格、跨进程矩阵快照及运行时计算的输入签名，避免复用修复前的结果。
+TT 结果读取遵守 [SPC 参数分类规则](../../inline_domain/spc/data-flow-spc.md#23-匹配参数白名单与-spc-分类)：旧 AOI_TT Excel 中误收的 PPA 参数在 OOS/OOC 读取副本中排除，不修改工作簿或人工决策，不将 TT 数值拼装成 SPC 特征。SPC 预警仍读取自身结果文件。分类规则版本参与 Inline 单元格、跨进程矩阵快照及运行时计算的输入签名，避免复用修复前的结果。
 
 红灯预警表仍读结果 Excel；需要图像时再调用对应报表服务获取量测／特征。因此状态灯 Excel-only 不代表红灯图像不访问原始快照。接口复用也不保证不同查询参数命中同一顶层缓存。
 
@@ -63,7 +63,7 @@ TT 结果读取遵守 [SPC 参数分类规则](../spc/data-flow-spc.md#23-匹配
 
 ### AOI 报表中的趋势预警（不新增矩阵行）
 
-AOI_RS／AOI_TT报表的昨日密度预警也使用共同展示服务，分别以 `aoi_rs_trend`、`aoi_tt_trend` 读取独立发布的完整评估。算法、Total筛选和分母保持原域实现；不通过OOS文件重建趋势。这两个报表预警不属于上表十四行，当前矩阵不额外增加行。结果文件与失败隔离见 [共同展示设计](../../../design/inline_domain/shared/architecture-published-alert-display.md)。
+AOI_RS／AOI_TT报表的昨日密度预警也使用共同展示服务，分别以 `aoi_rs_trend`、`aoi_tt_trend` 读取独立发布的完整评估。算法、Total筛选和分母保持原域实现；不通过OOS文件重建趋势。这两个报表预警不属于上表十四行，当前矩阵不额外增加行。结果文件与失败隔离见 [共同展示设计](../../../design/shared_kernel/architecture-published-alert-display.md)。
 
 ## yield_domain
 
@@ -89,9 +89,9 @@ AOI_RS／AOI_TT报表的昨日密度预警也使用共同展示服务，分别�
 
 Q-Time缺表沿用2026-11-10已授权的表头初始化：缺结果文件或厂别表时补建空表并显示达标，不虚构成功、发布时间或当前来源健康。非空告警缺元数据、损坏模板、陈旧非空正式发布仍为error；由正常报表工作流发布，矩阵定时预计算不能代替生产。
 
-## IJP、关键备件与 IQC 蒸镀材料：只读已发布快照
+## IJP、关键备件、IQC 蒸镀材料与寿命快照
 
-`app/sections/shared/published_alert_snapshots.py` 是报表和聚合页共同使用的文件验证适配器，原monitor路径保留兼容导入。共同 `read_alert_result` 装配它，并将结果选择缓存提供给报表、状态灯与详情。读取不导入其 application 计算/查询函数，不查询数据库、不发布或修改快照。默认路径均通过全局资源注册解析：
+[文件读取和有效性检查](../../../../src/alert_domain/infrastructure/adapters/auxiliary.py)供报表、矩阵和定时预计算共用。Streamlit 通过 [published_alert_snapshots.py](../../../../app/sections/shared/published_alert_snapshots.py) 注入工作簿解析缓存，定时任务在当前批次内复用解析结果。读取过程只打开全局资源注册表配置的文件，不启动生产服务。
 
 | 指标 | 配置键 | 默认位置 / sheet |
 |---|---|---|
@@ -123,7 +123,7 @@ Q-Time缺表沿用2026-11-10已授权的表头初始化：缺结果文件或厂�
 | 详情 | _cached_matrix_detail_bundle；详情键、参考日、单元格签名及该单元格计算时间 | 对应详情，不依赖整板生成时间 |
 | compliance | 小表文件签名，缓存外应用覆盖 | 仅显示副本 |
 
-**没有整张矩阵计算缓存**。app/components/indicator_cache.py 管理指标／产品 revision，保存于 output/tmp/indicator_product_cache_revisions/，哈希文件名并原子替换。没有 domain 键，也不通过全局 st.cache_data.clear 或整函数 clear 刷新矩阵。
+**没有整张矩阵计算缓存**。src/shared_kernel/infrastructure/indicator_cache.py 管理指标／产品 revision，保存于 output/tmp/indicator_product_cache_revisions/，哈希文件名并原子替换。没有 domain 键，也不通过全局 st.cache_data.clear 或整函数 clear 刷新矩阵。
 
 输入签名统一由共同展示服务提供：四个OOS工作簿及PPA／日期过滤、CPK／CPM能力工作簿与跨度策略、Yield结果与有效性、Q-Time已发布结果与源政策身份，以及IJP／备件／IQC文件有效性。共享工作簿修改可能使多个依赖单元格重新读取；手动推进某指标／产品revision则不会推进其他标识。
 
@@ -133,7 +133,7 @@ Q-Time缺表沿用2026-11-10已授权的表头初始化：缺结果文件或厂�
 
 后台保留 ok／alert／no_data／error。前端将 no_data 显示达标；compliance 对应单元格 True 时，显示和点击详情同为达标，不运行红灯 loader、不改原缓存。对应格为 False 时沿用指标的有效发布状态，Delete 隐去单元格并关闭其下钻。全局显示台账无法读取时提示失败。管理员可在本页“预警中心 · 矩阵显示台账”逐个指标和产品维护，日巡检预热只补齐新键。业务行级决定由对应报表的预警中心维护。
 
-2026-11-17统一缺失语义：十三项指标缺文件／业务或产品sheet时均为绿色达标，业务判定只区分有无预警；读取失败及已有发布结果失效仍作为独立故障提示保留。共同展示签名版本变化使旧单元格和每日快照失效。缺失展示保留`metadata.availability=missing`，旧兼容生产命令拒绝将其视为已完成发布；当前独立巡检仍直接核验域生产结果。
+沿用 2026-11-17 确认的展示规则，十四项指标缺文件／业务或产品sheet时均为绿色达标，业务判定只区分有无预警；读取失败及已有发布结果失效仍作为独立故障提示保留。共同展示签名版本变化使旧单元格和每日快照失效。缺失展示保留`metadata.availability=missing`，旧兼容生产命令拒绝将其视为已完成发布；当前独立巡检仍直接核验域生产结果。
 
 厂别筛选按 alert_factories 调整支持该功能的行，Yield 保持原状态。既有详情入口不承诺与厂别筛选完全同步。
 
@@ -141,10 +141,11 @@ Q-Time缺表沿用2026-11-10已授权的表头初始化：缺结果文件或厂�
 
 ## 源码与验证
 
-- app/sections/inline_domain/monitor/alert_matrix_cache.py：来源、单元格键、惰性装配。
-- app/sections/shared/alert_results.py：报表／矩阵共同预警显示服务与缓存；同目录published_alert_snapshots.py负责IJP／备件／IQC的只读文件验证。
-- 同目录 alert_matrix_service.py：十四行声明与 CPK / CPM 结果投影；alert_matrix.py／alert_matrix_detail.py：管理员、显示、详情；published_alert_snapshots.py：IJP/备件/IQC 本地快照直读及有效性检查。
-- app/components/indicator_cache.py／page_header.py：共享标识与产品页刷新。
+- [组合根](../../../../src/alert_domain/composition.py)装配共同发布结果查询、交互矩阵和批量预计算。
+- [行定义](../../../../src/alert_domain/core/matrix/registry.py)维护十四个指标、时间范围与厂别切片。[矩阵查询](../../../../src/alert_domain/application/matrix/alert_matrix_service.py)按单元格计算版本、复用并隔离故障。
+- [页面组件](../../../../app/sections/alert_domain/matrix/)维护交互、缓存与详情图像。[共享读取入口](../../../../app/sections/shared/alert_results.py)注入报表与矩阵共用的选择缓存。
+- [指标版本](../../../../src/shared_kernel/infrastructure/indicator_cache.py)由后端和页面共同使用。定向刷新不会使其他产品或指标失效。
+- [快照验收](../../../../tests/unit/alert_domain/application/matrix/test_warmup.py)覆盖同一代发布结果复用和单元格失效。[隔离浏览器入口](../../../../tests/e2e/alert_board_browser.py)覆盖点击下钻、错误提示与定向刷新。
 - tests/unit/app/sections/monitor/test_matrix_cell_isolation.py：跨指标／产品与 CPK 直读。
 - tests/unit/app/sections/monitor/test_shared_alert_results.py：PPA过滤、文件／配置失效、同参数结果缓存复用、图像失败保留预警及内容变化在TTL内发布；tests/unit/app/pages/test_inline_saved_alerts.py验证报表初始化／生产失败仍显示保存结果。
 - tests/unit/app/sections/monitor/test_published_alert_snapshots.py：三本 Excel、四个新行的精确产品匹配、全厂共用、公开详情、缺失/陈旧/损坏及签名失效；用禁止调用的替身验证 application 与 SQL 不会执行，文件内容保持不变。
@@ -155,14 +156,14 @@ Q-Time缺表沿用2026-11-10已授权的表头初始化：缺结果文件或厂�
 
 ## 独立结果生产巡检
 
-2026-11-12，正式巡检入口迁入 `api.inspection`，覆盖本看板全部13类预警，
+2026-11-12 起，正式巡检入口为 `api.inspection`。目前覆盖本看板全部十四行，
 另生产AOI_TT／AOI_RS趋势和API使用的OOC；各域继续使用原application规则。
 统一入口为 `python -m api.inspection`，命令行 `--check` 仅检查范围、不执行生产。
 
 全量巡检任务名为 `vivo-project Alert Inspection`，每天 07:15 和 19:15 运行。
 新邮件任务每周一07:20及每周二11:00执行，先核验当天完整巡检回执。
 源码组织、来源完整性、任务注册、失败处理和运行条件由
-[自动巡检说明](../../api/architecture-automatic-inspection.md)统一维护。
+[自动巡检说明](../../api/inspection/architecture-automatic-inspection.md)统一维护。
 
 历史背景：2026-11-03的独立巡检仅覆盖Yield／IJP，用于解决无人访问生产报表时的过期问题。
 这些旧生产命令的`tools/`路径保留薄兼容入口，实际实现均已迁入`api.inspection`；
@@ -172,30 +173,15 @@ Q-Time缺表沿用2026-11-10已授权的表头初始化：缺结果文件或厂�
 
 ## 运行方式
 
-Windows 任务 `vivo-project Alert Matrix Warmup` 每天本地时间 09:02 运行
-`tools/warm_alert_matrix.py`，使用项目 `.venv/Scripts/pythonw.exe`，工作目录为仓库根目录。
-注册命令：
+矩阵预计算已并入每日两次的巡检流程。`api.inspection.matrix_warmup` 负责命令行、日志和退出码，[发布用例](../../../../src/alert_domain/application/matrix/warmup.py)使用本次参考日和产品范围重新选择已发布结果，按原规则为新增指标或产品补充显示台账，再写入快照。准备阶段失败保留已有快照。预计算不启动原始分析、不预建明细图像。
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/register_alert_matrix_task.ps1
-```
-
-脚本默认拒绝覆盖同名任务；显式 `-Force` 可更新任务。任务使用当前登录用户的普通权限，
-不存储密码、不显示控制台；支持锁屏运行、唤醒及错过时间后补跑。电脑需要开机，用户需已登录，
-企业数据库网络和 Excel 环境需可用；关机或用户注销时无法按时执行。失败后间隔 15 分钟重试，最多两次；
-同名任务不并行，单次最长两小时。任务触发按系统时区，中国标准时间下为北京时间 09:02，
-安排在每日 09:00 服务重启之后；这是固定时间触发，不是服务健康检查成功后的联动任务。
-预计算进程将状态发布到磁盘，服务重启清除内存缓存时不会删除该快照，页面校验有效后仍可复用。
-
-手动运行：`.venv/Scripts/python.exe tools/warm_alert_matrix.py`。
-`--check` 仅验证输出目录可以创建，不查询数据库。正常运行等价于矩阵查询，不强刷全部源快照，
-不预建详情图像，不改变各指标的判定和只读约定。
+`tools/warm_alert_matrix.py` 保留命令行兼容入口。`--check` 仅检查输出路径。独立的每日 09:02 任务已退役，调度与回执规则见[巡检说明](../../api/inspection/architecture-automatic-inspection.md)。
 
 ## 跨进程复用
 
-Streamlit 内存缓存不能由独立定时进程直接共享。因此任务调用既有全产品矩阵计算入口，
+独立定时进程与 Streamlit 共同调用 `query_alert_matrix`，分别管理进程内缓存。定时进程
 将原生单元格状态保存至 `output/cache/alert_matrix/daily.json`。跨域矩阵契约由
-`app/sections/inline_domain/monitor/` 维护，文件只保存状态和签名，不保存 DataFrame、
+[预警域快照适配器](../../../../src/alert_domain/infrastructure/matrix/alert_matrix_snapshot.py)维护，文件只保存状态和签名，不保存 DataFrame、
 数据库对象或原始驱动错误消息。写入先生成独立临时文件，再原子替换，失败不破坏旧快照。
 
 页面发现当天、TTL 有效且格式正确的快照后，自动展开全指标矩阵，不必点击查询。

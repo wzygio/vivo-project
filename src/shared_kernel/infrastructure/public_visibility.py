@@ -8,6 +8,9 @@ from src.shared_kernel.core.alert_visibility import (
 )
 from src.shared_kernel.infrastructure.api_workbook_cache import BoundedWorkbookCache
 
+__all__ = ["CAPABILITY_DISPLAY_NAMES", "DISPLAY_NAMES", "hidden_row", "read_switches"]
+
+
 def read_switches(reader: BoundedWorkbookCache) -> dict:
     """Capture one set of public visibility decisions for a batch of scopes."""
     path = ConfigLoader.get_compliance_config_path()

@@ -16,7 +16,7 @@ from src.alert_domain.infrastructure.history.summary_workbook_store import (
 from src.alert_domain.infrastructure.history import summary_workbook_store as store_module
 from src.alert_domain.infrastructure.history.summary_workbook_store import MonitorSummaryWorkbookError
 from src.shared_kernel.utils.excel_tools import WorkbookWriteResult
-from tests.unit.inline_domain.infrastructure.monitor.test_summary_workbook_store import (
+from tests.unit.alert_domain.infrastructure.history.test_summary_workbook_store import (
     _current_rows,
     _write_product_workbook,
 )

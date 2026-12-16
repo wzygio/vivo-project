@@ -15,7 +15,7 @@ import pandas as pd
 import pytest
 
 from app.components.alert_center import compute_lot_oos_records
-from src.alert_domain.infrastructure.adapters.matrix_replay import ReplayMatrixContext
+from tests.helpers.alert_matrix_replay import ReplayMatrixContext
 from src.alert_domain.application.matrix.alert_matrix_service import (
     MATRIX_ROW_MAP,
     build_alert_matrix_payload,

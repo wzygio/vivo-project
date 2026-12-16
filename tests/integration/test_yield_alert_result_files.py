@@ -50,7 +50,7 @@ import sys
 import pandas as pd
 from src.yield_domain.application.alert_results import YieldAlertResults
 from src.yield_domain.infrastructure.alert_result_workbooks import YieldAlertWorkbookStore
-from src.alert_domain.infrastructure.adapters.matrix_replay import ReplayMatrixContext
+from tests.helpers.alert_matrix_replay import ReplayMatrixContext
 from src.alert_domain.application.matrix.alert_matrix_service import MATRIX_ROW_MAP
 def fail(*args, **kwargs): raise AssertionError("SQL must not run")
 pd.read_sql=fail

@@ -6,7 +6,7 @@
 
 实际展示单产品的页面显式声明 `product_cache_scope` 与 `product_cache_indicators`。管理员点击“刷新缓存”只推进这些指标和当前产品的版本，并重读该产品配置；不执行 `func.clear()`、全局缓存清理或后端模块卸载。指标名即稳定业务 key，不再增加 domain 层级。
 
-共享版本接口位于 `app/components/indicator_cache.py`。版本写入 `output/tmp/indicator_product_cache_revisions`，原子替换，并用于 application 的 `snapshot_signature`；Inline application 另外收到显式 `product_revision`。不存在版本文件时使用 `0`；读取权限等异常不假装缓存仍然有效。
+共享版本接口位于 `src/shared_kernel/infrastructure/indicator_cache.py`。版本写入 `output/tmp/indicator_product_cache_revisions`，原子替换，并用于 application 的 `snapshot_signature`；Inline application 另外收到显式 `product_revision`。不存在版本文件时使用 `0`；读取权限等异常不假装缓存仍然有效。
 
 “刷新数据”是单独的 L1 维护操作：原有当前产品刷新函数成功后才推进对应指标版本。底层物理数据源可能由多个指标共用，因此主动刷新 L1 与仅刷新计算缓存不同。
 

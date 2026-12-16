@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from app.sections.alert_domain.matrix import alert_matrix_detail
+from app.sections.alert_domain.matrix import alert_matrix_detail, detail_inputs
 from yield_domain.application.yield_service import YieldAnalysisService
 from app.sections.shared import alert_results
 
@@ -16,11 +16,11 @@ from app.sections.shared import alert_results
 @pytest.fixture
 def yield_sources(monkeypatch: pytest.MonkeyPatch) -> dict:
     config = SimpleNamespace(processing={})
-    monkeypatch.setattr(alert_matrix_detail.ConfigLoader, "load_config", lambda _: config)
+    monkeypatch.setattr(detail_inputs.ConfigLoader, "load_config", lambda _: config)
     monkeypatch.setattr(
-        alert_matrix_detail.ConfigLoader, "get_domain_resource_dir", lambda _: Path("unused")
+        detail_inputs.ConfigLoader, "get_domain_resource_dir", lambda _: Path("unused")
     )
-    monkeypatch.setattr(alert_matrix_detail, "build_indicator_product_cache_signature",
+    monkeypatch.setattr(detail_inputs, "build_indicator_product_cache_signature",
                         lambda base, product, indicators: f"{base}|{product}|{','.join(indicators)}")
     context = {
         "analysis_start_date": "2026-09-01",
@@ -80,7 +80,8 @@ def yield_sources(monkeypatch: pytest.MonkeyPatch) -> dict:
 
 @pytest.mark.parametrize("mode", ["trend", "lot"])
 def test_yield_loader_loads_complete_readonly_chart_inputs(yield_sources, mode) -> None:
-    bundle = alert_matrix_detail._make_yield_loader(None, mode)("Z517", date(2026, 9, 14))
+    row = "yield_lot_oos" if mode == "lot" else "yield_trend_fluctuation"
+    bundle = detail_inputs.build_default_detail_loaders(object())[row]("Z517", date(2026, 9, 14))
     for field, method in {
         "mwd_code_data": "get_code_level_trend_data", "lot_data": "get_lot_defect_rates",
         "sheet_data": "get_sheet_defect_rates", "mapping_data": "get_mapping_data",
@@ -151,7 +152,8 @@ def test_cached_trend_detail_renders_charts_with_empty_mapping(mapping_data) -> 
 
 @pytest.mark.parametrize("mode", ["trend", "lot"])
 def test_complete_detail_renders_product_spec_mapping_and_lot(yield_sources, mode) -> None:
-    bundle = alert_matrix_detail._make_yield_loader(None, mode)("Z517", date(2026, 9, 14))
+    row = "yield_lot_oos" if mode == "lot" else "yield_trend_fluctuation"
+    bundle = detail_inputs.build_default_detail_loaders(object())[row]("Z517", date(2026, 9, 14))
     app = AppTest.from_function(_render_cached_trend_detail)
     app.session_state["bundle"] = bundle
     app.session_state["source_signature"] = "source-v1"
@@ -189,11 +191,11 @@ def test_detail_cache_reloads_when_chart_input_changes(yield_sources, field) -> 
 
     try:
         cached("cell-v1")  # 修复前的详情缓存不能继续复用。
-        first = alert_matrix_detail._yield_detail_signature("Z517", "cell-v1")
+        first = detail_inputs._yield_detail_signature("Z517", "cell-v1")
         assert cached(first)["version"] == 2
-        assert cached(alert_matrix_detail._yield_detail_signature("Z517", "cell-v1"))["version"] == 2
+        assert cached(detail_inputs._yield_detail_signature("Z517", "cell-v1"))["version"] == 2
         yield_sources["context"][field] += "-updated"
-        updated = alert_matrix_detail._yield_detail_signature("Z517", "cell-v1")
+        updated = detail_inputs._yield_detail_signature("Z517", "cell-v1")
         assert updated != first
         assert cached(updated)["version"] == 3
     finally:
@@ -211,9 +213,9 @@ def test_detail_tracks_all_chart_revisions_for_selected_product(
     def signature(base, product, indicators):
         return base + repr([(key, revisions.get((product, key), "0")) for key in indicators])
 
-    monkeypatch.setattr(alert_matrix_detail, "build_indicator_product_cache_signature", signature)
-    first = alert_matrix_detail._yield_detail_signature("Z517", "cell-v1")
+    monkeypatch.setattr(detail_inputs, "build_indicator_product_cache_signature", signature)
+    first = detail_inputs._yield_detail_signature("Z517", "cell-v1")
     revisions[("Z571", indicator)] = "other-product"
-    assert alert_matrix_detail._yield_detail_signature("Z517", "cell-v1") == first
+    assert detail_inputs._yield_detail_signature("Z517", "cell-v1") == first
     revisions[("Z517", indicator)] = "updated"
-    assert alert_matrix_detail._yield_detail_signature("Z517", "cell-v1") != first
+    assert detail_inputs._yield_detail_signature("Z517", "cell-v1") != first

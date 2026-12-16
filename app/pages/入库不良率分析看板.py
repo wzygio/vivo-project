@@ -35,7 +35,7 @@ from app.sections.yield_domain.yield_dashboard import (
     render_alert_code_expanders,
 )
 from app.sections.yield_domain.resource_config import get_dashboard_resource_config, get_code_monthly_rate_threshold
-from app.sections.yield_domain.group_trend_data import (
+from src.yield_domain.infrastructure.publication_inputs import (
     YIELD_SNAPSHOT_SIGNATURE_BASE, YIELD_SOURCE_INDICATOR, build_yield_source_signature,
 )
 from app.sections.yield_domain.lazy_details import load_report_details

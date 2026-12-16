@@ -47,8 +47,9 @@ flowchart TD
 |---|---|---|
 | HTTP 入口 | `api/anomaly/main.py`、`api/anomaly/schemas.py` | 定义路由、校验参数、鉴权、统一状态码和响应字段 |
 | 查询协调 | `api/anomaly/query.py`、`api/anomaly/limits.py` | 解析授权与默认日期，拆分产品／分类查询，控制读取并发和部分失败 |
-| 公开投影 | `api/anomaly/service.py` | 读取公开可见的、已明确释放的记录，统一对象身份、字段和筛选 |
-| 跨域装配 | `api/anomaly/composition.py` | 连接各领域现有结果读取器、站点字典和公开政策 |
+| 公开投影 | [PublicEventQuery](../../../../src/alert_domain/application/shared/public_events.py) | 依次检查公开政策、释放证据、厂别和成员范围，统一对象身份与筛选 |
+| 对外契约 | `api/anomaly/service.py` | 将已授权请求转成领域查询，校验并序列化公开记录 |
+| 跨域装配 | `api/anomaly/composition.py`、[预警域组合根](../../../../src/alert_domain/composition.py) | 注入各域已经发布的结果读取器、站点字典和公开政策 |
 | 分页管理 | `api/anomaly/pagination.py` | 保存有界公开快照、签发和校验下一页游标 |
 | 配置与共享读取 | `api/anomaly/settings.py`、`src/shared_kernel/infrastructure/` | 调用方配置、有界工作簿缓存、本地站点字典 |
 | 领域能力 | Inline monitor、Indicator qtime、Yield 发布结果模块 | 各自维护发布协议、日期覆盖及来源有效性 |

@@ -130,7 +130,7 @@ SPC 页面和矩阵通过 `read_alert_result()` 读取预警。读取器用 `nor
 
 能力记录的发生日期使用 `period_label` 周度。总台账与型号分页是相同记录的两种视图，统计时只计总台账。同一项目跨周分别列示；删去不符合条件的风险台账行不回写或删除源明细工作簿的历史决策。
 
-此处规定的是风险台账导出口径，不自动改变监控汇总工作簿的维护和日期排除策略；汇总计算见 [周期能力汇总](../../../../src/inline_domain/core/monitor/capability_trend.py)，历史存储见 [能力汇总工作簿适配器](../../../../src/inline_domain/infrastructure/monitor/capability_summary_store.py)。
+此处规定的是风险台账导出口径，不自动改变监控汇总工作簿的维护和日期排除策略；汇总计算见 [周期能力汇总](../../../../src/alert_domain/core/capability/capability_trend.py)，历史存储见 [能力汇总工作簿适配器](../../../../src/alert_domain/infrastructure/capability/capability_summary_store.py)。
 
 ## 5. 读写失败及实现依据
 

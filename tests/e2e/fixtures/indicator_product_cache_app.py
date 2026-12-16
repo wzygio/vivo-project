@@ -18,7 +18,7 @@ for path in (ROOT, ROOT / "src"):
 from src.shared_kernel.infrastructure import indicator_cache
 from app.manager import compliance_manager
 from app.sections.alert_domain.matrix import alert_matrix, alert_matrix_cache, alert_matrix_detail
-from src.alert_domain.infrastructure.adapters.matrix_replay import ReplayMatrixContext
+from tests.helpers.alert_matrix_replay import ReplayMatrixContext
 from src.alert_domain.application.matrix.alert_matrix_service import MATRIX_ROWS
 from src.inline_domain.infrastructure.monitor.cpk_latest_excel_store import CpkLatestExcelStore
 

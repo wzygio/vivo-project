@@ -1,6 +1,6 @@
 # 多用户看板共享缓存设计
 
-核验日期：2026-09-11。本文以全指标预警矩阵的当前实现为依据，记录可供其他看板采用的设计约定。
+最初核验日期为 2026-09-11。2026-12-15 的装配调整见[预警域概览](../../domain/alert_domain/shared/overview-alert.md)。本文以全指标预警矩阵的当前实现为依据，记录可供其他看板采用的设计约定。
 不表示所有页面已完成同样改造；配置、容量与数据依赖以对应实现为准。
 
 2026-09-22 页面拆分：`app/pages/自动预警看板.py` 仅保留全指标预警矩阵；
@@ -70,7 +70,7 @@ flowchart TD
 代码模块属于整个 Python 进程，重载不能按产品隔离；上述数据 revision
 仍只推进选中的产品/指标，不因此调用全局 `st.cache_data.clear()`。
 其他会话后续导入模块时使用新代码，已有数据缓存仍遵循自己的版本和依赖。
-缓存载荷继续遵守 [原生载荷边界](../../../../docs/ADR/0001-streamlit-cache-native-payload-boundary.md)，
+缓存载荷继续遵守 [原生载荷边界](../../../docs/ADR/0001-streamlit-cache-native-payload-boundary.md)，
 避免模块重载导致项目类身份不一致。
 
 2026-09-22 恢复记录：`f60dc5c`（2026-09-08）的缓存隔离改动曾在
@@ -93,7 +93,7 @@ TTL 是复用上限，不是每隔 12 小时自动后台执行；失效后的下
 
 | 层次 | 当前容量 | 估算依据 |
 |---|---:|---|
-| 矩阵状态 `_cached_alert_matrix_cell` | 1024 条 | 7 个产品 × 8 个指标 = 56 条／完整版本 |
+| 矩阵状态 `_cached_alert_matrix_cell` | 1024 条 | 每个启用产品 14 条／完整版本 |
 | 详情 `_cached_matrix_detail_bundle` | 128 条 | 单日单版本至多 56 个产品指标组合，实际只加载用户点开的预警详情 |
 
 `max_entries` 是每个缓存函数的不同键数量，不是用户数、DataFrame 行数或全站共用额度。
@@ -135,17 +135,17 @@ TTL 是复用上限，不是每隔 12 小时自动后台执行；失效后的下
 
 ## 7. 实现与验证依据
 
-- [矩阵缓存与源签名](../../../../app/sections/inline_domain/monitor/alert_matrix_cache.py)
-- [产品指标 revision](../../../../app/components/indicator_cache.py)
-- [页面查询与收起门控](../../../../app/pages/自动预警看板.py)
-- [详情缓存与绘图入口](../../../../app/sections/inline_domain/monitor/alert_matrix_detail.py)
-- [持久矩阵快照](../../../../app/sections/inline_domain/monitor/alert_matrix_snapshot.py)
-- [跨会话复用测试](../../../../tests/unit/app/pages/test_auto_warning_shared_cache.py)
-- [单元格隔离测试](../../../../tests/unit/app/sections/monitor/test_matrix_cell_isolation.py)
-- [快照有效性与跨进程边界测试](../../../../tests/unit/app/sections/monitor/test_alert_matrix_snapshot.py)（通过新建存储对象、清理内存缓存模拟进程边界）
-- [原生缓存载荷契约](../../../../docs/ADR/0001-streamlit-cache-native-payload-boundary.md)
+- [矩阵缓存与源签名](../../../app/sections/alert_domain/matrix/alert_matrix_cache.py)
+- [产品指标 revision](../../../src/shared_kernel/infrastructure/indicator_cache.py)
+- [页面查询与收起门控](../../../app/pages/自动预警看板.py)
+- [详情缓存与绘图入口](../../../app/sections/alert_domain/matrix/alert_matrix_detail.py)
+- [持久矩阵快照](../../../src/alert_domain/infrastructure/matrix/alert_matrix_snapshot.py)
+- [跨会话复用测试](../../../tests/unit/app/pages/test_auto_warning_shared_cache.py)
+- [单元格隔离测试](../../../tests/unit/app/sections/monitor/test_matrix_cell_isolation.py)
+- [快照有效性与跨进程边界测试](../../../tests/unit/app/sections/monitor/test_alert_matrix_snapshot.py)（通过新建存储对象、清理内存缓存模拟进程边界）
+- [原生缓存载荷契约](../../../docs/ADR/0001-streamlit-cache-native-payload-boundary.md)
 - [系统数据刷新机制](data-flow-infrastructure-refresh.md)：底层仓储、原始快照与增量读取规则
-- [矩阵定时任务注册](../../../../tools/register_alert_matrix_task.ps1)与[预计算入口](../../../../tools/warm_alert_matrix.py)：运行条件、发布流程及退出码
+- [巡检与预计算入口](../../../api/inspection/matrix_warmup.py)和[调度说明](../../domain/api/inspection/architecture-automatic-inspection.md)记录运行条件、发布流程和退出码。
 
 Streamlit 自带部分已核对本项目安装包的 `runtime/caching/cache_data_api.py`（默认 global 作用域）
 及 `runtime/caching/cache_utils.py`（按键计算锁与二次检查）。升级框架后应重新核验相关语义，

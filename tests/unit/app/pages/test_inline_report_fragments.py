@@ -108,13 +108,17 @@ def test_preloaded_inline_filters_are_in_one_fragment_and_require_submission(mon
 def test_export_interaction_wrappers_own_independent_widgets(monkeypatch, scope, suffix):
     module = importlib.import_module(f"app.sections.inline_domain.{scope}.{scope}_{suffix}")
     def controls(**kwargs):
+        if scope != "spc":
+            assert callable(kwargs["db_manager_factory"])
         st.multiselect("Independent export", ["M678"], key="fixture_export_scope")
     monkeypatch.setattr(module, f"render_{scope}_{suffix}", controls)
-    extra = "" if scope == "spc" else ', current_product="M678"'
+    database_arg = "db_manager=None" if scope == "spc" else "db_manager_factory=forbid_database"
     app = AppTest.from_string(f'''
 from datetime import date
 from app.sections.inline_domain.{scope}.{scope}_{suffix} import render_{scope}_{suffix}_interaction
-render_{scope}_{suffix}_interaction(start_date=date(2026,10,1), end_date=date(2026,11,13), db_manager=None{extra})
+def forbid_database():
+    raise AssertionError("Export controls must defer database initialization")
+render_{scope}_{suffix}_interaction(start_date=date(2026,10,1), end_date=date(2026,11,13), {database_arg})
 ''').run()
     assert not app.exception
     widget = app.multiselect(key="fixture_export_scope")

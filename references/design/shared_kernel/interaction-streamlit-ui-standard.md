@@ -2,7 +2,7 @@
 
 生效日期：2026-11-16。适用于本项目 Streamlit 页面及其筛选、查询、图表、预警、下载和刷新交互。
 
-本文是这些交互的通用规范。Agent 在开发、改造、排障或评审相关 UI 前必须阅读，按变更涉及的分支执行，并提供对应验证证据。项目硬边界及页面明确例外以 [CONTEXT.md](../../../../CONTEXT.md) 为准；业务算法、数据窗口和发布协议仍由各域文档拥有。既有 17 个页面的检查、整改及验收范围见 [页面符合性记录](../../../../docs/dev_docs/generated/shared_kernel/shared/ui-pages-compliance.md)，规范条文本身不替代运行验证。
+本文是这些交互的通用规范。Agent 在开发、改造、排障或评审相关 UI 前必须阅读，按变更涉及的分支执行，并提供对应验证证据。项目硬边界及页面明确例外以 [CONTEXT.md](../../../CONTEXT.md) 为准；业务算法、数据窗口和发布协议仍由各域文档拥有。既有 17 个页面的检查、整改及验收范围见 [页面符合性记录](../../../docs/dev_docs/generated/shared_kernel/shared/ui-pages-compliance.md)，规范条文本身不替代运行验证。
 
 ## 1. 实施前先确定执行边界
 
@@ -74,7 +74,7 @@
 - 数据缓存仅存 DataFrame、标量和原生容器；项目定义的 ViewModel 在缓存外构造。不要仅为掩盖整页重跑新增无界的会话级完整报表副本。
 - 页头加载提示处于缓存外时，即使命中缓存仍会经过该调用。诊断时分别记录加载入口、缓存未命中、实际数据源访问和图表构建，不能把 spinner 次数等同于 SQL 次数。
 - 查询和刷新按既有范围失效；不要用清空全局缓存解决单模块问题。共享刷新按 [页头更新机制](data-flow-page-header-refresh.md) 协调各模块。
-- 已发布预警展示与原始分析分离，遵循 [预警展示契约](../../inline_domain/shared/architecture-published-alert-display.md)。局部筛选、缺少可选图像或结果缓存未命中，都不能成为擅自运行预警生产流程的理由。
+- 已发布预警展示与原始分析分离，遵循 [预警展示契约](architecture-published-alert-display.md)。局部筛选、缺少可选图像或结果缓存未命中，都不能成为擅自运行预警生产流程的理由。
 - 普通 UI、下载、空态及异常分支遵守 CONTEXT 的非管理员展示边界；页面明确约定的提示例外继续有效。不要把读取失败伪装成空数据或零预警。
 - 图表和导出消费已定义的数据契约，不在展示层重写业务事实。SPC 最终点位边界由 CONTEXT 和对应域文档维护。
 
@@ -99,7 +99,7 @@ Q-Time 单腔图的具体图形类型、点位和规格口径仍属于该模块�
 - SPC 已有浏览器文档自然滚动的页面特例，作用域由 `.st-key-spc_factory_filter` 限定。保留初始化及作用域，控件 key 改名须同步检查 CSS；不得将特例自动扩展到其他页面。
 - 调查滚动故障时分别检查图表滚轮处理、实际溢出容器的高度与 overflow、覆盖层及大量绘图导致的无响应。不能只看到外层容器 `overflow: hidden` 就认定页面锁定。
 
-SPC、CTQ、AOI_TT、AOI_RS 的现有图表入口分别为各自 `app/sections/inline_domain/<子模块>/` 的 dashboard 文件；SPC 的页面特例由 [scroll_layout.py](../../../../app/sections/inline_domain/spc/scroll_layout.py) 维护。其他 Plotly 工具若需独立滚轮缩放，应在其页面契约中明确范围并验证，不套用为全项目 CSS 或事件拦截器。
+SPC、CTQ、AOI_TT、AOI_RS 的现有图表入口分别为各自 `app/sections/inline_domain/<子模块>/` 的 dashboard 文件；SPC 的页面特例由 [scroll_layout.py](../../../app/sections/inline_domain/spc/scroll_layout.py) 维护。其他 Plotly 工具若需独立滚轮缩放，应在其页面契约中明确范围并验证，不套用为全项目 CSS 或事件拦截器。
 
 ## 7. 交付前验证门槛
 
@@ -131,16 +131,16 @@ AppTest 可检查筛选、查询门控、空态和 fragment 归属，但当其�
 
 **机制归因为执行范围隔离不足，不是“预加载本身错误”，也不能推断每次都重新查询数据库。** 本次另确认规范适用范围及当前读取路由存在缺口，现一并补齐；这些文档缺口不能直接当作已证明的历史发生原因。
 
-SPC 当前实现见 [独立交互入口](../../../../app/sections/inline_domain/spc/spc_dashboard.py)；详细业务执行链见 [SPC 数据流](../../../domain/inline_domain/spc/data-flow-spc.md#53-建立级联筛选与查询门控)。本节是机制归因，不是对全部历史页面做过审计的声明。
+SPC 当前实现见 [独立交互入口](../../../app/sections/inline_domain/spc/spc_dashboard.py)；详细业务执行链见 [SPC 数据流](../../domain/inline_domain/spc/data-flow-spc.md#53-建立级联筛选与查询门控)。本节是机制归因，不是对全部历史页面做过审计的声明。
 
 ## 9. 文档所有权与按需追溯
 
 | 文档 | 本规范发布后的职责 |
 |---|---|
 | 本文件 | 跨页面 UI 交互、加载、fragment、缓存协作、滚动及验证的通用要求 |
-| [SPC 数据流](../../../domain/inline_domain/spc/data-flow-spc.md) | SPC 预加载、查询、预警和业务执行链 |
-| [SPC 局部交互测试](../../../../tests/unit/app/pages/test_spc_filter_reruns.py) 及 [浏览器脚本](../../../../tests/e2e/spc_filter_reruns.js) | 控件归属、失败分支与加载次数对照 |
-| [Q-Time 站间区块](../../../../app/sections/indicator_domain/qtime/dashboard.py) 和 [单腔区块](../../../../app/sections/indicator_domain/qtime/chamber_dashboard.py) | 多模块隔离的具体实现；业务规则仍归各域文档 |
+| [SPC 数据流](../../domain/inline_domain/spc/data-flow-spc.md) | SPC 预加载、查询、预警和业务执行链 |
+| [SPC 局部交互测试](../../../tests/unit/app/pages/test_spc_filter_reruns.py) 及 [浏览器脚本](../../../tests/e2e/spc_filter_reruns.js) | 控件归属、失败分支与加载次数对照 |
+| [Q-Time 站间区块](../../../app/sections/indicator_domain/qtime/dashboard.py) 和 [单腔区块](../../../app/sections/indicator_domain/qtime/chamber_dashboard.py) | 多模块隔离的具体实现；业务规则仍归各域文档 |
 | CONTEXT 与 references/index | 项目任务触发与知识路由，不复制本规范正文 |
 
 以后变更通用 UI 约束，更新本文件和受影响消费者；案例文件保留其来源时间和事实边界。业务模块已有明确例外时，在其权威文档说明，并从这里按需引用，不能靠复制一套规范形成平行口径。

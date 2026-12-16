@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from datetime import date
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -13,6 +13,7 @@ from src.inline_domain.infrastructure.shared.resource_paths import (
 
 if TYPE_CHECKING:
     from src.alert_domain.application.shared.public_events import PublicEventQuery
+    from src.alert_domain.application.matrix.warmup import MatrixPublication
     from src.alert_domain.application.matrix.ports import CellCache, MatrixSnapshot
     from src.alert_domain.core.matrix.registry import MatrixInputs
     from src.alert_domain.application.shared.ports import SelectionCache
@@ -53,8 +54,7 @@ def query_alert_matrix(
         source = build_published_alert_query()
         context = context or AlertMatrixContext(reference, alert_result_loader=source.read)
         if signature is None:
-            def signature(row_key: str, product: str) -> str:
-                return source.signature(row_key, product, reference)
+            signature = partial(source.signature, reference_date=reference)
 
     query = AlertMatrixQuery(
         signature=signature, revision=revision or get_indicator_product_revision,
@@ -66,6 +66,24 @@ def query_alert_matrix(
     return query.read(
         products=tuple(ConfigLoader.get_enabled_products() if products is None else products),
         context=context, reuse_snapshot=reuse_snapshot,
+    )
+
+
+def warm_alert_matrix(
+    *, snapshot: MatrixSnapshot, reference_date: date, products: Sequence[str] | None = None,
+    loader: Callable[..., dict] | None = None, decision_path: Path | None = None,
+) -> MatrixPublication:
+    """Bind the scheduled use case. Injected queries never select a real ledger implicitly."""
+    from src.alert_domain.application.matrix.warmup import publish_matrix_snapshot
+    from src.shared_kernel.config import ConfigLoader
+    from src.shared_kernel.infrastructure.matrix_decisions import update_matrix_decisions
+
+    if loader is None:
+        loader = query_alert_matrix
+        decision_path = decision_path or ConfigLoader.get_compliance_config_path()
+    return publish_matrix_snapshot(
+        query=loader, snapshot=snapshot, reference_date=reference_date, products=products,
+        sync_decisions=partial(update_matrix_decisions, decision_path) if decision_path else None,
     )
 
 
@@ -128,10 +146,13 @@ def build_live_cpk_monitor_service(source, store, *, product_resource_root: Path
     from src.alert_domain.application.capability.cpk_monitor_service import CpkMonitorService
     from src.inline_domain.application.monitor.cpk_monitor_service import CurrentCpkInputs
     from src.inline_domain.core.spc.cpk_decoration import CAPABILITY_ALERT_THRESHOLD
+    from src.shared_kernel.config import ConfigLoader
+    from src.shared_kernel.infrastructure.alert_input_cache import AlertInputCache
 
-    return CpkMonitorService(
-        CurrentCpkInputs(source, product_resource_root), store, threshold=CAPABILITY_ALERT_THRESHOLD,
-    )
+    # Offline callers can supply independent sources with the same configuration signature.
+    cache = AlertInputCache(max_entries=32, ttl=ConfigLoader.get_cache_ttl_seconds())
+    inputs = CurrentCpkInputs(source, product_resource_root, cached_read=cache.get)
+    return CpkMonitorService(inputs, store, threshold=CAPABILITY_ALERT_THRESHOLD)
 
 
 def build_public_event_query() -> PublicEventQuery:

@@ -33,7 +33,7 @@
 
 独立命令 `tools/publish_dashboard_alert_results.py` 检查全部启用产品的已发布结果，需要时分别调用 `build_ijp_service(...).get_alert_report()` 和 `build_ijp_hole_service(...).get_alert_report()`，每个区域一次覆盖全部产品。有效正式结果跳过生产；初始化空模板仍需首次正式生产。区域失败相互隔离，生产后经共同展示读取器再次验证，不以函数未抛错作为发布成功。查询沿用原报表的产品／工单／设备／CODE／时间边界，并为此命令的 IJP 数据库连接设置 120 秒语句超时。
 
-定时入口、日志、注册和运行条件由 [自动预警架构](../../inline_domain/monitor/architecture-alert-dashboard.md#独立结果生产巡检) 维护。展示读取器与矩阵预热仍只读文件，不因过期触发生产。
+定时入口、日志、注册和运行条件由 [自动预警架构](../../alert_domain/matrix/architecture-alert-dashboard.md#独立结果生产巡检) 维护。展示读取器与矩阵预热仍只读文件，不因过期触发生产。
 
 ## 验证
 

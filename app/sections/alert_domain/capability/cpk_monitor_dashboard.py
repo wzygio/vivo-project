@@ -39,10 +39,18 @@ def render_capability_monitor_results(view: CpkMonitorViewModel, *, metric: str)
         st.caption("同一产品、厂别、站点和参数每月只计一次，任一周预警即判为当月预警。年度按各月项目数累加。"
                    "历史明细不全时按最大周估算，且不低于已知项目数。")
     st.markdown("#### 全产品汇总趋势图")
-    st.plotly_chart(
-        create_capability_trend_chart(view.summary_df, metric=metric),
-        width="stretch", key=f"{metric}_monitor_pass_rate_chart", config={"scrollZoom": False},
-    )
+    chart = create_capability_trend_chart(view.summary_df, metric=metric)
+    chart_key = f"{metric}_monitor_pass_rate_chart"
+    # Keep a full percentage label per period. The existing chart container scrolls on narrow screens.
+    min_width = 180 + 54 * len(chart.layout.xaxis.categoryarray)
+    st.html(f"""
+        <style>
+        [class*="st-key-{chart_key}"] [data-testid="stFullScreenFrame"] {{
+            min-width: {min_width}px;
+        }}
+        </style>
+    """)
+    st.plotly_chart(chart, width="stretch", key=chart_key, config={"scrollZoom": False})
     if view.product_summary_dfs:
         product_label = get_product_label_formatter()
         with st.expander("各产品趋势图", expanded=False):
@@ -51,7 +59,7 @@ def render_capability_monitor_results(view: CpkMonitorViewModel, *, metric: str)
                 with tab:
                     st.plotly_chart(
                         create_capability_trend_chart(summary, metric=metric),
-                        width="stretch", key=f"{metric}_monitor_pass_rate_chart_{product}",
+                        width="stretch", key=f"{chart_key}_{product}",
                         config={"scrollZoom": False},
                     )
     if not view.period_methods_df.empty:

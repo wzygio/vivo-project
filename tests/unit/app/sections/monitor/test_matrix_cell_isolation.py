@@ -7,8 +7,8 @@ import pandas as pd
 
 from app.sections.alert_domain.matrix import alert_matrix_cache as cache
 from src.alert_domain.application.matrix import alert_matrix_service as service
-from src.alert_domain.infrastructure.adapters.matrix_replay import ReplayMatrixContext
-from app.sections.alert_domain.matrix import alert_matrix_detail as detail
+from tests.helpers.alert_matrix_replay import ReplayMatrixContext
+from app.sections.alert_domain.matrix import alert_matrix_detail as detail, detail_inputs
 from src.inline_domain.infrastructure.monitor.cpk_latest_excel_store import CpkLatestExcelStore
 from src.inline_domain import composition
 
@@ -60,8 +60,8 @@ def test_cpk_excel_changes_rebuild_only_cpk_and_default_detail(tmp_path, monkeyp
                        "period_start": "2026-08-31", "period_end": "2026-09-02"}]).to_excel(path, sheet_name="P1", index=False)
     monkeypatch.setattr(service, "MATRIX_ROWS", (service.MATRIX_ROW_MAP["spc_cpk_trend"],))
     monkeypatch.setattr(composition, "build_capability_latest_reader", lambda metric: store)
-    monkeypatch.setattr(detail, "_resolve_db_manager", lambda db: object())
-    monkeypatch.setattr(detail, "_load_spc_view", lambda *args: SimpleNamespace(
+    monkeypatch.setattr(detail_inputs, "_resolve_db_manager", lambda db: object())
+    monkeypatch.setattr(detail_inputs, "_load_spc_view", lambda *args: SimpleNamespace(
         period_capability_df=pd.DataFrame(), sheet_features_df=pd.DataFrame(),
         raw_measurements_df=pd.DataFrame(),
     ))

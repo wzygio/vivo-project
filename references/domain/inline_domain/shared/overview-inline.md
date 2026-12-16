@@ -8,7 +8,7 @@
 
 ## 1. 概述
 
-Inline 数据域负责面板制造过程中的在线量测监控。应用路径：`monitor` 提供自动预警聚合，`spc` 提供 SPC 分布和 CPM/CPK 能力指数，`ctq` 提供不含能力指数的 CTQ 分布报表，`aoi_tt` 提供 TT 趋势报表，`aoi_rs` 提供 RS Code 趋势报表。前四者共享 `infrastructure/shared/` 的同一测量快照与制备管线，在各自应用服务边界固定数据类型和返回契约；`aoi_rs` 走独立取数链路（ADR-0015）。
+Inline 数据域负责面板制造过程中的在线量测监控。应用路径：`monitor` 提供 Inline 预警事实与历史读取器，`spc` 提供 SPC 分布和 CPM/CPK 能力指数，`ctq` 提供不含能力指数的 CTQ 分布报表，`aoi_tt` 提供 TT 趋势报表，`aoi_rs` 提供 RS Code 趋势报表。前四者共享 `infrastructure/shared/` 的同一测量快照与制备管线，在各自应用服务边界固定数据类型和返回契约；`aoi_rs` 走独立取数链路（ADR-0015）。
 
 ---
 
@@ -17,7 +17,7 @@ Inline 数据域负责面板制造过程中的在线量测监控。应用路径�
 ```
 ┌─────────────────────────────────────────────────┐
 │              Application Layer                   │
-│  monitor/monitor_service.py (自动预警)             │
+│  monitor/monitor_service.py (测量分析)             │
 │  spc/spc_service.py         (SPC + CPM/CPK)       │
 │  ctq/ctq_service.py         (CTQ 分布，无能力指数)   │
 │  aoi_tt/aoi_tt_service.py   (TT 趋势)              │
@@ -49,7 +49,7 @@ Inline 数据域负责面板制造过程中的在线量测监控。应用路径�
 > Infrastructure 详细规范见 [`architecture-inline-infrastructure.md`](architecture-inline-infrastructure.md)。
 
 PNL 指标规格的版本/产品收严离线分析工具已于 2026-09-24 按维护要求移除，
-不属于在线 Inline 运行链路。当前保留的运维工具见 [工具脚本说明](../../shared_kernel/shared/overview-project-tools.md)。
+不属于在线 Inline 运行链路。当前保留的运维工具见 [工具脚本说明](../../shared_kernel/overview-project-tools.md)。
 
 ---
 
@@ -80,7 +80,7 @@ PNL 指标规格的版本/产品收严离线分析工具已于 2026-09-24 按维
 
 ## 4. 应用服务层 (Application)
 
-### 4.1 `monitor/monitor_service.py` — 自动预警入口
+### 4.1 `monitor/monitor_service.py` — 测量分析入口
 
 **角色**: 旧测量链的多厂别聚合 + 重叠时间桶
 
@@ -92,17 +92,8 @@ PNL 指标规格的版本/产品收严离线分析工具已于 2026-09-24 按维
 - 调度 SPC 规则引擎
 - 保留旧合规函数调用；该函数目前仅返回副本，不再修改计算结果。
 
-新自动预警页面不再调用这条旧全量链，而由 `monitor/oos_monitor_service.py` 读取
-各 scope 的 OOS/OOC Excel 产品页，只有 `flag=False` 的明细进入报警结果。
-当前汇总通过工作簿基线替换本周贡献，不重算历史累计量（详见第 7 节）。
-汇总表以查询截止日构建当年、截至当前季度、
-最近三个月和当前 ISO 周的重叠列，行固定为过货量、OOC、SOOS=0、OOS 和 Total；
-OOC 三态决策入口及产品 × scope 更新时间只在 `?admin=true` 显示。
-报警率使用 `config/global.yaml` 的 `resources.inline_domain.files.monitor_summary_workbook`，
-CPK、CPM 使用独立的 `cpk_summary_workbook`、`cpm_summary_workbook`。
-三种文件分别使用原报警率产品页、`<产品> CPK`、`<产品> CPM` 页；读取器聚合后再按产品筛选。
-报警率补零和本周贡献替换沿用第 7 节，能力汇总采用完整周计数、周日归月及受影响月季年更新，
-详见 [CPK/CPM 汇总规则](../monitor/rules-cpk-summary-workbook.md)。
+Inline 保留各产品的 OOS/OOC 与能力台账读取、人工决定、发布和最终测量点位计算。
+[预警域](../../alert_domain/shared/overview-alert.md)消费这些结果，统一提供自动预警矩阵、异常片历史、CPK/CPM 汇总与公开事件。AOI_RS 周期密度继续使用 Inline 的专用服务。
 
 ### 4.2 `spc/spc_service.py` — SPC 能力报表
 
@@ -238,7 +229,7 @@ OOC 工作簿存在或其中 `flag=True`，不代表测量值已经被拉回 UCL
 | CTQ | 与 SPC 共用 Sheet OOS 引擎，工作簿独立 | Sheet OOS 默认 `True`；无 CPK/CPM 覆盖 | 同 SPC |
 | AOI_TT | `tt_qty` 与 UCL 比较 | 超过 UCL 默认截断；OOS 台账仍按 USL 建立 | OOC 明细按 UCL 判定并排除 OOS；OOC 工作簿不驱动数值截断 |
 | AOI_RS | By Lot / By Sheet 各自匹配的单边 `spec` | 超过 `spec` 默认截断 | 尚无真实控制限来源，OOC 明细构建函数返回空表 |
-| monitor | 读取各模块 OOS/OOC Excel 产品页的明细及 `flag` | 只有 `False` 进入报警结果 | 不重新截断测量值；按过滤后的报警更新本周汇总贡献 |
+| monitor | 读取各模块 OOS/OOC Excel 产品页的明细及 `flag` | 只有 `False` 进入报警结果 | 归一化报警事实，由预警域更新本周汇总贡献 |
 
 入口与当前配置见 [decorated_features.py](../../../../src/inline_domain/application/shared/decorated_features.py)、
 [shared.yaml](../../../../config/domain/inline_domain/shared.yaml)。目前没有独立的 OOC 数值修饰总开关；
@@ -329,34 +320,9 @@ Particle Size 的 S/M/L/H 按比例生成属于另一个数据生成步骤，见
 
 ### 7.6 monitor：报警过滤、汇总与矩阵显示
 
-- 超规与 CPK 预警页复用 `app/components/page_header.py`，页头统一提供“刷新缓存”，
-  清理两个看板的工作簿读取缓存、超规查询结果及日期窗口缓存，并清除两者的查询提交状态。
-  各子看板只保留独立的“刷新数据”，不会清理另一个看板的查询状态；页面首次打开仍不读取明细。
-  页头不增加产品单选或页面级刷新数据；刷新操作继续遵循现有管理员展示边界。
-
-- 当前组合根为 OOS/OOC 装配 `ExcelAlarmReader`，读取各 scope 的产品 sheet，
-  不在读报警时重算原始测量。AOI 只筛选当前有效的产品明细行，直接使用行内 `flag`。
-- 读取器只保留 `flag=False` 的明细进入 `alerts_df`；`True`、`Delete` 和空 flag
-  均不进入报警结果。这里是报警过滤，不是把工作簿中的观测值改写到规格以内。
-- AOI 参数豁免只在新键初始化时影响 `flag`，已有键的决定保持不变；
-  不在读报警时另加豁免或改写工作簿。此规则不扩展 SPC/CTQ 的 Sheet OOS 豁免范围。
-- 汇总以用户工作簿为基线：本周计数由当前报警重算，年/季/月总量按
-  “旧累计 − 已计入的本周贡献 + 新本周贡献”替换。缺少来源时保留已有汇总并报告缺口。
-  缺失周期按零值自动补齐：按产品、监控类型、厂别分别补齐已有最早周期至当前周期之间的
-  年/季/月/ISO周间断，并覆盖当年季度、最近三个月和最近四周的展示范围。
-  补齐行的过货量、各类报警片数、报警率和本周贡献均初始化为零；已有历史周期不重算。
-  当前周命中日期排除规则时，仅将该查询组合的当前周记录的汇总数值及跟踪片数置零并写回；
-  已有年/季/月累计量、报警率及已计入本周贡献保持原值，页面也保留这些值，不因日期排除而置零。
-  已有历史周不改变；缺失展示值、无法计算的报警率显示为零。
-  补齐、置零和本周替换在同一次跨进程锁保护的读写中完成；未查询产品、其他筛选组合和 CPK 页保留。
-  AOI_RS 只按 Sheet 图口径计片，按厂别、产品、item_id 去重。
-- 矩阵另有显示开关：`compliance_config.xlsx` 中的监控行 × 产品开关启用时，
-  页面显示 payload 的对应单元格设为 `ok` 并清空消息，不修改后台报警、计数或能力值。
-  旧 `sanitize_to_compliant()` 只返回副本，不再承担后台修饰。
-
-实现：[excel_alarm_reader.py](../../../../src/inline_domain/application/monitor/excel_alarm_reader.py)、
-[weekly_replacement.py](../../../../src/inline_domain/core/monitor/weekly_replacement.py)、
-[矩阵显示修饰](../../../../app/manager/compliance_manager.py)。
+- [Inline 报警读取器](../../../../src/inline_domain/application/monitor/excel_alarm_reader.py)按有效产品和人工决定返回事实。只有 `flag=False` 进入报警结果。AOI 豁免仅影响新键初始化，既有决定保留。旧 `sanitize_to_compliant()` 只返回副本。
+- [异常片历史](../../alert_domain/history/rules-abnormal-sheet-history.md)维护补零、日期排除和当前周贡献替换。能力项目另见[CPK/CPM 汇总](../../alert_domain/capability/rules-cpk-summary-workbook.md)。
+- [矩阵显示](../../alert_domain/matrix/architecture-alert-dashboard.md#显示与安全边界)在展示时应用合规台账。后台事实、计数和能力值保持不变。
 
 ### 7.7 工作簿、共享职责与源校正边界
 

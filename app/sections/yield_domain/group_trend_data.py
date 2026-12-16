@@ -2,9 +2,7 @@
 
 from src.shared_kernel.infrastructure.indicator_cache import build_indicator_product_cache_signature
 from src.shared_kernel.config import ConfigLoader
-from src.yield_domain.infrastructure.publication_inputs import (
-    YIELD_SNAPSHOT_SIGNATURE_BASE, YIELD_SOURCE_INDICATOR, build_yield_source_signature,
-)
+from src.yield_domain.infrastructure.publication_inputs import YIELD_SNAPSHOT_SIGNATURE_BASE
 from yield_domain.application.yield_service import YieldAnalysisService
 
 

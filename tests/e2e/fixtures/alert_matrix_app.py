@@ -1,8 +1,8 @@
-"""自动预警矩阵 E2E 的隔离 Streamlit harness（playwright-cli 用，不触 DB/生产文件）。
+"""自动预警矩阵 E2E 的隔离 Streamlit harness（Playwright 用，不触 DB/生产文件）。
 
 两种模式（st.query_params["mode"]）：
 
-- 默认（矩阵交互）：直接构造含四态的假 payload（2 产品 × 9 行），详情 loader
+- 默认（矩阵交互）：模拟发布结果经过实际矩阵服务（2 产品 × 14 行），详情 loader
   经 ``render_alert_matrix_detail(loaders=...)`` 注入假实现，避免触库；
   覆盖四态渲染、点击 🔴 懒加载详情、点击非 🔴 说明文案。
 - ``?mode=cache``：真实单元格缓存 + 假 context，展示首个单元格的计算令牌；
@@ -28,14 +28,24 @@ from app.sections.alert_domain.matrix.alert_matrix import render_alert_matrix_se
 from app.sections.alert_domain.matrix.alert_matrix_detail import (
     render_alert_matrix_detail,
 )
-from src.alert_domain.infrastructure.adapters.matrix_replay import ReplayMatrixContext
+from app.sections.alert_domain.matrix import alert_matrix_detail
+from app.sections.shared import alert_results
 from src.alert_domain.application.matrix.alert_matrix_service import (
-    CELL_STATE_ALERT,
-    CELL_STATE_ERROR,
-    CELL_STATE_NO_DATA,
-    CELL_STATE_OK,
-    MATRIX_ROWS,
+    AlertMatrixContext, build_alert_matrix_payload,
 )
+from src.alert_domain.core.shared.results import (
+    CELL_STATE_ALERT, CELL_STATE_ERROR, CELL_STATE_NO_DATA, CELL_STATE_OK,
+)
+from src.shared_kernel.infrastructure import db_handler
+
+
+def forbid_database(*args, **kwargs):
+    raise AssertionError("Database access forbidden for matrix browser tests")
+
+
+db_handler.DatabaseManager.__init__ = forbid_database
+alert_results.alert_result_signature = lambda *args, **kwargs: "fixture-published"
+alert_matrix_detail.get_indicator_product_revision = lambda *args: "0"
 
 st.set_page_config(page_title="alert-matrix-e2e", layout="wide")
 
@@ -53,39 +63,16 @@ ERROR_MESSAGE = "修饰工作簿读取失败，请确认文件可正常打开且
 NO_DATA_MESSAGE = "修饰工作簿不存在"
 
 
-def _cell(row_key: str, prod: str, state: str, message: str = "") -> dict[str, str]:
-    return {"state": state, "detail_key": f"{row_key}|{prod}", "message": message}
+def _fixture_selection(row: str, product: str, reference: date) -> dict:
+    if (row, product) == NO_DATA_CELL:
+        return {"state": CELL_STATE_NO_DATA, "message": NO_DATA_MESSAGE}
+    if (row, product) == ERROR_CELL:
+        return {"state": CELL_STATE_ERROR, "message": ERROR_MESSAGE}
+    return {"state": CELL_STATE_ALERT if (row, product) in ALERT_CELLS else CELL_STATE_OK}
 
 
-def _build_fixture_payload() -> dict:
-    cells: dict[tuple[str, str], dict[str, str]] = {}
-    for row in MATRIX_ROWS:
-        for prod in PRODUCTS:
-            cells[(row.row_key, prod)] = _cell(row.row_key, prod, CELL_STATE_OK)
-    for row_key, prod in ALERT_CELLS:
-        cells[(row_key, prod)] = _cell(row_key, prod, CELL_STATE_ALERT)
-    cells[NO_DATA_CELL] = _cell(*NO_DATA_CELL, CELL_STATE_NO_DATA, NO_DATA_MESSAGE)
-    cells[ERROR_CELL] = _cell(*ERROR_CELL, CELL_STATE_ERROR, ERROR_MESSAGE)
-    return {
-        "products": PRODUCTS,
-        "rows": [
-            {
-                "row_key": row.row_key,
-                "display_name": row.display_name,
-                "module_group": row.module_group,
-                "time_scope": row.time_scope,
-            }
-            for row in MATRIX_ROWS
-        ],
-        "cells": cells,
-        "signature": "fixture-e2e-sig",
-        "generated_at": "2026-09-02T10:00:00",
-        "reference_week": {
-            "label": "2026-W35",
-            "start": "2026-08-24",
-            "end": "2026-08-31",
-        },
-    }
+def _context_factory() -> AlertMatrixContext:
+    return AlertMatrixContext(date(2026, 9, 2), alert_result_loader=_fixture_selection)
 
 
 def _qtime_detail_loader(prod_code: str, reference_date: date) -> dict:
@@ -126,16 +113,10 @@ def _qtime_detail_loader(prod_code: str, reference_date: date) -> dict:
 
 
 if st.query_params.get("mode") == "cache":
-    # 缓存重建模式：真实 st.cache_data 包装 + 假 context（全部单元格 no_data）
+    # 缓存重建模式：真实 st.cache_data 包装 + 与常规模式相同的模拟发布结果
     from app.sections.alert_domain.matrix.alert_matrix_cache import (
         get_cached_alert_matrix,
     )
-
-    def _context_factory() -> ReplayMatrixContext:
-        return ReplayMatrixContext(
-            reference_date=date(2026, 9, 2),
-            inline_resource_dir=Path("output/tmp/alert-matrix-e2e-nonexistent"),
-        )
 
     payload = get_cached_alert_matrix(
         products=PRODUCTS, reference_date=date(2026, 9, 2),
@@ -144,8 +125,10 @@ if st.query_params.get("mode") == "cache":
         _revision_provider=lambda row, product: str(st.session_state.get("fixture_revision", 0))
         if (row, product) == ("aoi_rs_oos", "M678") else "0",
     )
+    st.caption(f"matrix-stable-token: {payload['cells'][('spc_oos', 'Z571')]['computed_at']}")
     st.caption(f"matrix-build-token: {payload['cells'][('aoi_rs_oos', 'M678')]['computed_at']}")
     render_alert_matrix_section(payload)
+    st.caption(f"matrix-selected: {st.session_state.get('alert_matrix_selected_cell', '')}")
 
     def _clear_matrix_cache() -> None:
         st.session_state["fixture_revision"] = st.session_state.get("fixture_revision", 0) + 1
@@ -156,7 +139,7 @@ if st.query_params.get("mode") == "cache":
         on_click=_clear_matrix_cache,
     )
 else:
-    payload = _build_fixture_payload()
+    payload = build_alert_matrix_payload(products=PRODUCTS, context=_context_factory())
     render_alert_matrix_section(payload)
     render_alert_matrix_detail(
         payload,

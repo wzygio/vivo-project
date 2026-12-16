@@ -22,4 +22,4 @@ description: 按产品刷新北极星 CPM 或 CPK 汇总表，在已有周记录
 - 移除季度行，年度按自然年逐月累加总数、达标数和预警数，按年度计数重算达标率。同一参数跨月分别计数。
 - 同步更新统计口径、总数、达标数、预警数和达标率。脚本在副本中验证数值及其余单元格，再替换正式文件并保留一份备份。核对 `changed_fields`、`weekly_after` 和 `applied`。
 
-时间归属见 [CPK/CPM 汇总规则](../../references/domain/inline_domain/monitor/rules-cpk-summary-workbook.md)。
+时间归属见 [CPK/CPM 汇总规则](../../references/domain/alert_domain/capability/rules-cpk-summary-workbook.md)。

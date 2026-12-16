@@ -13,13 +13,11 @@ import json
 from pathlib import Path
 
 import pandas as pd
-import streamlit as st
 
 from src.inline_domain.application.shared.decorated_data import prepare_decorated_data
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
-from src.inline_domain.application.spc.spc_service import exclude_cpm_cpk_parameters
 from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE
-from src.inline_domain.core.spc.spc_calculator import build_period_capability_report
+from src.inline_domain.core.spc.spc_calculator import build_period_capability_report, exclude_cpm_cpk_parameters
 from src.inline_domain.core.spc.spc_point_decoration import SPC_POINT_DECORATION_SIGNATURE
 from src.inline_domain.infrastructure.shared.date_exclusion import apply_inline_date_exclusion
 from src.inline_domain.infrastructure.shared.main_process_history_repository import HISTORY_OUTPUT_COLUMNS
@@ -35,16 +33,14 @@ from src.inline_domain.infrastructure.shared.outlier_filter_rules import (
 )
 from src.inline_domain.infrastructure.shared.rolling_snapshot import read_metadata, snapshot_process_lock
 from src.shared_kernel.config import ConfigLoader
+from src.shared_kernel.infrastructure.alert_input_cache import AlertInputCache
 from src.shared_kernel.snapshot_paths import snapshot_component
 
 TOTAL_COLUMNS = ["prod_code", "period_label", "total_projects"]
 MetadataProvider = Callable[[str], Mapping[str, pd.DataFrame]]
 
 
-@st.cache_data(ttl=ConfigLoader.get_cache_ttl_seconds(), max_entries=64, show_spinner=False)
-def _cached_totals(signature: tuple, product: str, weeks: tuple[str, ...], metric: str,
-                   as_of: str, *, _source) -> pd.DataFrame:
-    return _source._read_weekly_totals(product, weeks, metric=metric, as_of=as_of)
+_cached_totals = AlertInputCache[pd.DataFrame](max_entries=64, ttl=ConfigLoader.get_cache_ttl_seconds())
 
 
 class SnapshotCapabilityInputError(RuntimeError):
@@ -123,9 +119,11 @@ class SnapshotCapabilitySource:
         provider_signature = getattr(self.metadata_provider, "source_signature", None)
         if provider_signature is None or self.decoration_port is not None or self.outlier_rules is not None:
             return self._read_weekly_totals(product, labels, metric=metric, as_of=as_of)
-        signature = self._product_signature(product)
-        return _cached_totals(("project-keys-v1", *signature), product, labels, metric,
-                              pd.Timestamp(as_of).date().isoformat(), _source=self)
+        day = pd.Timestamp(as_of).date().isoformat()
+        key = ("project-keys-v1", self.source_signature((product,)), product, labels, metric, day)
+        return _cached_totals.get(
+            key, lambda: self._read_weekly_totals(product, labels, metric=metric, as_of=day)
+        )
 
     def source_signature(self, products: Iterable[str]) -> str:
         """Bind historical results to verified source/policy generations."""

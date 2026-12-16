@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import date, datetime
 import json
@@ -17,7 +16,9 @@ for import_path in (REPO_ROOT, REPO_ROOT / "src"):
     if str(import_path) not in sys.path:
         sys.path.insert(0, str(import_path))
 
+from src.alert_domain.composition import warm_alert_matrix
 from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import DailyMatrixSnapshot
+
 
 def main(
     argv: Sequence[str] | None = None,
@@ -43,32 +44,15 @@ def main(
     status = {"started_at": started.isoformat(), "status": "running"}
     log_path.write_text(json.dumps(status), encoding="utf-8")
     try:
-        if loader is None:
-            from src.alert_domain.composition import query_alert_matrix
-            from src.shared_kernel.config import ConfigLoader
-
-            loader = query_alert_matrix
-            decision_path = decision_path or ConfigLoader.get_compliance_config_path()
-        options = {"reference_date": reference_date or date.today(), "reuse_snapshot": False}
-        if products is not None:
-            options["products"] = tuple(products)
-        payload = loader(**options)
-        if not payload.get("cells"):
-            raise ValueError("Empty alert matrix")
-        if decision_path is not None:
-            from src.shared_kernel.infrastructure.matrix_decisions import update_matrix_decisions
-
-            update_matrix_decisions(
-                decision_path,
-                (row["display_name"] for row in payload["rows"]), payload["products"],
-            )
-        target.write(payload)
-        counts = dict(Counter(cell["state"] for cell in payload["cells"].values()))
-        failures = [f"{row}|{product}" for (row, product), cell in payload["cells"].items()
-                    if cell["state"] == "error"]
-        status.update(status="partial" if failures else "success", counts=counts,
-                      failed_cells=failures, snapshot=str(target.path))
-        result = 1 if failures else 0
+        publication = warm_alert_matrix(
+            snapshot=target, reference_date=reference_date or date.today(), products=products,
+            loader=loader, decision_path=decision_path,
+        )
+        status.update(
+            status="partial" if publication.failed_cells else "success", counts=publication.counts,
+            failed_cells=publication.failed_cells, snapshot=str(target.path),
+        )
+        result = 1 if publication.failed_cells else 0
     except Exception as exc:
         # Do not persist driver messages, SQL or credentials in scheduler output.
         status.update(status="failed", error_type=type(exc).__name__)

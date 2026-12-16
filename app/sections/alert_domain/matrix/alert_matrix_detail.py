@@ -31,57 +31,25 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
-from app.components.alert_center import compute_lot_oos_records
-from src.shared_kernel.infrastructure.indicator_cache import (
-    build_indicator_product_cache_signature,
-    get_indicator_product_revision,
-)
 from app.manager.render_gate import RenderGate
 from app.sections.alert_domain.matrix.alert_matrix import MATRIX_SELECTION_STATE_KEY, PARTS_OK_MESSAGE
-from app.sections.alert_domain.matrix.alert_matrix_cache import (
-    MATRIX_CACHE_BASE_SIGNATURE,
-    YIELD_SNAPSHOT_SIGNATURE_BASE,
-    load_all_product_qtime_monitoring,
+from app.sections.alert_domain.matrix.alert_matrix_cache import load_all_product_qtime_monitoring
+from app.sections.alert_domain.matrix.detail_inputs import (
+    DetailLoader, _resolve_db_manager, _spc_detail_signature, _yield_detail_signature,
+    build_default_detail_loaders, load_detail,
 )
-from src.alert_domain.application.matrix.alert_matrix_service import (
-    CELL_STATE_ALERT,
-    CELL_STATE_ERROR,
-    CELL_STATE_NO_DATA,
-    CELL_STATE_OK,
-    build_alert_matrix_signature,
-)
-from app.sections.inline_domain.shared.alert_center import (
-    build_oos_alert_display,
-    filter_report_by_alert_keys,
-    render_oos_alert_center,
-)
-from src.inline_domain.core.shared.limit_alerts import (
-    build_limit_alerts,
-    previous_iso_week_range,
-)
-from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
-    load_alert_ledger,
+from app.sections.inline_domain.shared.alert_center import render_oos_alert_center
+from src.alert_domain.core.shared.results import (
+    CELL_STATE_ALERT, CELL_STATE_ERROR, CELL_STATE_NO_DATA, CELL_STATE_OK,
 )
 from src.shared_kernel.config import ConfigLoader
-from src.inline_domain.infrastructure.shared.resource_paths import scope_decoration_path
-
+from src.shared_kernel.infrastructure.indicator_cache import get_indicator_product_revision
 from app.sections.shared.published_alert_snapshots import (
     PUBLISHED_ALERT_ROWS, load_published_detail, published_alert_signature,
 )
 logger = logging.getLogger(__name__)
 
 MATRIX_DETAIL_CHART_KEY_PREFIX = "matrix_detail"
-
-# (prod_code, reference_date) -> 详情数据包（原生载荷）
-DetailLoader = Callable[[str, date], dict[str, Any]]
-
-
-def _resolve_db_manager(db_manager: Any) -> Any:
-    if db_manager is not None:
-        return db_manager
-    from src.shared_kernel.infrastructure.db_handler import DatabaseManager
-    return DatabaseManager()
-
 
 # ---------------------------------------------------------------------------
 # 缓存边界（ADR-0001：原生载荷进出）
@@ -118,455 +86,6 @@ def get_cached_matrix_detail(
     )
 
 
-# ---------------------------------------------------------------------------
-# 生产 loader 装配（仅在点击 🔴 后构建；全部复用各域既有缓存服务）
-# ---------------------------------------------------------------------------
-def _report_end_date() -> date:
-    """与各单产品报表页一致的时间窗终点（起点由各域 get_default_*_start_date 推导）。"""
-    from src.inline_domain.application.monitor.monitor_service import (
-        MonitorAnalysisService,
-    )
-
-    _, end_dt = MonitorAnalysisService.get_time_window()
-    return end_dt.date()
-
-
-def _load_oos_alerts_display(scope: str, prod_code: str, reference_date: date) -> pd.DataFrame:
-    """Report and matrix consume the same published selection and cache entry."""
-    from app.sections.shared.alert_results import read_alert_result
-    result = read_alert_result(f"{scope}_oos", prod_code, reference_date)
-    if result["state"] == "error":
-        raise ValueError("Saved alert result is unavailable")
-    return result["alerts"]
-
-
-def _load_spc_view(db_manager: Any, prod_code: str):
-    """SPC 报表 ViewModel（复用 SPC 页装配；payload 层 L2 缓存）。"""
-    from app.sections.inline_domain.spc.spc_dashboard import (
-        SPC_REPORT_CACHE_INDICATORS,
-        SPC_REPORT_CACHE_SIGNATURE,
-        get_default_spc_start_date,
-    )
-    from src.inline_domain.application.shared.decision_signature import (
-        get_scope_decision_signature,
-    )
-    from src.inline_domain.application.spc.dtos import SpcQueryConfig
-    from src.inline_domain.application.spc.spc_service import SpcReportService
-    from src.inline_domain.composition import build_spc_input_signature, build_spc_repository
-
-    end_date = _report_end_date()
-    start_date = get_default_spc_start_date(end_date)
-    query_config = SpcQueryConfig(
-        prod_code=prod_code,
-        start_date=start_date.strftime("%Y-%m-%d"),
-        end_date=end_date.strftime("%Y-%m-%d"),
-        data_type_filter="SPC",
-    )
-    product_signature = build_indicator_product_cache_signature(
-        SPC_REPORT_CACHE_SIGNATURE, prod_code, SPC_REPORT_CACHE_INDICATORS,
-    )
-    return SpcReportService.get_spc_report_data(
-        _data_port=build_spc_repository(db_manager, prod_code),
-        query_config_json=query_config.model_dump_json(),
-        snapshot_signature=f"{product_signature}:{build_spc_input_signature(prod_code)}",
-        period_sigma_source=ConfigLoader.get_spc_period_sigma_source(),
-        product_revision=product_signature,
-        decision_signature=get_scope_decision_signature("spc", prod_code),
-    )
-
-
-def _make_oos_loader(scope: str, db_manager: Any) -> DetailLoader:
-    """Inline OOS 四行（aoi_rs/aoi_tt/spc/ctq）的详情 loader：预警表 + 命中指标帧。"""
-
-    def load(prod_code: str, reference_date: date) -> dict[str, Any]:
-        alerts_df = _load_oos_alerts_display(scope, prod_code, reference_date)
-        active_db = _resolve_db_manager(db_manager)
-        end_date = _report_end_date()
-        frames: dict[str, pd.DataFrame] = {}
-
-        if scope == "spc":
-            from app.sections.inline_domain.spc.spc_dashboard import (
-                CPK_ALERT_KEY_COLUMN_MAP,
-            )
-
-            view = _load_spc_view(active_db, prod_code)
-            for name, frame in (
-                ("period_capability_df", view.period_capability_df),
-                ("sheet_features_df", view.sheet_features_df),
-                ("raw_measurements_df", view.raw_measurements_df),
-            ):
-                frames[name] = filter_report_by_alert_keys(
-                    frame, alerts_df, CPK_ALERT_KEY_COLUMN_MAP
-                )
-        elif scope == "ctq":
-            from app.sections.inline_domain.ctq.ctq_dashboard import (
-                CTQ_OOS_ALERT_KEY_COLUMN_MAP,
-                get_default_ctq_start_date,
-            )
-            from src.inline_domain.application.ctq.ctq_service import CtqReportService
-            from src.inline_domain.application.shared.decision_signature import (
-                get_scope_decision_signature,
-            )
-            from src.inline_domain.application.spc.dtos import SpcQueryConfig
-            from src.inline_domain.composition import build_ctq_repository
-
-            start_date = get_default_ctq_start_date(end_date)
-            query_config = SpcQueryConfig(
-                prod_code=prod_code,
-                start_date=start_date.strftime("%Y-%m-%d"),
-                end_date=end_date.strftime("%Y-%m-%d"),
-                data_type_filter="CTQ",
-            )
-            view = CtqReportService.get_ctq_report_data(
-                _data_port=build_ctq_repository(active_db, prod_code),
-                query_config_json=query_config.model_dump_json(),
-                snapshot_signature=build_indicator_product_cache_signature(
-                    MATRIX_CACHE_BASE_SIGNATURE, prod_code, ("ctq_oos",)
-                ),
-                product_revision=get_indicator_product_revision("ctq_oos", prod_code),
-                decision_signature=get_scope_decision_signature("ctq", prod_code),
-            )
-            for name, frame in (
-                ("sheet_features_df", view.sheet_features_df),
-                ("raw_measurements_df", view.raw_measurements_df),
-            ):
-                frames[name] = filter_report_by_alert_keys(
-                    frame, alerts_df, CTQ_OOS_ALERT_KEY_COLUMN_MAP
-                )
-        elif scope == "aoi_tt":
-            from app.sections.inline_domain.aoi_tt.aoi_tt_dashboard import (
-                AOI_TT_ALERT_KEY_MAP,
-                get_default_aoi_tt_start_date,
-            )
-            from src.inline_domain.application.aoi_tt.aoi_tt_service import (
-                AoiTtReportService,
-            )
-            from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
-            from src.inline_domain.application.shared.decision_signature import (
-                get_scope_decision_signature,
-            )
-            from src.inline_domain.composition import build_aoi_tt_repository
-
-            start_date = get_default_aoi_tt_start_date(end_date)
-            query_config = AoiTtQueryConfig(
-                prod_code=prod_code,
-                start_date=start_date.strftime("%Y-%m-%d"),
-                end_date=end_date.strftime("%Y-%m-%d"),
-            )
-            view = AoiTtReportService.get_aoi_tt_report_data(
-                _data_port=build_aoi_tt_repository(active_db, prod_code),
-                query_config_json=query_config.model_dump_json(),
-                snapshot_signature=build_indicator_product_cache_signature(
-                    MATRIX_CACHE_BASE_SIGNATURE, prod_code, ("aoi_tt_oos",)
-                ),
-                product_revision=get_indicator_product_revision("aoi_tt_oos", prod_code),
-                decision_signature=get_scope_decision_signature("aoi_tt", prod_code),
-            )
-            frames["tt_details_df"] = filter_report_by_alert_keys(
-                view.tt_details_df, alerts_df, AOI_TT_ALERT_KEY_MAP
-            )
-            frames["indicators_df"] = filter_report_by_alert_keys(
-                view.indicators_df, alerts_df, AOI_TT_ALERT_KEY_MAP
-            )
-            frames["spec_df"] = view.spec_df
-        elif scope == "aoi_rs":
-            from app.sections.inline_domain.aoi_rs.aoi_rs_dashboard import (
-                AOI_RS_ALERT_KEY_MAP,
-                AOI_RS_ALERT_PASS_THROUGH_KEY_MAP,
-                get_default_aoi_rs_start_date,
-            )
-            from src.inline_domain.application.aoi_rs.aoi_rs_service import (
-                AoiRsReportService,
-            )
-            from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
-            from src.inline_domain.application.shared.decision_signature import (
-                get_scope_decision_signature,
-            )
-            from src.inline_domain.composition import build_aoi_rs_repository
-
-            start_date = get_default_aoi_rs_start_date(end_date)
-            query_config = AoiRsQueryConfig(
-                prod_code=prod_code,
-                start_date=start_date.strftime("%Y-%m-%d"),
-                end_date=end_date.strftime("%Y-%m-%d"),
-            )
-            view = AoiRsReportService.get_aoi_rs_report_data(
-                _data_port=build_aoi_rs_repository(active_db, prod_code),
-                query_config_json=query_config.model_dump_json(),
-                snapshot_signature=build_indicator_product_cache_signature(
-                    MATRIX_CACHE_BASE_SIGNATURE, prod_code, ("aoi_rs_oos",)
-                ),
-                product_revision=get_indicator_product_revision("aoi_rs_oos", prod_code),
-                decision_signature=get_scope_decision_signature("aoi_rs", prod_code),
-            )
-            frames["rs_details_df"] = filter_report_by_alert_keys(
-                view.rs_details_df, alerts_df, AOI_RS_ALERT_KEY_MAP
-            )
-            frames["pass_through_df"] = filter_report_by_alert_keys(
-                view.pass_through_df, alerts_df, AOI_RS_ALERT_PASS_THROUGH_KEY_MAP
-            )
-            frames["indicators_df"] = filter_report_by_alert_keys(
-                view.indicators_df, alerts_df, AOI_RS_ALERT_KEY_MAP
-            )
-            frames["lot_points_df"] = filter_report_by_alert_keys(
-                view.lot_points_df, alerts_df, AOI_RS_ALERT_KEY_MAP
-            )
-            frames["sheet_points_df"] = filter_report_by_alert_keys(
-                view.sheet_points_df, alerts_df, AOI_RS_ALERT_KEY_MAP
-            )
-            frames["spec_df"] = view.spec_df
-
-        return {
-            "kind": "oos",
-            "scope": scope,
-            "alerts_df": alerts_df,
-            "frames": frames,
-            "end_date": end_date.isoformat(),
-        }
-
-    return load
-
-
-def _make_spc_cpk_loader(db_manager: Any) -> DetailLoader:
-    return _make_spc_capability_loader(db_manager, metric="cpk")
-
-
-def _make_spc_capability_loader(db_manager: Any, *, metric: str) -> DetailLoader:
-    """保留台账预警判据，按命中指标加载 SPC 页面使用的三图数据。"""
-
-    def load(prod_code: str, reference_date: date) -> dict[str, Any]:
-        from app.sections.shared.alert_results import read_alert_result
-        saved = read_alert_result(f"spc_{metric}_trend", prod_code, reference_date)
-        if saved["state"] == "error":
-            raise ValueError("Saved capability alerts are unavailable")
-        alerts_df = saved["alerts"]
-        frames = {
-            name: pd.DataFrame()
-            for name in ("period_capability_df", "sheet_features_df", "raw_measurements_df")
-        }
-        if not alerts_df.empty:
-            from app.sections.inline_domain.spc.spc_dashboard import (
-                filter_spc_report_by_alerts,
-            )
-
-            view = _load_spc_view(_resolve_db_manager(db_manager), prod_code)
-            frames = {
-                name: filter_spc_report_by_alerts(getattr(view, name), alerts_df)
-                for name in frames
-            }
-        return {
-            "kind": f"spc_{metric}",
-            "alerts_df": alerts_df,
-            "frames": frames,
-            "end_date": _report_end_date().isoformat(),
-        }
-
-    return load
-
-
-def _spc_detail_signature(prod_code: str, cell_signature: str) -> str:
-    """三图数据跟踪 SPC 输入版本，独立于矩阵台账判据缓存。"""
-    from app.sections.inline_domain.spc.spc_dashboard import SPC_REPORT_CACHE_INDICATORS
-    from src.inline_domain.application.shared.decision_signature import (
-        get_scope_decision_signature,
-    )
-
-    return build_alert_matrix_signature(products=(prod_code,), components={
-        "cell": cell_signature,
-        "revision": build_indicator_product_cache_signature(
-            "spc_detail_indicator_charts_v1", prod_code,
-            SPC_REPORT_CACHE_INDICATORS,
-        ),
-        "decision": get_scope_decision_signature("spc", prod_code),
-        "end_date": _report_end_date().isoformat(),
-        "sigma_source": ConfigLoader.get_spc_period_sigma_source(),
-    })
-
-
-def _yield_detail_signature(prod_code: str, cell_signature: str) -> str:
-    """详情包含跨指标图像；其缓存独立跟踪完整输入，不扩大矩阵判据的依赖。"""
-    from yield_domain.application.yield_service import YieldAnalysisService
-
-    config = ConfigLoader.load_config(prod_code)
-    product_dir = ConfigLoader.get_domain_resource_dir("yield_domain") / prod_code
-    return build_alert_matrix_signature(products=(prod_code,), components={
-        "cell": cell_signature,
-        "inputs": YieldAnalysisService.build_cache_context(config, product_dir),
-        "revision": build_indicator_product_cache_signature(
-            "yield_detail_complete_v2", prod_code,
-            ("yield_trend_fluctuation", "yield_lot_oos", "yield_sheet_oos"),
-        ),
-    })
-
-
-def _make_yield_loader(db_manager: Any, mode: str) -> DetailLoader:
-    """yield 两行（lot 超规 / 趋势波动）：命中记录 + 出图所需全量数据（只读）。"""
-
-    def load(prod_code: str, reference_date: date) -> dict[str, Any]:
-        from yield_domain.application.alert_service import AlertService
-        from yield_domain.application.yield_service import YieldAnalysisService
-
-        config = ConfigLoader.load_config(prod_code)
-        product_dir = ConfigLoader.get_domain_resource_dir("yield_domain") / prod_code
-        snapshot_signature = build_indicator_product_cache_signature(
-            YIELD_SNAPSHOT_SIGNATURE_BASE, prod_code,
-            ("yield_trend_fluctuation",),
-        )
-        lot_signature = build_indicator_product_cache_signature(
-            YIELD_SNAPSHOT_SIGNATURE_BASE, prod_code, ("yield_lot_oos",),
-        )
-        sheet_signature = build_indicator_product_cache_signature(
-            YIELD_SNAPSHOT_SIGNATURE_BASE, prod_code, ("yield_sheet_oos",),
-        )
-        cache_context = YieldAnalysisService.build_cache_context(config, product_dir)
-        # read_only=True：矩阵详情只读消费，不触发良损修饰表回写（与矩阵一致）。
-        mwd_group_data = YieldAnalysisService.get_mwd_trend_data(
-            config, product_dir,
-            _db_manager=db_manager,
-            snapshot_signature=snapshot_signature,
-            read_only=True,
-            analysis_start_date=cache_context["analysis_start_date"],
-            analysis_end_date=cache_context["analysis_end_date"],
-            modifier_signature=cache_context["modifier_signature"],
-        ) if mode == "trend" else {}
-        mwd_code_data = YieldAnalysisService.get_code_level_trend_data(
-            config, product_dir,
-            _db_manager=db_manager,
-            snapshot_signature=snapshot_signature,
-            read_only=True,
-            analysis_start_date=cache_context["analysis_start_date"],
-            analysis_end_date=cache_context["analysis_end_date"],
-            modifier_signature=cache_context["modifier_signature"],
-        )
-        lot_data = YieldAnalysisService.get_lot_defect_rates(
-            config, product_dir,
-            _db_manager=db_manager,
-            snapshot_signature=lot_signature,
-            read_only=True,
-            **cache_context,
-        )
-        sheet_data = YieldAnalysisService.get_sheet_defect_rates(
-            config, product_dir,
-            _db_manager=db_manager,
-            snapshot_signature=sheet_signature,
-            read_only=True,
-            **cache_context,
-        )
-        mapping_data = YieldAnalysisService.get_mapping_data(
-            config,
-            _db_manager=db_manager,
-            snapshot_signature=snapshot_signature,
-            product_dir=product_dir,
-            read_only=True,
-            analysis_start_date=cache_context["analysis_start_date"],
-            analysis_end_date=cache_context["analysis_end_date"],
-            modifier_signature=cache_context["modifier_signature"],
-        )
-        warning_lines = YieldAnalysisService.load_static_warning_lines(
-            config,
-            product_dir,
-            lot_signature,
-            warning_signature=cache_context["warning_signature"],
-        )
-
-        from app.sections.shared.alert_results import read_alert_result
-        row_key = "yield_lot_oos" if mode == "lot" else "yield_trend_fluctuation"
-        saved = read_alert_result(row_key, prod_code, reference_date)
-        if saved["state"] == "error":
-            raise ValueError("Saved Yield alerts are unavailable")
-        records = saved["records"].to_dict("records")
-
-        return {
-            "kind": "yield",
-            "yield_mode": mode,
-            "records": records,
-            "mwd_code_data": mwd_code_data or {},
-            "lot_data": lot_data or {},
-            "sheet_data": sheet_data or {},
-            "mapping_data": mapping_data,
-            "warning_lines": warning_lines or {},
-            "hotspot_scripts": config.processing.get("mapping_hotspot_script", []),
-            "mapping_layout": config.processing.get("mapping_layout"),
-            "product_code": prod_code,
-        }
-
-    return load
-
-
-def _make_qtime_loader(db_manager: Any) -> DetailLoader:
-    """Q-Time detail is a read-only view of the same published alert result."""
-    def load(prod_code: str, reference_date: date) -> dict[str, Any]:
-        from app.sections.shared.alert_results import read_alert_result
-        result = read_alert_result("qtime_sheet_oos", prod_code, reference_date)
-        if result["state"] == "error":
-            raise ValueError("Saved Q-Time alerts are unavailable")
-        return {"kind": "qtime", "alerts_df": result["records"],
-                "details_df": pd.DataFrame(), "total_lots": result.get("metadata", {}).get("total_lots", 0),
-                "reference_date": str(reference_date)}
-    return load
-
-
-def _saved_detail_loader(row_key: str, chart_loader: DetailLoader) -> DetailLoader:
-    def load(product: str, reference_date: date) -> dict[str, Any]:
-        from app.sections.shared.alert_results import INLINE_OOS_ROWS, read_alert_result
-        result = read_alert_result(row_key, product, reference_date)
-        if result["state"] == "error":
-            raise ValueError("Saved alert result is unavailable")
-        if row_key in INLINE_OOS_ROWS:
-            bundle = {"kind": "oos", "scope": row_key.removesuffix("_oos"),
-                      "alerts_df": result["alerts"], "frames": {
-                          name: pd.DataFrame() for name in (
-                              "period_capability_df", "sheet_features_df", "raw_measurements_df",
-                              "tt_details_df", "rs_details_df", "pass_through_df", "spec_df",
-                              "indicators_df", "lot_points_df", "sheet_points_df")},
-                      "end_date": str(reference_date)}
-        elif row_key in ("spc_cpk_trend", "spc_cpm_trend"):
-            bundle = {"kind": row_key.removesuffix("_trend"), "alerts_df": result["alerts"],
-                      "frames": {name: pd.DataFrame() for name in (
-                          "period_capability_df", "sheet_features_df", "raw_measurements_df")},
-                      "end_date": str(reference_date)}
-        elif row_key.startswith("yield_"):
-            bundle = {"kind": "yield", "yield_mode": "lot" if row_key == "yield_lot_oos" else "trend",
-                      "records": result["records"].to_dict("records"), "mwd_code_data": {}, "lot_data": {},
-                      "sheet_data": {}, "mapping_data": None, "warning_lines": {},
-                      "hotspot_scripts": [], "mapping_layout": None, "product_code": product}
-        else:
-            return chart_loader(product, reference_date)
-        if result["state"] == "alert":
-            try:
-                bundle.update(chart_loader(product, reference_date))
-            except Exception:
-                logger.exception("Optional alert charts unavailable: %s/%s", row_key, product)
-                bundle["chart_unavailable"] = True
-        # The saved result remains authoritative even if a chart service republishes.
-        if row_key.startswith("yield_"):
-            bundle["records"] = result["records"].to_dict("records")
-        else:
-            bundle["alerts_df"] = result["alerts"]
-        return bundle
-    return load
-
-
-def build_default_detail_loaders(db_manager: Any = None) -> dict[str, DetailLoader]:
-    """Shared saved alert display with independent optional chart acquisition."""
-    charts = {
-        "aoi_rs_oos": _make_oos_loader("aoi_rs", db_manager),
-        "aoi_tt_oos": _make_oos_loader("aoi_tt", db_manager),
-        "spc_oos": _make_oos_loader("spc", db_manager),
-        "spc_cpk_trend": _make_spc_cpk_loader(db_manager),
-        "spc_cpm_trend": _make_spc_capability_loader(db_manager, metric="cpm"),
-        "ctq_oos": _make_oos_loader("ctq", db_manager),
-        "yield_lot_oos": _make_yield_loader(db_manager, "lot"),
-        "yield_trend_fluctuation": _make_yield_loader(db_manager, "trend"),
-        "qtime_sheet_oos": _make_qtime_loader(db_manager),
-    }
-    return {**{key: _saved_detail_loader(key, loader) for key, loader in charts.items()},
-            **{key: partial(load_published_detail, key) for key in PUBLISHED_ALERT_ROWS}}
-
-
-# ---------------------------------------------------------------------------
-# 渲染（图像走各域既有管线；chart key 统一 matrix_detail 前缀）
-# ---------------------------------------------------------------------------
 def _detail_charts_signature(
     row_key: str,
     prod_code: str,
@@ -954,8 +473,7 @@ def render_alert_matrix_detail(
 
     week = payload.get("reference_week", {})
     week_label = week.get("label", "")
-    # 矩阵 reference_date 归一为本周一，即 reference_week["end"]。
-    reference_date = date.fromisoformat(payload.get("reference_date", week["end"]))
+    reference_date = date.fromisoformat(payload.get("reference_date") or week["end"])
     memo_base = f"{cell.get('cache_signature', '')}|{cell.get('computed_at', '')}"
 
     with st.container(border=True):
@@ -1003,12 +521,19 @@ def render_alert_matrix_detail(
             memo_base += alert_result_signature(row_key, prod_code, reference_date)
             if row_key in PUBLISHED_ALERT_ROWS:
                 memo_base += published_alert_signature(row_key, prod_code, reference_date)
-            if row_key.startswith("yield_"):
-                memo_base = _yield_detail_signature(prod_code, memo_base)
-            elif row_key in ("spc_cpk_trend", "spc_cpm_trend", "spc_oos"):
-                memo_base = _spc_detail_signature(prod_code, memo_base)
-            elif row_key == "qtime_sheet_oos":
-                memo_base = f"{memo_base}|qtime-indicator-charts-v1"
+            try:
+                if row_key.startswith("yield_"):
+                    memo_base = _yield_detail_signature(prod_code, memo_base)
+                elif row_key in ("spc_cpk_trend", "spc_cpm_trend", "spc_oos"):
+                    memo_base = _spc_detail_signature(prod_code, memo_base)
+                elif row_key == "qtime_sheet_oos":
+                    memo_base = f"{memo_base}|qtime-indicator-charts-v1"
+            except Exception as exc:
+                # Never drop a saved alert table because its optional chart version is unavailable.
+                logger.warning("Chart version unavailable row=%s type=%s", row_key, type(exc).__name__)
+                if loaders is None:
+                    loader = partial(load_detail, row_key, charts=False)
+                memo_base += "|without-charts"
             bundle = get_cached_matrix_detail(
                 detail_key=str(detail_key),
                 reference_date=reference_date,
@@ -1016,7 +541,7 @@ def render_alert_matrix_detail(
                 _loader=lambda: loader(prod_code, reference_date),
             )
         except Exception as exc:  # noqa: BLE001 - 详情级降级，不影响矩阵本体
-            logger.exception("[alert-matrix] 详情加载失败 %s: %s", detail_key, exc)
+            logger.warning("Matrix detail unavailable key=%s type=%s", detail_key, type(exc).__name__)
             st.error("预警详情加载失败，请稍后重试。")
             return
 
@@ -1025,6 +550,6 @@ def render_alert_matrix_detail(
             row_key=row_key,
             prod_code=prod_code,
             week_label=week_label,
-            step_desc_map=step_desc_map,
+            step_desc_map=step_desc_map if step_desc_map is not None else bundle.get("step_desc_map"),
             memo_base=memo_base,
         )

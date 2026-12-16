@@ -8,7 +8,7 @@
 增量回刷配置更新：2026-09-22。Yield、Inline 共享测量、AOI_RS 与 Q-Time
 统一读取 `application.incremental_refresh_days`，默认 7 天。
 
-各运维入口的用途、命令参数和写入范围见 [项目工具脚本说明](../../../domain/shared_kernel/shared/overview-project-tools.md)。
+各运维入口的用途、命令参数和写入范围见 [项目工具脚本说明](../../domain/shared_kernel/overview-project-tools.md)。
 
 ## 1. 刷新由什么触发
 
@@ -21,7 +21,7 @@
 | 页头“刷新数据” | 通过 application/composition 按 `application.manual_refresh_days` 回刷近期数据，默认 14 天；快照缺失时建立覆盖，缺口优先补齐 |
 | Q-Time CLI | `tools/refresh_qtime_snapshots.py` 顺序刷新 ARRAY、OLED、TP；默认增量，`--full` 全窗口重取 |
 | Q-Time 计划任务注册脚本 | `tools/register_qtime_snapshot_task.ps1` 默认每天 07:00 调用上述 CLI；可通过 `-At` 调整 |
-| 预警矩阵预计算 | `tools/warm_alert_matrix.py` 计算矩阵并发布状态 JSON；`register_alert_matrix_task.ps1` 默认每天 09:02，安排在 09:00 服务重启后；固定时间触发，调用现有读取链路，不强刷所有原始快照 |
+| 预警矩阵预计算 | [巡检](../../domain/api/inspection/architecture-automatic-inspection.md)生产完成后由 `api.inspection.matrix_warmup` 调用预警域，读取已发布结果并写入状态 JSON。原独立预热计划已退役 |
 | Inline 重建工具 | `tools/refresh_inline_snapshots.py` 是停写后的原始快照重建工具；默认只列计划，`--apply --writers-stopped` 才删除识别出的原始快照并重建，不是日常增量调度器 |
 | 项目重启脚本 | `run_hidden.vbs` 调用 `start_streamlit.bat`。批处理先调用 `start_api.cmd --no-pause`，再运行 `tools/restart_streamlit.ps1` |
 
@@ -34,7 +34,7 @@
 是否执行成功，须在部署机器的任务计划程序核实，不能由仓库中存在脚本推断。
 
 矩阵后台任务产出的是跨进程状态快照，不是 Streamlit 内存缓存，也不是所有领域
-原始事实的完整副本。详情见[矩阵定时预计算](../../../domain/inline_domain/monitor/architecture-alert-dashboard.md)。
+原始事实的完整副本。详情见[矩阵定时预计算](../../domain/alert_domain/matrix/architecture-alert-dashboard.md)。
 
 ### 1.1 Streamlit 定时重启与内存缓存
 
@@ -42,7 +42,7 @@
 将 BAT/PowerShell 的退出码传回任务计划：健康检查成功为 `0`，失败为非零。
 它不等待整个 Streamlit 服务生命周期，因此成功启动后任务可以结束，服务继续运行。
 
-[重启脚本](../../../../tools/restart_streamlit.ps1) 默认操作 8503 端口，流程如下：
+[重启脚本](../../../tools/restart_streamlit.ps1) 默认操作 8503 端口，流程如下：
 
 1. 获取跨进程重启锁，检查项目 `.venv`、入口文件及 Streamlit 是否可用。
 2. 用 Streamlit 启动参数、项目入口/虚拟环境路径和精确端口识别旧进程，兼容原有
@@ -92,7 +92,7 @@ VBS 等待 `start_streamlit.bat` 依次执行 API 和 Streamlit 的重启及就�
 
 ## 2. 三种时间与两类缓存
 
-当前 [global.yaml](../../../../config/global.yaml) 的相关配置为：
+当前 [global.yaml](../../../config/global.yaml) 的相关配置为：
 
 ```yaml
 application:
@@ -114,9 +114,9 @@ report_cutoff:
 | 原始事实快照 | 各模块源数据及覆盖元数据 | 保存源时间和完整查询范围，不按中午截断 |
 | 派生缓存/状态快照 | 报表计算结果、应用缓存、矩阵状态 JSON | 截止策略与日期参与相关签名，避免复用旧时限的结果 |
 
-共用逻辑见 [ConfigLoader](../../../../src/shared_kernel/config.py)、
-[DataForwardPolicy](../../../../src/shared_kernel/data_forward.py)、
-[ReportCutoffPolicy](../../../../src/shared_kernel/report_cutoff.py)。
+共用逻辑见 [ConfigLoader](../../../src/shared_kernel/config.py)、
+[DataForwardPolicy](../../../src/shared_kernel/data_forward.py)、
+[ReportCutoffPolicy](../../../src/shared_kernel/report_cutoff.py)。
 
 `application.incremental_refresh_days` 为正整数，缺省时使用 7；配置非法时拒绝使用。
 它表示从各模块原有增量截止点向前减去的天数，再查询至本次请求末日；不是从
@@ -139,7 +139,7 @@ report_cutoff:
 原始快照不删除下午记录；跨日后，昨日成为历史，下午记录可以重新进入报表。
 系统不会凭空补出尚未从源系统取得的数据。
 
-完整时间链路及各字段口径见[报表日期前推数据链路](../../../domain/shared_kernel/shared/data-flow-report-date-forward.md)。
+完整时间链路及各字段口径见[报表日期前推数据链路](../../domain/shared_kernel/data-flow-report-date-forward.md)。
 
 ## 3. 各模块总览
 
@@ -158,9 +158,9 @@ report_cutoff:
 
 ## 4. Yield：增量、精确入库时刻和旧快照
 
-实现：[PanelRepository](../../../../src/yield_domain/infrastructure/repositories/yield_repository.py)、
-[SQL loader](../../../../src/yield_domain/infrastructure/data_loader.py)、
-[YieldAnalysisService](../../../../src/yield_domain/application/yield_service.py)。
+实现：[PanelRepository](../../../src/yield_domain/infrastructure/repositories/yield_repository.py)、
+[SQL loader](../../../src/yield_domain/infrastructure/data_loader.py)、
+[YieldAnalysisService](../../../src/yield_domain/application/yield_service.py)。
 
 ### 4.1 时间窗口与增量合并
 
@@ -229,16 +229,16 @@ Inline 的成组临时文件发布机制。
 
 ## 5. Inline 共享测量及 AOI_RS
 
-实现：[共享测量仓储](../../../../src/inline_domain/infrastructure/shared/measurement_snapshot_repository.py)、
-[增量与发布公共逻辑](../../../../src/inline_domain/infrastructure/shared/rolling_snapshot.py)、
-[AOI_RS 仓储](../../../../src/inline_domain/infrastructure/aoi_rs/snapshot_repository.py)。
+实现：[共享测量仓储](../../../src/inline_domain/infrastructure/shared/measurement_snapshot_repository.py)、
+[增量与发布公共逻辑](../../../src/inline_domain/infrastructure/shared/rolling_snapshot.py)、
+[AOI_RS 仓储](../../../src/inline_domain/infrastructure/aoi_rs/snapshot_repository.py)。
 
 原始快照从请求结束日第三个前序自然月的月初开始。此原始宽窗口独立于日期前推；
 仓储读出后才平移、截断，再由相应报表链路筛选显示窗口。SPC、CTQ、AOI_TT 和
 Monitor 共享每产品的测量源快照，不各自保存一套同源测量。
 
 共享测量支持产品固定历史保留起点，实际窗口取默认起点与配置日期的较早者；
-配置与适用边界见 [Inline 快照保留规则](../../../domain/inline_domain/shared/architecture-inline-infrastructure.md#21-共享测量快照保留起点)。
+配置与适用边界见 [Inline 快照保留规则](../../domain/inline_domain/shared/architecture-inline-infrastructure.md#21-共享测量快照保留起点)。
 下文“当前原始窗口起点”对这些产品指扩展后的起点；AOI_RS 继续使用默认滚动窗口。
 
 快照元数据含策略版本、`covered_from`、`covered_through`、`refreshed_at` 及
@@ -278,9 +278,9 @@ Monitor 共享每产品的测量源快照，不各自保存一套同源测量。
 
 ## 6. Q-Time
 
-实现：[QTimeRepository](../../../../src/indicator_domain/infrastructure/qtime/repository.py)、
-[QTimeSnapshotStore](../../../../src/indicator_domain/infrastructure/qtime/snapshot_store.py)、
-[刷新 CLI](../../../../tools/refresh_qtime_snapshots.py)。
+实现：[QTimeRepository](../../../src/indicator_domain/infrastructure/qtime/repository.py)、
+[QTimeSnapshotStore](../../../src/indicator_domain/infrastructure/qtime/snapshot_store.py)、
+[刷新 CLI](../../../tools/refresh_qtime_snapshots.py)。
 
 `data/indicator_domain/qtime/qtime_source_<shop>.parquet` 每厂别一份，原始查询不按
 页面产品/路径拆文件。默认显示窗口为上一自然月月初到报表日次日零点，反算为
@@ -333,16 +333,16 @@ Monitor 共享每产品的测量源快照，不各自保存一套同源测量。
 | 规格、修饰、人工历史台账 | 依各自文件读取、签名、写入与业务维护规则处理；不作为可随意重建的原始事实快照，不按其文件更新时间执行中午事实截断 |
 | IQC | 读取本地示例 JSON，inspection 按检验时间截断；lifetime 的批次只提供日期时，不能推断其日内时刻 |
 
-代码入口：[IJP](../../../../src/indicator_domain/infrastructure/ijp/repository.py)、
-[Particle Size](../../../../src/inline_domain/infrastructure/aoi_tt/particle_size_loader.py)、
-[报废数据](../../../../src/inline_domain/infrastructure/monitor/scrap_repository.py)、
-[IQC](../../../../src/iqc_domain/infrastructure/demo_repository.py)。
+代码入口：[IJP](../../../src/indicator_domain/infrastructure/ijp/repository.py)、
+[Particle Size](../../../src/inline_domain/infrastructure/aoi_tt/particle_size_loader.py)、
+[报废数据](../../../src/inline_domain/infrastructure/monitor/scrap_repository.py)、
+[IQC](../../../src/iqc_domain/infrastructure/demo_repository.py)。
 
 ## 8. Equipment：当前状态快照
 
-实现：[data_loader](../../../../src/equipment_domain/infrastructure/data_loader.py)、
-[仿造快照更新器](../../../../src/equipment_domain/infrastructure/fake_data_updater.py)、
-[配置](../../../../config/domain/equipment_domain.yaml)。
+实现：[data_loader](../../../src/equipment_domain/infrastructure/data_loader.py)、
+[仿造快照更新器](../../../src/equipment_domain/infrastructure/fake_data_updater.py)、
+[配置](../../../config/domain/equipment_domain.yaml)。
 
 真实测量按规格签名定位快照。TTL 内复用；过期或全量强刷时重查配置回溯窗口，
 当前 `lookback_days=90`。页头回刷在已有覆盖内按全局人工刷新天数替换尾部，
@@ -387,11 +387,11 @@ Monitor 共享每产品的测量源快照，不各自保存一套同源测量。
 
 有关最新日、历史日期、前推与原始快照保留的定点验证：
 
-- [统一截止策略测试](../../../../tests/unit/test_report_cutoff.py)
-- [跨仓储截止与旧快照测试](../../../../tests/unit/test_repository_report_cutoff.py)
-- [Inline 覆盖与增量替换测试](../../../../tests/unit/inline_domain/infrastructure/measurement/test_rolling_incremental.py)
-- [AOI_RS 双快照测试](../../../../tests/unit/inline_domain/infrastructure/aoi_rs/test_rs_rolling_incremental.py)
-- [Q-Time 仓储测试](../../../../tests/unit/indicator_domain/infrastructure/qtime/test_repository.py)
+- [统一截止策略测试](../../../tests/unit/test_report_cutoff.py)
+- [跨仓储截止与旧快照测试](../../../tests/unit/test_repository_report_cutoff.py)
+- [Inline 覆盖与增量替换测试](../../../tests/unit/inline_domain/infrastructure/measurement/test_rolling_incremental.py)
+- [AOI_RS 双快照测试](../../../tests/unit/inline_domain/infrastructure/aoi_rs/test_rs_rolling_incremental.py)
+- [Q-Time 仓储测试](../../../tests/unit/indicator_domain/infrastructure/qtime/test_repository.py)
 
 以上是可复现的代码验证入口，不替代部署机器上的任务执行状态或源数据完整性核查。
 以后修改窗口、快照版本、合并方式、全量入口或时间策略时，同步更新本文相应模块，

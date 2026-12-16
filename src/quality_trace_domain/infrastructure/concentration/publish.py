@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from src.indicator_domain.application.qtime.service import get_station_report_start
-from src.inline_domain.application.spc.spc_service import exclude_cpm_cpk_parameters
+from src.inline_domain.core.spc.spc_calculator import exclude_cpm_cpk_parameters
 from src.quality_trace_domain.infrastructure.concentration.store import ConcentrationStore
 from src.shared_kernel.config import ConfigLoader
 

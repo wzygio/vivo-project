@@ -8,6 +8,8 @@ from src.inline_domain.core.spc.spc_calculator import calculate_cpk
 from src.shared_kernel.core.capability_facts import CPK_DETAIL_COLUMNS
 from src.shared_kernel.core.report_periods import current_period_windows
 
+__all__ = ["CPK_THRESHOLD", "CPK_DETAIL_COLUMNS", "build_current_cpk_detail"]
+
 PERIOD_NAMES = {"年度": "year", "季度": "quarter", "月度": "month", "周度": "week"}
 
 

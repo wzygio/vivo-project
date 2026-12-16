@@ -6,9 +6,9 @@ from typing import Mapping
 from collections.abc import Callable
 
 import pandas as pd
-import streamlit as st
 
 from src.shared_kernel.config import ConfigLoader
+from src.shared_kernel.infrastructure.alert_input_cache import cached_workbook
 from src.shared_kernel.infrastructure.file_lock import publication_lock
 from src.shared_kernel.utils import excel_tools
 from src.shared_kernel.utils.excel_tools import replace_workbook_sheets
@@ -25,7 +25,7 @@ from src.shared_kernel.core.decoration_revision import (
 WorkbookReader = Callable[[str, int, int], dict[str, pd.DataFrame]]
 
 
-@st.cache_data(show_spinner=False, max_entries=32, ttl=ConfigLoader.get_cache_ttl_seconds())
+@cached_workbook(max_entries=32, ttl=ConfigLoader.get_cache_ttl_seconds())
 def read_yield_alert_workbook(path: str, mtime_ns: int, size: int) -> dict[str, pd.DataFrame]:
     try:
         return pd.read_excel(path, sheet_name=None, engine="openpyxl", dtype=object)

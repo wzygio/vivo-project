@@ -424,12 +424,13 @@ def test_refresh_data_without_scope_or_functions_clears_data_and_resource_cache(
         session_state={SessionManager.KEY_PRODUCT: "M626"},
         events=events,
     )
+    monkeypatch.setattr(page_header, "clear_alert_input_caches", lambda: events.append("alert_inputs"))
     st_stub.cache_data.clear = lambda: events.append("cache_data")
     st_stub.cache_resource.clear = lambda: events.append("cache_resource")
 
     refresh_callback()
 
-    assert events == ["snapshot", "cache_data", "cache_resource", "reload", ("config", "M626")]
+    assert events == ["snapshot", "alert_inputs", "cache_data", "cache_resource", "reload", ("config", "M626")]
 
 
 @pytest.mark.parametrize("button", ["refresh", "clear"])

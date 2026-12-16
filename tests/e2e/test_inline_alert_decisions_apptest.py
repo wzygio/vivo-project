@@ -42,7 +42,8 @@ def test_sheet_decisions_survive_reinspection_and_manual_edits(tmp_path, scope, 
         admin.update("M", changes.assign(flag="Delete"), revision=original)
     # An edit made directly in Excel takes effect before the next report refresh.
     if scope.startswith("aoi_"):
-        assert pd.ExcelFile(path).sheet_names == ["M"]
+        with pd.ExcelFile(path) as workbook:
+            assert workbook.sheet_names == ["M"]
         assert replace_workbook_sheets(path, {"M": source.assign(flag="Delete")}).written
     else:
         assert replace_workbook_sheets(path, {"M__flags": changes.assign(flag="Delete")}).written

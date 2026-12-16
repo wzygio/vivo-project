@@ -73,7 +73,8 @@ class PublicEventQuery:
                     continue
                 normalized = {**normalized, 'entity_id': members}
             public.append({
+                **normalized,
                 "sub_domain": query.sub_domain, "product": query.product, "event_type": query.event_type,
-                **normalized, **enriched,
+                "factory": enriched["factory"], "step_id": enriched["step_id"], "layer": enriched["layer"],
             })
         return public

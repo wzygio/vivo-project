@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Iterable
 from datetime import date, timedelta
 
 import numpy as np
@@ -15,6 +16,23 @@ PERIOD_SIGMA_SOURCE_OPTIONS = {
     PERIOD_SIGMA_SOURCE_SHEET_MEAN,
     PERIOD_SIGMA_SOURCE_POINT_VALUE,
 }
+
+
+def exclude_cpm_cpk_parameters(
+    dataframe: pd.DataFrame,
+    exempt_param_name_contains: Iterable[str],
+) -> pd.DataFrame:
+    """Exclude business-rule parameters from CPM/CPK inputs without affecting chart data."""
+    if dataframe.empty or "param_name" not in dataframe.columns:
+        return dataframe.copy()
+
+    parameter_names = dataframe["param_name"].astype(str)
+    is_excluded_parameter = pd.Series(False, index=dataframe.index)
+    for configured_value in exempt_param_name_contains:
+        token = str(configured_value).strip()
+        if token:
+            is_excluded_parameter |= parameter_names.str.contains(token, case=False, regex=False)
+    return dataframe.loc[~is_excluded_parameter].copy()
 
 
 def has_valid_capability_inputs(

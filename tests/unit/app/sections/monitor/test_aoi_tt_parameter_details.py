@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from app.sections.alert_domain.matrix import alert_matrix_detail
+from app.sections.alert_domain.matrix import detail_inputs
 from app.sections.shared import alert_results
 from src.inline_domain.infrastructure.monitor import excel_alarm_store
 from src.inline_domain.infrastructure.shared import resource_paths
@@ -40,9 +40,9 @@ def test_matrix_tt_details_follow_workbook_station_classification(monkeypatch, t
     monkeypatch.setattr(ConfigLoader, "get_inline_data_exclusion", lambda: None)
     monkeypatch.setattr(pd, "read_excel", tracked_read)
 
-    result = alert_matrix_detail._load_oos_alerts_display(
-        "aoi_tt", "M678", date(2026, 8, 25),
-    )
+    result = detail_inputs.load_detail(
+        "aoi_tt_oos", "M678", date(2026, 8, 25), charts=False,
+    )["alerts_df"]
 
     assert set(result["TT名称"]) == expected
     assert len(result) == len(expected)

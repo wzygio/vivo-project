@@ -397,7 +397,7 @@ SPC 页面单片预警使用 `config/domain/inline_domain/spc.yaml` 的
 不自动修饰不代表必须预警，预警过滤也不改写修饰决策、点位、Sheet 特征或常规查询结果。
 全部预警被过滤时沿用无预警展示。
 
-2026-10-27起，CPK、CPM与单片预警统一通过 `app/sections/shared/alert_results.py::read_alert_result` 消费已保存Excel，和自动预警看板使用相同的读取、规则注入与展示缓存。页面不再用ViewModel内存异常明细代替已发布记录。报表初始化、决策读取、计算失败或结果为空时仍调用独立保存结果展示；三个预警分别隔离，图像失败也不阻断后续预警。完整边界见 [发布结果展示设计](../../../design/inline_domain/shared/architecture-published-alert-display.md)。
+2026-10-27起，CPK、CPM与单片预警统一通过 `app/sections/shared/alert_results.py::read_alert_result` 消费已保存Excel，和自动预警看板使用相同的读取、规则注入与展示缓存。页面不再用ViewModel内存异常明细代替已发布记录。报表初始化、决策读取、计算失败或结果为空时仍调用独立保存结果展示；三个预警分别隔离，图像失败也不阻断后续预警。完整边界见 [发布结果展示设计](../../../design/shared_kernel/architecture-published-alert-display.md)。
 
 CPK 和 CPM 分别读取，不能用其中一项的记录替代另一项。能力区有预警时显示数量与明细；成功读取但无预警时根据能力表是否为空选择无预警提示或无能力数据提示。日度能力为空不会产生能力预警。预警明细读取失败时显示不可用，不降级为“无预警”。
 
@@ -493,7 +493,7 @@ By 过货时间图的标签仅显示日期，不显示小时；点线模式的�
 | app | 5.4 | [alert_results.py](../../../../app/sections/shared/alert_results.py)、[alert_center.py](../../../../app/sections/inline_domain/shared/alert_center.py)、[limit_alerts.py](../../../../src/inline_domain/core/shared/limit_alerts.py) |
 | app | 5.7～5.8 | [sheet_charts.py](../../../../app/charts/inline_domain/sheet_charts.py)、[sheet_axis.py](../../../../app/charts/inline_domain/sheet_axis.py)、[chart_type.py](../../../../app/charts/inline_domain/chart_type.py)、[constants.py](../../../../app/charts/inline_domain/constants.py) |
 | app | 5.9 | [spec_lines.py](../../../../app/charts/inline_domain/spec_lines.py) |
-| app | 5.10 | [render_gate.py](../../../../app/manager/render_gate.py)、[indicator_cache.py](../../../../app/components/indicator_cache.py)、[spc_console.py](../../../../app/sections/inline_domain/spc/spc_console.py)、[spc_export.py](../../../../app/sections/inline_domain/spc/spc_export.py)、[point_download.py](../../../../app/sections/inline_domain/spc/point_download.py) |
+| app | 5.10 | [render_gate.py](../../../../app/manager/render_gate.py)、[indicator_cache.py](../../../../src/shared_kernel/infrastructure/indicator_cache.py)、[spc_console.py](../../../../app/sections/inline_domain/spc/spc_console.py)、[spc_export.py](../../../../app/sections/inline_domain/spc/spc_export.py)、[point_download.py](../../../../app/sections/inline_domain/spc/point_download.py) |
 
 前端参考分析：[spc-monitor-page-logic-analysis.md](data-flow-spc.md)。该文状态日期早于本次核验，用于定位历史设计线索，当前行为以上述实现依据为准。
 
@@ -505,4 +505,4 @@ By 过货时间图的标签仅显示日期，不显示小时；点线模式的�
 
 此入口不调用底层 SPC 测量分析、不回写台账，因此不会提供原始点位分布或控制图。
 详情数据随原有台账签名失效，新增图像使用独立图表 key；实现位于
-`app/sections/inline_domain/monitor/alert_matrix_detail.py` 与 `app/charts/inline_domain/cpk_ledger_chart.py`。
+`app/sections/alert_domain/matrix/alert_matrix_detail.py` 与 `app/charts/inline_domain/cpk_ledger_chart.py`。

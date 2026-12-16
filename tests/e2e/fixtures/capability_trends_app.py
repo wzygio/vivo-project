@@ -57,6 +57,15 @@ class Service:
                     "M11": [12, 12, 0, "100%"],
                 })
                 continue
+            if product == "Z622" and st.session_state.fixture_scenario == "normal":
+                product_summaries[product] = pd.DataFrame({
+                    "指标": frame["指标"], "Y26": [896, 879, 17, "98.10%"],
+                    "M8": [410, 409, 1, "99.76%"], "M9": [407, 399, 8, "98.03%"],
+                    "M10": [78, 70, 8, "89.74%"], "M11": [1, 1, 0, "100%"],
+                    "W44": [27, 26, 1, "96.30%"], "W45": [8, 7, 1, "87.50%"],
+                    "W46": [3, 2, 1, "66.67%"], "W47": [0, 0, 0, "100%"],
+                })
+                continue
             own = summary.copy(deep=True)
             for label in own.columns[1:]:
                 if st.session_state.fixture_scenario != "empty":
@@ -76,8 +85,8 @@ class Service:
 AppSetup.initialize_app = staticmethod(lambda: None)
 page_header.render_page_header = lambda **kwargs: st.title(kwargs["title"])
 DatabaseManager.__init__ = forbid_db
-ConfigLoader.get_enabled_products = staticmethod(lambda: ["M626", "M678", "Z571"])
-SessionManager.AVAILABLE_PRODUCTS = ["M626", "M678", "Z571"]
+ConfigLoader.get_enabled_products = staticmethod(lambda: ["M626", "M678", "Z571", "Z622"])
+SessionManager.AVAILABLE_PRODUCTS = ["M626", "M678", "Z571", "Z622"]
 alert_composition.build_cpk_monitor_service = lambda: Service("cpk")
 alert_composition.build_cpm_monitor_service = lambda: Service("cpm")
 composition.build_aoi_rs_monitor_service = lambda: SimpleNamespace(read_catalog=lambda *args: pd.DataFrame(columns=["step_id", "rs_code"]))

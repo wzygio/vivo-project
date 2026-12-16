@@ -41,7 +41,7 @@ SPC、AOI_TT、AOI_RS 和 Q-Time 同步从当次报表明细发布[选片集中�
 - `composition.py`及各`producers_*`：装配真实领域生产者并核验结果。
 - `yield_publication.py`、`qtime_publication.py`、`spc_publication.py`：迁入的单域维护入口。
 - `legacy_publication.py`：原Yield/IJP选择性巡检兼容逻辑。
-- `matrix_warmup.py`：领域生产完成后，读取发布结果并写入看板状态缓存。
+- `matrix_warmup.py` 在生产完成后调用[预警域发布用例](../../../../src/alert_domain/application/matrix/warmup.py)。与[矩阵页面](../../alert_domain/matrix/architecture-alert-dashboard.md)共用相同的发布结果选择、行定义和单元格签名，定时任务无需页面会话。
 - `__main__.py`：统一一次性命令，依次执行生产与看板预热。原`tools`脚本仅转交调用。
 
 生成日志位于 `output/logs/alert_inspection/`。每次一个独立JSON，`latest.json`为最新回执。

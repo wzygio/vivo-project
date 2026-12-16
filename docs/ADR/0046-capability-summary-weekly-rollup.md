@@ -1,14 +1,16 @@
 # 0046 — 独立 CPK/CPM 周度汇总及达标率趋势
 
+> 2026-12-15 更新。按 [ADR-0051](0051-alert-domain.md) 调整代码归属。汇总和存储归预警域，最终点位和能力判定归 Inline。统计口径以[当前规则](../../references/domain/alert_domain/capability/rules-cpk-summary-workbook.md)为准。
+
 日期：2026-11-17。状态：已采纳并实施；正式维护文件迁移、获准历史数据修复及真实后端核验已完成，证据见[执行记录](../dev_docs/generated/inline_domain/monitor/capability-summary-task0-task3-20261117.md)。
 
 ## 背景
 
-[Task0–Task3](../dev_docs/dev_spec/inline_domain/monitor/task-cpk_cpm_summary.md)要求把报警率、CPK、CPM 三种维护历史拆分为三个资源文件，按 SPC 现有计算逻辑重算指定历史周，并把能力看板改为总项目数与达标率趋势。原查询仅用维护分母扣减最新周预警，不向上更新月、季、年；其缺失周期补零、零分母0%及最新项目明细已不满足本次需求。
+[Task0–Task3](../dev_docs/dev_spec/inline_domain/monitor/feat-cpk_cpm_summary.md)要求把报警率、CPK、CPM 三种维护历史拆分为三个资源文件，按 SPC 现有计算逻辑重算指定历史周，并把能力看板改为总项目数与达标率趋势。原查询仅用维护分母扣减最新周预警，不向上更新月、季、年；其缺失周期补零、零分母0%及最新项目明细已不满足本次需求。
 
 ## 2026-12-15 变更
 
-下文保留原始决定。现行查询按产品保存周度参数，月内用项目并集去重，历史月份缺少明细时采用最大周估算。取消季度汇总，年度按月累加各项计数后计算达标率。仅计入仍符合预警条件的释放记录。具体判定、迁移和展示见[现行汇总规则](../../references/domain/inline_domain/monitor/rules-cpk-summary-workbook.md)。
+下文保留原始决定。现行查询按产品保存周度参数，月内用项目并集去重，历史月份缺少明细时采用最大周估算。取消季度汇总，年度按月累加各项计数后计算达标率。仅计入仍符合预警条件的释放记录。具体判定、迁移和展示见[现行汇总规则](../../references/domain/alert_domain/capability/rules-cpk-summary-workbook.md)。
 
 ## 决定
 
@@ -40,11 +42,11 @@
 
 ## 实现与验证路由
 
-- 业务规则与运维入口：[CPK/CPM 周度汇总规则](../../references/domain/inline_domain/monitor/rules-cpk-summary-workbook.md)。
-- 纯历史维护：[`capability_trend.py`](../../src/inline_domain/core/monitor/capability_trend.py)。
+- 业务规则与运维入口：[CPK/CPM 周度汇总规则](../../references/domain/alert_domain/capability/rules-cpk-summary-workbook.md)。
+- 纯历史维护：[`capability_trend.py`](../../src/alert_domain/core/capability/capability_trend.py)。
 - 离线分母：[`capability_snapshot_source.py`](../../src/inline_domain/infrastructure/monitor/capability_snapshot_source.py)；显式元数据捕获：[`refresh_capability_metadata.py`](../../tools/refresh_capability_metadata.py)。
-- 独立存储：[`capability_summary_store.py`](../../src/inline_domain/infrastructure/monitor/capability_summary_store.py)；页面查询编排：[`cpk_workbook_service.py`](../../src/inline_domain/application/monitor/cpk_workbook_service.py)。
+- 独立存储：[`capability_summary_store.py`](../../src/alert_domain/infrastructure/capability/capability_summary_store.py)；页面查询编排：[`cpk_workbook_service.py`](../../src/alert_domain/application/capability/cpk_workbook_service.py)。
 - 批量维护：[`rebuild_capability_summaries.py`](../../tools/rebuild_capability_summaries.py)。
-- 页面与图表：[历史预警看板](../../app/pages/历史预警看板.py)、[`capability_trend_chart.py`](../../app/charts/inline_domain/capability_trend_chart.py)。
+- 页面与图表：[历史预警看板](../../app/pages/历史预警看板.py)、[`capability_trend_chart.py`](../../app/charts/alert_domain/capability_trend_chart.py)。
 - 隔离浏览器验收：[`capability_trends_browser.py`](../../tests/e2e/capability_trends_browser.py)；执行证据位于 `output/test-results/capability-trends/`。
 - 正式发布与数据核验：[`rebuild-plan.json`](../../output/test-results/capability-summary/delivery-final/rebuild-plan.json)、[`formal-data-verification.json`](../../output/test-results/capability-summary/delivery-final/formal-data-verification.json)、[`real-backend.json`](../../output/test-results/capability-summary/delivery-final/real-backend.json)。

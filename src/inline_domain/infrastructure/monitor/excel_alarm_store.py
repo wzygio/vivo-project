@@ -8,18 +8,18 @@ from pathlib import Path
 from typing import Mapping
 
 import pandas as pd
-import streamlit as st
 
 from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_identity
 from src.inline_domain.core.shared.aoi_ledger import current_aoi_detail
 from src.inline_domain.infrastructure.shared.aoi_refresh import read_aoi_refresh
 from src.shared_kernel.utils import excel_tools
 from src.shared_kernel.config import ConfigLoader
+from src.shared_kernel.infrastructure.alert_input_cache import cached_workbook
 from src.inline_domain.core.monitor.excel_contract import ExcelAlarmReadError
 from src.inline_domain.infrastructure.shared.date_exclusion import apply_inline_date_exclusion
 
 
-@st.cache_data(ttl=ConfigLoader.get_cache_ttl_seconds(), max_entries=32, show_spinner=False)
+@cached_workbook(max_entries=32, ttl=ConfigLoader.get_cache_ttl_seconds())
 def read_cached_alarm_workbook(
     path: str, mtime_ns: int, size: int
 ) -> dict[str, pd.DataFrame]:

@@ -149,7 +149,7 @@ def test_sheet_sort_ignores_array_time_until_feature_is_enabled(monkeypatch):
 
 def test_source_revision_is_independent_from_indicator_display_revision(monkeypatch):
     from src.shared_kernel.infrastructure import indicator_cache
-    from app.sections.yield_domain.group_trend_data import build_yield_source_signature, YIELD_SOURCE_INDICATOR
+    from src.yield_domain.infrastructure.publication_inputs import build_yield_source_signature, YIELD_SOURCE_INDICATOR
 
     revisions = {}
     monkeypatch.setattr(indicator_cache, 'get_indicator_product_revision',

@@ -6,8 +6,8 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from app.sections.alert_domain.matrix import alert_matrix_detail as detail
-from src.alert_domain.infrastructure.adapters.matrix_replay import build_latest_capability_alerts
+from app.sections.alert_domain.matrix import detail_inputs as detail
+from tests.helpers.alert_matrix_replay import build_latest_capability_alerts
 from app.sections.shared import alert_results
 from src.inline_domain.core.monitor.cpk_latest import normalize_latest_cpk
 
@@ -46,7 +46,7 @@ def load_bundle(monkeypatch):
     view = SimpleNamespace(period_capability_df=frame, sheet_features_df=raw,
                            raw_measurements_df=raw)
     monkeypatch.setattr(detail, "_load_spc_view", lambda db, product: view)
-    bundle = detail._make_spc_cpk_loader(object())("P1", date(2026, 1, 5))
+    bundle = detail.build_default_detail_loaders(object())["spc_cpk_trend"]("P1", date(2026, 1, 5))
     pd.testing.assert_frame_equal(frame, before)
     return bundle
 
@@ -85,7 +85,7 @@ def test_empty_alerts_skip_spc_loading_and_charts(monkeypatch):
         "state": "no_data", "alerts": pd.DataFrame(), "records": pd.DataFrame(),
     })
     monkeypatch.setattr(detail, "_load_spc_view", lambda *args: pytest.fail("No alerts must not load SPC"))
-    bundle = detail._make_spc_cpk_loader(None)("P1", date(2026, 1, 5))
+    bundle = detail.build_default_detail_loaders()["spc_cpk_trend"]("P1", date(2026, 1, 5))
     assert bundle["alerts_df"].empty
     result = render_bundle(bundle)
     assert not result.exception
@@ -103,13 +103,13 @@ def test_missing_spc_data_keeps_alert_table_and_business_message(monkeypatch):
 
 
 def test_optional_spc_failure_keeps_saved_table_in_default_detail(monkeypatch):
-    load_bundle(monkeypatch)
+    saved = load_bundle(monkeypatch)
     def fail(*args):
         raise RuntimeError("source unavailable")
     monkeypatch.setattr(detail, "_load_spc_view", fail)
     # The underlying optional chart adapter still reports its own source failure.
     with pytest.raises(RuntimeError, match="source unavailable"):
-        detail._make_spc_cpk_loader(object())("P1", date(2026, 1, 5))
+        detail._load_capability_charts(object(), "P1", saved["alerts_df"])
     # Production wraps it so a chart failure never discards the authoritative saved alerts.
     bundle = detail.build_default_detail_loaders(object())["spc_cpk_trend"]("P1", date(2026, 1, 5))
     assert bundle["chart_unavailable"] is True

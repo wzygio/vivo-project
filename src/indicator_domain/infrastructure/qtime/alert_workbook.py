@@ -8,9 +8,9 @@ from collections.abc import Callable
 from zipfile import BadZipFile
 
 import pandas as pd
-import streamlit as st
 
 from src.shared_kernel.config import ConfigLoader
+from src.shared_kernel.infrastructure.alert_input_cache import cached_workbook
 from src.shared_kernel.core.alert_history import merge_alert_coverage, refresh_alert_history
 from src.shared_kernel.core.decoration_revision import validate_decision_update
 from src.shared_kernel.infrastructure.file_lock import publication_lock
@@ -66,7 +66,7 @@ def _table_repairs(
     return updates
 
 
-@st.cache_data(max_entries=16, ttl=ConfigLoader.get_cache_ttl_seconds(), show_spinner=False)
+@cached_workbook(max_entries=16, ttl=ConfigLoader.get_cache_ttl_seconds())
 def read_qtime_alert_workbook(path: str, mtime_ns: int, size: int) -> dict[str, pd.DataFrame]:
     try:
         return pd.read_excel(path, sheet_name=None, engine="openpyxl", dtype=object)

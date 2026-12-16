@@ -12,6 +12,7 @@ from app.utils.admin_mode import is_admin_mode
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.config_model import AppConfig
 from app.manager.session_manager import SessionManager
+from src.shared_kernel.infrastructure.alert_input_cache import clear_alert_input_caches
 from src.shared_kernel.infrastructure.indicator_cache import bump_indicator_product_revision
 from app.components.product_labels import get_product_label_formatter
 
@@ -96,6 +97,7 @@ def invalidate_page_cache(
             if hasattr(func, "clear"):
                 func.clear()
     else:
+        clear_alert_input_caches()
         st.cache_data.clear()
         st.cache_resource.clear()
     return "global"

@@ -45,7 +45,7 @@ capability_metadata/
 | `current.json` | `generation` 选定当前代次，`manifest_sha256` 校验该代次清单。 |
 | `<generation>/manifest.json` | `version`、`generation`、`captured_at`、`as_of`、`tables`、`products`、`read_only`、`temporal_policy`。产品下分别登记 `catalog` 和 `specs` 的 `filename`、`rows`、`sha256`。 |
 
-由显式维护命令捕获元数据，写完一整代后切换 `current.json`。周度统计读取当前代次，按文件校验值、行数和字段结构验证后，与共享原始量测快照一起计算可评估的 CPK／CPM 项目数。旧代次即使仍在目录里，也不属于常规读取目标。本次发现 2 个代次，`current.json` 指向覆盖 8 个产品的代次，M626 实测有 136 条目录记录、188 条规格记录。这些数字属于此次核查的文件内容。日常 SPC 点位制备通过报表自己的元数据端口取参数目录及规格，Z622 的参数目录来自其监控组合工作簿。见 [元数据捕获与读取](../../../../src/inline_domain/infrastructure/monitor/capability_metadata_snapshot.py)、[能力汇总规则](../monitor/rules-cpk-summary-workbook.md)和[离线重建命令](../../../../tools/rebuild_capability_summaries.py)。
+由显式维护命令捕获元数据，写完一整代后切换 `current.json`。周度统计读取当前代次，按文件校验值、行数和字段结构验证后，与共享原始量测快照一起计算可评估的 CPK／CPM 项目数。旧代次即使仍在目录里，也不属于常规读取目标。本次发现 2 个代次，`current.json` 指向覆盖 8 个产品的代次，M626 实测有 136 条目录记录、188 条规格记录。这些数字属于此次核查的文件内容。日常 SPC 点位制备通过报表自己的元数据端口取参数目录及规格，Z622 的参数目录来自其监控组合工作簿。见 [元数据捕获与读取](../../../../src/inline_domain/infrastructure/monitor/capability_metadata_snapshot.py)、[能力汇总规则](../../alert_domain/capability/rules-cpk-summary-workbook.md)和[离线重建命令](../../../../tools/rebuild_capability_summaries.py)。
 
 ## 3. SPC 周度 Sheet 成员快照
 
@@ -77,6 +77,6 @@ capability_metadata/
 | 某厂别、站点、Sheet 的量测有多少条，且要按精确时间筛选 | `data/inline_domain/shared/inline_measurements_<产品>.parquet`，使用源时间 `start_time`，或按报表的日期前推政策转换后再比较显示时间。 |
 | 某个精确区间内最终用于 SPC 绘图的修饰后点位 | [SPC 点位导出入口](../../../../tools/spc_point_export/SKILL.md)。其输入来自共享测量及统一 SPC 制备和修饰，最终按 `sheet_start_time` 筛选。 |
 
-共享原始快照的粒度是量测记录。字段为 `factory`、`prod_code`、`start_time`、`sheet_id`、`lot_id`、`step_id`、`param_name`、`site_name`、`unit_id`、`param_value`。源时间经过显示时间转换后，在 SPC 制备阶段使用 `sheet_start_time`。继续处理才会得到报表最终点位。见 [共享测量快照边界](architecture-inline-infrastructure.md#21-共享测量快照保留起点)和 [SPC 点位数据流](../spc/data-flow-spc.md)。
+共享原始快照的粒度是量测记录。字段为 `factory`、`prod_code`、`start_time`、`sheet_id`、`lot_id`、`step_id`、`param_name`、`site_name`、`unit_id`、`param_value`。源时间经过显示时间转换后，在 SPC 制备阶段使用 `sheet_start_time`。继续处理才会得到报表最终点位。见 [共享测量快照边界](../shared/architecture-inline-infrastructure.md#21-共享测量快照保留起点)和 [SPC 点位数据流](../spc/data-flow-spc.md)。
 
 以 M626／ARRAY／`L3MY6A02L01` 为例，2026-10-01 后在过货快照中有 5 行，分别对应 10 月 27 日、29 日、30 日、11 月 6 日、8 日。该文件无法增加 `step_id=14140` 条件。使用该站点筛选共享量测快照，得到 122 条量测记录，源时间为 11 月 2 日 20:10:27，按核查时配置前推 4 天后为 11 月 6 日 20:10:27。两份文件按不同粒度记录数据。

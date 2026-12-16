@@ -156,7 +156,5 @@ class LiveThroughputReader:
 
 
 def get_monitor_computation_caches() -> list:
-    """Expose both intermediate caches to the page's explicit refresh action."""
-    from src.inline_domain.application.monitor.cpk_monitor_service import _cached_cpk_inputs
-
-    return [_cached_live_payload, _cached_cpk_inputs]
+    """Expose the live report cache. Offline CPK comparisons own a separate cache per service."""
+    return [_cached_live_payload]

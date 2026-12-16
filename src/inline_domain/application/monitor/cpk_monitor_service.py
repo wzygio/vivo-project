@@ -2,45 +2,38 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Hashable, Iterable
 from pathlib import Path
 from typing import Protocol
 
 import pandas as pd
-import streamlit as st
 
 from src.inline_domain.application.shared.decorated_data import resolve_product_resource_dir
 from src.inline_domain.application.spc.capability_decoration_service import prepare_capability_decoration
-from src.inline_domain.application.spc.spc_service import exclude_cpm_cpk_parameters
+from src.inline_domain.core.spc.spc_calculator import exclude_cpm_cpk_parameters
 from src.inline_domain.core.monitor.cpk_summary import CPK_DETAIL_COLUMNS, CPK_THRESHOLD, build_current_cpk_detail
 from src.shared_kernel.core.report_periods import current_period_windows
 from src.shared_kernel.config import ConfigLoader
-from src.inline_domain.core.shared.date_exclusion import (
-    InlineDateExclusion,
-)
 
 
 class CpkInputSource(Protocol):
-    def source_signature(self, products: Iterable[str], scopes: Iterable[str]) -> object: ...
+    def source_signature(self, products: Iterable[str], scopes: Iterable[str]) -> Hashable: ...
 
     def read_capability_inputs(
         self, prod_code: str, start_date: object, end_date: object
     ) -> dict[str, object]: ...
 
 
-@st.cache_data(ttl=ConfigLoader.get_cache_ttl_seconds(), max_entries=32, show_spinner=False)
-def _cached_cpk_inputs(
-    source_signature: object, products: tuple[str, ...], factories: tuple[str, ...],
+def _read_cpk_detail(
+    source: CpkInputSource, products: tuple[str, ...], factories: tuple[str, ...],
     end_date: str, exemptions: tuple[str, ...], resource_dir: str | None,
-    *, _source: CpkInputSource,
-    date_exclusion: InlineDateExclusion | None = None,
-) -> dict[str, pd.DataFrame]:
-    """Cache native frames only; configuration signatures invalidate computations."""
+) -> pd.DataFrame:
+    """Build a current-period detail frame without persisting decoration decisions."""
     as_of = pd.Timestamp(end_date)
     start = min(window.start for window in current_period_windows(as_of))
     frames = []
     for product in products:
-        payload = _source.read_capability_inputs(
+        payload = source.read_capability_inputs(
             product, start.date().isoformat(), as_of.date().isoformat(),
         )
         if payload.get("spec_empty", False):
@@ -66,23 +59,29 @@ def _cached_cpk_inputs(
     detail["status"] = detail["cpk"].map(
         lambda value: "无法计算" if pd.isna(value) else ("达标" if value >= CPK_THRESHOLD else "预警")
     )
-    return {"detail_df": detail}
+    return detail
 
 
 class CurrentCpkInputs:
     """Expose computed frames only. This live path is never used by the matrix."""
 
-    def __init__(self, source: CpkInputSource, resource_dir: Path | None = None) -> None:
+    def __init__(
+        self, source: CpkInputSource, resource_dir: Path | None = None, *,
+        cached_read: Callable[[tuple[Hashable, ...], Callable[[], pd.DataFrame]], pd.DataFrame],
+    ) -> None:
         self._source = source
+        self._cached_read = cached_read
         self._resource_dir = str(resource_dir) if resource_dir else None
 
     def read_detail(
         self, products: tuple[str, ...], factories: tuple[str, ...], as_of: pd.Timestamp,
     ) -> pd.DataFrame:
-        payload = _cached_cpk_inputs(
-            self._source.source_signature(products, ("spc",)),
-            products, factories, as_of.date().isoformat(),
-            tuple(ConfigLoader.get_spc_capability_param_exemptions()), self._resource_dir,
-            _source=self._source, date_exclusion=ConfigLoader.get_inline_data_exclusion(),
+        day = as_of.date().isoformat()
+        exemptions = tuple(ConfigLoader.get_spc_capability_param_exemptions())
+        key = (
+            self._source.source_signature(products, ("spc",)), products, factories, day,
+            exemptions, self._resource_dir, ConfigLoader.get_inline_data_exclusion(),
         )
-        return payload["detail_df"].copy()
+        return self._cached_read(
+            key, lambda: _read_cpk_detail(self._source, products, factories, day, exemptions, self._resource_dir)
+        )

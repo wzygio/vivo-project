@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 
 from src.shared_kernel.config import ConfigLoader
-from src.alert_domain.infrastructure.adapters.matrix_replay import ReplayMatrixContext
+from tests.helpers.alert_matrix_replay import ReplayMatrixContext
 from src.alert_domain.application.matrix.alert_matrix_service import (
     CELL_STATE_ALERT,
     CELL_STATE_ERROR,
@@ -34,7 +34,7 @@ def _isolate_legacy_workbook_fixtures(monkeypatch, tmp_path):
         lambda resource_dir=None: SimpleNamespace(has_history=lambda scope, product: False),
     )
     monkeypatch.setattr(
-        "src.alert_domain.infrastructure.adapters.matrix_replay.scope_decoration_path",
+        "tests.helpers.alert_matrix_replay.scope_decoration_path",
         lambda scope: tmp_path / f"{scope}_oos_decoration.xlsx",
     )
 
@@ -222,7 +222,7 @@ def test_inline_oos_read_failure_is_error(tmp_path: Path, monkeypatch) -> None:
         raise AlertLedgerReadError("Unable to read existing Sheet OOS decoration file")
 
     monkeypatch.setattr(
-        "src.alert_domain.infrastructure.adapters.matrix_replay.load_alert_ledger",
+        "tests.helpers.alert_matrix_replay.load_alert_ledger",
         _raise,
     )
 
@@ -318,7 +318,7 @@ def test_inline_oos_uses_computed_reader_without_workbook_or_database(
         ),
     )
     monkeypatch.setattr(
-        "src.alert_domain.infrastructure.adapters.matrix_replay.load_alert_ledger",
+        "tests.helpers.alert_matrix_replay.load_alert_ledger",
         lambda *args, **kwargs: pytest.fail("computed reader must bypass workbook fallback"),
     )
     monkeypatch.setattr(
@@ -336,7 +336,7 @@ def test_inline_oos_uses_computed_reader_without_workbook_or_database(
 # ---------------------------------------------------------------------------
 # 单元格级降级（PRD §3.1-4）
 # ---------------------------------------------------------------------------
-from src.alert_domain.infrastructure.adapters import matrix_replay as matrix_module
+from tests.helpers import alert_matrix_replay as matrix_module
 
 
 def test_single_cell_exception_does_not_block_other_cells(tmp_path: Path, monkeypatch) -> None:
@@ -713,8 +713,8 @@ def test_signature_changes_with_any_component() -> None:
 # 缓存入口（st.cache_data 包装，周归一 + 调用计数验证）
 # ---------------------------------------------------------------------------
 from app.sections.alert_domain.matrix import alert_matrix_cache as cache_module
+from src.alert_domain.core.matrix.registry import get_alert_matrix_week_start
 from app.sections.alert_domain.matrix.alert_matrix_cache import (
-    get_alert_matrix_week_start,
     get_cached_alert_matrix,
 )
 

@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -12,7 +12,7 @@ from src.inline_domain.core.aoi_tt.stations import (
     PARAM_CLASSIFICATION_SIGNATURE,
 )
 from src.inline_domain.core.spc.spc_calculator import (
-    PERIOD_SIGMA_SOURCE_POINT_VALUE,
+    exclude_cpm_cpk_parameters,
     SPC_WEEKLY_POINT_POLICY,
     build_period_capability_report,
     normalize_period_sigma_source,
@@ -103,23 +103,6 @@ def _verified_membership_window(query: SpcQueryConfig, coverage: Callable | None
         return start, end
     except (OSError, ValueError, TypeError, KeyError) as exc:
         raise SpcReportBuildError("SPC Sheet membership source coverage unavailable.") from exc
-
-
-def exclude_cpm_cpk_parameters(
-    dataframe: pd.DataFrame,
-    exempt_param_name_contains: Iterable[str],
-) -> pd.DataFrame:
-    """Exclude business-rule parameters from CPM/CPK inputs without affecting chart data."""
-    if dataframe.empty or "param_name" not in dataframe.columns:
-        return dataframe.copy()
-
-    parameter_names = dataframe["param_name"].astype(str)
-    is_excluded_parameter = pd.Series(False, index=dataframe.index)
-    for configured_value in exempt_param_name_contains:
-        token = str(configured_value).strip()
-        if token:
-            is_excluded_parameter |= parameter_names.str.contains(token, case=False, regex=False)
-    return dataframe.loc[~is_excluded_parameter].copy()
 
 
 def resolve_period_capability_end_date(sheet_features_df: pd.DataFrame, query_end_date: object) -> date | None:

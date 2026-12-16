@@ -1,5 +1,7 @@
 # ADR-0036：报表与矩阵共用已发布结果的预警展示
 
+> 2026-12-15 更新。第 2 项的跨域装配位置按 [ADR-0051](0051-alert-domain.md) 迁入 `src/alert_domain/`。页面继续共享同一个原生结果缓存。
+
 - Status: Accepted（用户于2026-10-27明确要求实施，并澄清仅共享预警显示管路与内存）
 - Date: 2026-10-27
 - Scope: 监控报表的预警消费、自动预警矩阵的状态与详情、共同结果缓存；不合并各域原始分析流程
@@ -38,6 +40,6 @@ SPC报表从ViewModel内存明细构建单片预警，矩阵状态和详情分�
 ## Evidence
 
 - [设计与验证契约](../../references/design/shared_kernel/architecture-published-alert-display.md)
-- [矩阵消费架构](../../references/domain/inline_domain/monitor/architecture-alert-dashboard.md)
+- [矩阵消费架构](../../references/domain/alert_domain/matrix/architecture-alert-dashboard.md)
 - [执行计划](../../.planning/published-alert-pipeline/task_plan.md)
 - `tests/unit/app/sections/monitor/test_shared_alert_results.py`、`tests/unit/app/pages/test_inline_saved_alerts.py`、`tests/unit/inline_domain/application/monitor/test_trend_alert_results.py`与Q-Time独立发布、各域保存结果展示测试。
