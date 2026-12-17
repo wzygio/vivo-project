@@ -2,7 +2,7 @@
 
 覆盖：生成判定纯函数、决策 sheet（<产品>__flags）读写与签名、
 __refresh_meta__ 读写、持久化编排与兼容语义。
-旧产品 sheet 的 flag 永不生效（不做旧表迁移）；首写生成空 __flags。
+旧版迁移后只保存产品行内 flag。
 全部使用 tmp_path 临时工作簿，不触碰真实 resources/。
 """
 
@@ -240,7 +240,7 @@ def test_load_alert_decisions_returns_empty_when_missing(tmp_path: Path) -> None
     assert list(decisions.columns) == [*OOS_KEY_COLUMNS, "flag"]
 
     # 文件存在但 __flags sheet 不存在（尚未首次写入）
-    _write_workbook(product_dir, {"Z571": pd.DataFrame({"a": [1]})})
+    _write_workbook(product_dir, {"notes": pd.DataFrame({"a": [1]})})
     decisions = load_alert_decisions(product_dir, sheet_name="Z571")
     assert decisions.empty
     assert list(decisions.columns) == [*OOS_KEY_COLUMNS, "flag"]
@@ -250,7 +250,7 @@ def test_load_alert_decisions_reads_flags_sheet(tmp_path: Path) -> None:
     product_dir = _make_product_dir(tmp_path)
     _write_workbook(
         product_dir,
-        {"Z571": pd.DataFrame({"a": [1]}), "Z571__flags": _decisions_ledger()},
+        {"notes": pd.DataFrame({"a": [1]}), "Z571__flags": _decisions_ledger()},
     )
 
     decisions = load_alert_decisions(product_dir, sheet_name="Z571")
@@ -267,10 +267,10 @@ def test_load_alert_decisions_raises_when_existing_sheet_unreadable(
     product_dir = _make_product_dir(tmp_path)
     _write_workbook(product_dir, {"Z571__flags": _decisions_ledger()})
 
-    def _boom(path, sheet_name):
+    def _boom(path, **kwargs):
         raise RuntimeError("COM unavailable")
 
-    monkeypatch.setattr(oos_decoration, "read_workbook_sheet", _boom)
+    monkeypatch.setattr(oos_decoration, "read_workbook_sheets", _boom)
 
     with pytest.raises(AlertLedgerReadError):
         load_alert_decisions(product_dir, sheet_name="Z571")
@@ -384,7 +384,7 @@ def test_persist_with_scope_skips_write_when_unchanged(tmp_path: Path, monkeypat
         product_dir, detail, sheet_name="Z571",
         scope="spc", product_revision="R1", decision_signature="sig-1", now=NOW,
     )
-    assert write_calls == [("Z571", "Z571__flags", REFRESH_META_SHEET_NAME)]
+    assert write_calls == [("Z571", REFRESH_META_SHEET_NAME)]
 
     # 未变化且 TTL 未到 → 不写文件，但仍返回 merge 结果
     merged = persist_alert_ledger(
@@ -395,7 +395,7 @@ def test_persist_with_scope_skips_write_when_unchanged(tmp_path: Path, monkeypat
     assert len(write_calls) == 1
     assert merged["flag"].tolist() == [True, True]
 
-    # TTL 到期 → 重写产品 sheet + meta；__flags 已存在不重写
+    # TTL 到期 → 重写产品 sheet + meta
     persist_alert_ledger(
         product_dir, detail, sheet_name="Z571",
         scope="spc", product_revision="R1", decision_signature="sig-1",
@@ -455,7 +455,7 @@ def test_persist_legacy_mode_always_writes_and_skips_meta(tmp_path: Path, monkey
     persist_alert_ledger(product_dir, detail, sheet_name="Z571")
     persist_alert_ledger(product_dir, detail, sheet_name="Z571")
 
-    assert write_calls == [("Z571", "Z571__flags"), ("Z571",)]
+    assert write_calls == [("Z571",), ("Z571",)]
     # 旧模式不写 __refresh_meta__
     assert read_workbook_sheet(
         product_dir / OOS_DECORATION_FILE_NAME, REFRESH_META_SHEET_NAME
@@ -463,7 +463,7 @@ def test_persist_legacy_mode_always_writes_and_skips_meta(tmp_path: Path, monkey
 
 
 def test_persist_reads_decisions_from_flags_sheet_not_product_sheet(tmp_path: Path) -> None:
-    """决策只来源于 __flags；旧产品 sheet 的 flag 永远不再生效（不做迁移）。"""
+    """兼容读取旧版独立决策页。"""
     product_dir = _make_product_dir(tmp_path)
     detail = build_sheet_oos_detail(_sheet_features())
 
@@ -503,7 +503,7 @@ def test_prepare_oos_decoration_legacy_default_still_persists(tmp_path: Path) ->
     assert (tmp_path / OOS_DECORATION_FILE_NAME).exists()
     assert result.decoration_df["flag"].tolist() == [True, True]
     # 新增字段向后兼容（带默认值）
-    assert result.decision_sheet == "Sheet1__flags"
+    assert result.decision_sheet == "Sheet1"
     assert result.decision_df is not None
     assert result.refresh_reason == "missing"
 

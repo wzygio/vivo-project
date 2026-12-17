@@ -1,4 +1,4 @@
 interface:
   display_name: "过货集中性分析"
-  short_description: "按选片比较 SPC、AOI 和 Q-Time 集中性，交付标准图文报告与分组数据"
+  short_description: "按缺陷名称筛选入库预警，核对 Lot 和 Sheet 清单，分析 SPC、AOI 和 Q-Time 集中性"
   default_prompt: "请用 $trace-concentration 分析选片集中性，原样交付脚本生成的摘要、HTML 报告和分组 JSON。"

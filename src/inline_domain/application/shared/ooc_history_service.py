@@ -14,7 +14,6 @@ from src.inline_domain.application.shared.oos_history_service import (
 )
 from src.inline_domain.core.shared.alert_ledger_names import OOC_WORKBOOK_NAMES
 from src.inline_domain.core.shared.oos_decoration import (
-    get_decision_sheet_name,
     merge_detail_with_decoration_flags,
 )
 from src.shared_kernel.config import ConfigLoader
@@ -74,7 +73,7 @@ class OocHistoryService(OosHistoryService):
             key_columns=tuple(contract.key_columns),
             workbook_path=self._decisions.source_path(file_name),
             product_sheet=prod_code,
-            decision_sheet=prod_code if scope in {"aoi_tt", "aoi_rs"} else get_decision_sheet_name(prod_code),
+            decision_sheet=prod_code,
         )
 
     @staticmethod
@@ -88,7 +87,6 @@ class OocHistoryService(OosHistoryService):
             projected["metric_name"] = projected["param_name"]
             projected["item_id"] = projected["sheet_id"]
             projected["event_time"] = projected["sheet_start_time"]
-            lower = projected["ooc_type"].astype(str).eq("LCL")
             projected["observed_value"] = projected["sheet_mean"]
             projected["usl"] = projected["ucl"]
             projected["lsl"] = projected["lcl"]

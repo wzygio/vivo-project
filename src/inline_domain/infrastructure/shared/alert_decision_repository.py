@@ -7,19 +7,16 @@ from typing import Iterable
 
 import pandas as pd
 
-from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_ledger
 from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
     AlertLedgerReadError,
     get_alert_ledger_path,
 )
 from src.inline_domain.core.shared.oos_decoration import (
-    DECISION_FLAG_COLUMN,
     REFRESH_META_SHEET_NAME,
-    get_decision_sheet_name,
 )
-from src.inline_domain.infrastructure.shared.alert_decisions import decision_rows
+from src.inline_domain.infrastructure.shared.alert_decisions import decision_rows, history_rows
 from src.inline_domain.infrastructure.shared.aoi_refresh import read_aoi_refresh
-from src.inline_domain.core.shared.aoi_ledger import current_aoi_detail, is_aoi_ledger
+from src.inline_domain.core.shared.aoi_ledger import current_aoi_detail
 from src.shared_kernel.utils.excel_tools import _read_all_sheets_via_com
 from src.inline_domain.infrastructure.shared.date_exclusion import apply_inline_date_exclusion
 
@@ -62,19 +59,7 @@ class AlertDecisionWorkbookRepository:
     ) -> pd.DataFrame:
         keys = list(key_columns)
         sheets = self._all_sheets(file_name)
-        if is_aoi_ledger(keys):
-            return decision_rows(sheets, prod_code, keys, True)
-        frame = sheets.get(get_decision_sheet_name(prod_code))
-        if frame is None or frame.empty:
-            return pd.DataFrame(columns=[*keys, DECISION_FLAG_COLUMN])
-        result = normalize_tt_ledger(frame, keys).copy()
-        for column in keys:
-            if column not in result.columns:
-                result[column] = ""
-            result[column] = result[column].fillna("").astype(str)
-        if DECISION_FLAG_COLUMN not in result.columns:
-            result[DECISION_FLAG_COLUMN] = True
-        return result.loc[:, [*keys, DECISION_FLAG_COLUMN]].copy()
+        return decision_rows(sheets, prod_code, keys, True)
 
     def load_fallback(
         self, file_name: str, prod_code: str, key_columns: Iterable[str]
@@ -84,17 +69,7 @@ class AlertDecisionWorkbookRepository:
         if frame is None or frame.empty:
             return pd.DataFrame()
         keys = list(key_columns)
-        result = normalize_tt_ledger(frame, keys).copy()
-        for column in keys:
-            if column in result.columns:
-                result[column] = result[column].fillna("").astype(str)
-        if is_aoi_ledger(keys):
-            result = current_aoi_detail(result)
-            if "Flag" in result and "flag" not in result:
-                result = result.rename(columns={"Flag": "flag"})
-        elif get_decision_sheet_name(prod_code) in sheets:
-            actions = decision_rows(sheets, prod_code, keys, True).set_index(keys)["flag"]
-            result["flag"] = actions.reindex(pd.MultiIndex.from_frame(result[keys])).to_numpy()
+        result = current_aoi_detail(history_rows(sheets, prod_code, keys, True))
         return apply_inline_date_exclusion(
             result, time_column="start_time" if "start_time" in result.columns else "sheet_start_time",
         )

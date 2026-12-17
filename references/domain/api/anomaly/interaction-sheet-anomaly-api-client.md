@@ -1,6 +1,6 @@
 # 北极星异常ID API 调用说明
 
-适用 Python 3.11+，无需安装第三方库。更新日期：2026-11-13。
+适用 Python 3.11+，无需安装第三方库。更新日期：2026-12-17。
 
 **测试脚本：** 在测试脚本“fetch_sheet_anomalies.py”所在路径下，打开 PowerShell，执行以下命令即可看到可视化调试窗口：
 
@@ -52,13 +52,13 @@ for record in records[:3]:  # 仅打印前 3 条预览；records 中保留全部
 params = {"sub_domain": "SPC", "event_type": "CPK"}
 ```
 
-本文适用 API 1.4.0。CPK／CPM 的 `对象编号` 返回 Sheet ID 列表；普通片／Lot 仍返回一个编号字符串。取得结果后可直接处理列表：
+本文适用 API 1.6.0。CPK／CPM 的 `对象编号` 返回 Sheet ID 列表或 `null`；普通片／Lot 仍返回一个编号字符串。取得结果后可直接处理列表：
 
 ```python
 for record in records:
     if record["对象类型"] == "capability":
         sheet_ids = record["对象编号"]
-        print(record["统计周期"], len(sheet_ids), sheet_ids)
+        print(record["统计周期"], len(sheet_ids) if sheet_ids is not None else None, sheet_ids)
 ```
 
 ## 2. 查询参数
@@ -111,6 +111,7 @@ params = {
 | 分类 | SPC／CTQ／AOI_TT／AOI_RS／Yield／Q-Time |
 | 发生站点 | 原站点代码；Q-Time 取起点；仅 Yield 可为 `null` |
 | 部门 | 真实厂别；Yield使用已发布factory，不能为空 |
+| 科室 | 按[发生站点第三码](../../inline_domain/shared/rules-station-section.md)取主工艺。Q-Time 用起点，Yield、短码和未知码返回 `null`。仅作输出字段 |
 | 层别 | Yield固定为`null`；其他来源取工序描述首个下划线之前的前缀，不能为空 |
 | 监控参数 | 参数名、TT名称、RS Code、Yield异常Code或Q-Time路径名 |
 | 异常事件 | OOS／OOC／CPK／CPM，独立于命中边界 |
@@ -169,6 +170,7 @@ CPK／CPM 的片号取自 SPC 报表 By Sheet 绘图使用的制备点位，按�
       "分类": "SPC",
       "发生站点": "00100",
       "部门": "ARRAY",
+      "科室": "CVD",
       "层别": "PI2",
       "监控参数": "示例参数",
       "异常事件": "OOS",
@@ -328,7 +330,7 @@ output_path = save_records_csv(result, Path("异常明细.csv"))
 print(f"已保存：{output_path}")
 ```
 
-CSV 包含原有 11 个业务列及 6 个能力字段、全部返回行；普通片／Lot 行的能力列为空。另生成 `异常明细.csv.meta.json` 说明文件，目标文件已存在时请改名，不会覆盖。导出不另设行数上限，仍受 API 原有容量及超时限制。CSV 使用 UTF-8 BOM；用 Excel 的“数据 → 从文本/CSV”导入时，将“发生站点”和“对象编号”设为文本，避免 Excel 自动去掉前导零或改成科学计数法。可能被表格软件识别为公式的文本会加单引号保护，原始公开值可从 JSON 取得。
+CSV 包含 12 个业务列及 6 个能力字段、全部返回行；普通片／Lot 行的能力列为空。另生成 `异常明细.csv.meta.json` 说明文件，目标文件已存在时请改名，不会覆盖。导出不另设行数上限，仍受 API 原有容量及超时限制。CSV 使用 UTF-8 BOM；用 Excel 的“数据 → 从文本/CSV”导入时，将“发生站点”和“对象编号”设为文本，避免 Excel 自动去掉前导零或改成科学计数法。可能被表格软件识别为公式的文本会加单引号保护，原始公开值可从 JSON 取得。
 
 自动任务不需要交互输入时，在程序运行环境中设置 `API_KEY`，第 1 节会优先读取它。可以在 Python IDE 的运行配置中设置一次，以后不必手动输入。配套查询窗口和命令行也优先读取 `API_KEY`，兼容旧名称 `VIVO_API_KEY`；窗口自动填入时用星号显示，查询后清空输入框，后续查询仍可从环境变量自动取得。密钥不会保存到导出或程序配置文件。
 
@@ -351,7 +353,7 @@ CSV 包含原有 11 个业务列及 6 个能力字段、全部返回行；普通
 | `result_summary(result)` | 对已取得的结果生成一句中文说明，区分完整、有缺失来源和完整空结果 | 说明字符串；本身不打印 |
 | `default_output()` | 生成默认 JSON 保存路径；本身不创建目录或文件 | `Path`，形如脚本所在项目根目录下的 `output/reports/anomaly-api/anomalies-时间戳.json` |
 | `save_result(result, path)` | 将全部已取得结果保存为 UTF-8 JSON，包含完整性及客户端信息；详见 Appendix F | 实际保存的 `Path` |
-| `save_records_csv(result, path)` | 保存全部已取得明细及同名 `.csv.meta.json` 说明；固定 17 列，数组写成 JSON 文本 | CSV 的 `Path` |
+| `save_records_csv(result, path)` | 保存全部已取得明细及同名 `.csv.meta.json` 说明；固定 18 列，数组写成 JSON 文本 | CSV 的 `Path` |
 | `validate_base_url(value)` | 校验 HTTP／HTTPS 服务基础地址，去掉首尾空白及末尾 `/`；地址中不能带账号密码、查询条件或片段 | 规范后的地址字符串；无效则抛出 `ApiCallError` |
 | `direct_opener()` | 构造默认 HTTP 连接器：直连、不使用环境代理、不跟随重定向，HTTPS 使用正常证书校验；通常无需手动调用 | 供 `fetch_anomalies(opener=...)` 使用的连接器 |
 

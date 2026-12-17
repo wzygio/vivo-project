@@ -1,4 +1,4 @@
-"""AOI Sheet/Lot decisions live on their measurement rows."""
+"""Inline Sheet/Lot decisions live on their measurement rows."""
 from __future__ import annotations
 
 from collections.abc import Collection
@@ -22,10 +22,10 @@ def aoi_detail(frame: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
     if "Flag" in detail and "flag" not in detail:
         detail = detail.rename(columns={"Flag": "flag"})
     if not detail.empty and set(keys) - set(detail):
-        raise ValueError("AOI 明细缺少业务键")
+        raise ValueError("预警明细缺少业务键")
     detail = _normalize_key_columns(detail, keys)
     if not detail.empty and detail.duplicated(keys).any():
-        raise ValueError("AOI 明细存在重复业务键")
+        raise ValueError("预警明细存在重复业务键")
     return detail
 
 
@@ -35,8 +35,42 @@ def current_aoi_detail(frame: pd.DataFrame) -> pd.DataFrame:
         return frame.copy()
     active = frame["is_current"].astype(str).str.strip().str.lower()
     if not active.isin(["true", "false", "1", "0", "1.0", "0.0"]).all():
-        raise ValueError("AOI 明细当前状态无效")
+        raise ValueError("预警明细当前状态无效")
     return frame.loc[active.isin(["true", "1", "1.0"])].drop(columns="is_current").copy()
+
+
+def product_history(
+    detail: pd.DataFrame, legacy: pd.DataFrame | None, keys: list[str], *, default: bool,
+) -> pd.DataFrame:
+    """Fold a split ledger into the product sheet without activating decision-only keys."""
+    if not is_aoi_ledger(keys) and "is_current" not in detail and set(keys) <= set(detail):
+        # Pre-history SPC/CTQ sheets used the last occurrence of a repeated key.
+        detail = _normalize_key_columns(detail, keys).drop_duplicates(keys, keep="last")
+    rows = aoi_detail(detail, keys).copy()
+    if rows.empty and set(keys) - set(rows):
+        rows = rows.reindex(columns=[*keys, *(name for name in rows if name not in keys)])
+    if "flag" not in rows:
+        if "is_current" in rows and not rows.empty:
+            raise ValueError("预警记录表缺少 flag 列")
+        rows["flag"] = default
+    if "is_current" not in rows and legacy is not None:
+        rows["is_current"] = True
+    if legacy is None or legacy.empty or is_aoi_ledger(keys):
+        # AOI already owns inline decisions. Its retired mirror can be stale.
+        return rows
+    if {*keys, "flag"} - set(legacy):
+        raise ValueError("旧预警台账缺少业务键或 flag")
+    flags = aoi_detail(legacy, keys).set_index(keys)
+    index = rows.set_index(keys).index
+    for column in flags.columns.difference(rows.columns):
+        rows[column] = flags[column].reindex(index).to_numpy()
+    matched = index.isin(flags.index)
+    rows["flag"] = rows.flag.astype(object)
+    rows.loc[matched, "flag"] = flags.flag.reindex(index[matched]).to_numpy()
+    missing = flags.loc[~flags.index.isin(index)].reset_index()
+    if not missing.empty:
+        rows = pd.concat([rows, missing.assign(is_current=False)], ignore_index=True)
+    return rows
 
 
 def aoi_flags(detail: pd.DataFrame, keys: list[str]) -> pd.DataFrame:

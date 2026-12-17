@@ -63,7 +63,7 @@ def _spec_limits() -> pd.DataFrame:
 
 
 def _write_flag_workbook(product_dir: Path, file_name: str, flag: object) -> None:
-    """预写用户决策台账（<产品>__flags）；旧产品 sheet 的 flag 永远不再生效。"""
+    """构造迁移前的独立决策页。"""
     product_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(
         [
@@ -105,7 +105,7 @@ def test_default_spc_exemption_preserves_ppa_values_and_oos_detail(tmp_path: Pat
     )
 
     assert result.raw_measurements_df.param_value.tolist() == [8.0, 0.0]
-    assert result.oos_decoration_result.decoration_df.flag.tolist() == [False]
+    assert result.oos_decoration_result.decoration_df.flag.tolist() == [True]
     assert result.oos_decoration_result.decision_df.flag.tolist() == [True]
 
 
@@ -143,8 +143,7 @@ def test_prepare_decorated_data_preserves_spc_legacy_delete_values(tmp_path: Pat
     assert result.oos_decoration_result.decoration_sheet == "Z571"
     persisted = pd.read_excel(product_dir / OOS_DECORATION_FILE_NAME, sheet_name="Z571")
     assert persisted["flag"].tolist() == ["Delete"]
-    decisions = pd.read_excel(product_dir / OOS_DECORATION_FILE_NAME, sheet_name="Z571__flags")
-    assert decisions["flag"].tolist() == ["Delete"]
+    assert "Z571__flags" not in pd.ExcelFile(product_dir / OOS_DECORATION_FILE_NAME).sheet_names
 
 
 def test_ctq_scope_uses_ctq_workbook(tmp_path: Path) -> None:

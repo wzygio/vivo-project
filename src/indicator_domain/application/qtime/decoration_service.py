@@ -112,7 +112,8 @@ def build_qtime_decoration_workbook(
     with pd.ExcelWriter(output, engine="xlsxwriter", engine_kwargs={
         "options": {"strings_to_formulas": False, "strings_to_urls": False},
     }) as writer:
-        detail.to_excel(writer, index=False, sheet_name=DETAIL_SHEET_NAME)
+        facts = detail.drop(columns="flag").drop_duplicates(QTIME_KEY_COLUMNS, keep="last")
+        ledger = ledger.merge(facts, on=QTIME_KEY_COLUMNS, how="left", validate="one_to_one")
         ledger.to_excel(writer, index=False, sheet_name=DECISION_SHEET_NAME)
         revision = decision_revision("qtime", stored_decisions, QTIME_KEY_COLUMNS)
         pd.DataFrame({"revision": [revision]}).to_excel(writer, sheet_name=VERSION_SHEET, index=False)

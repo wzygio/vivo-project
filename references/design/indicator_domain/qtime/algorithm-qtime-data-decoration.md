@@ -13,7 +13,7 @@
 [数据修饰架构](../../inline_domain/shared/architecture-data-decoration.md)及
 [ADR-0023](../../../../docs/ADR/0023-qtime-local-source-snapshot-and-decoration-boundary.md)。
 
-迁移后的 Q-Time 只使用 `qtime_alerts.xlsx`，每个厂别的 `alerts_<厂别>` 保存历史超规及行内 `flag`。程序只在新键写入 `TRUE`，原键保留已有值。旧台账只有业务键、缺少明细和厂别证据的记录保存在同一工作簿的 `alerts_unassigned`，补齐明细后随原 Flag 并入对应厂别。默认读取按 `timekey` 筛选上一完整 ISO 周，历史查询仍需发布覆盖。迁移前继续读取旧格式及原决策文件。
+迁移后的 Q-Time 只使用 `qtime_alerts.xlsx`，每个厂别的 `alerts_<厂别>` 保存历史超规及行内 `flag`。新键按 `decoration.default_flags.qtime_oos` 初始化，原键保留已有值。旧台账只有业务键、缺少明细和厂别证据的记录保存在同一工作簿的 `alerts_unassigned`，补齐明细后随原 Flag 并入对应厂别。默认读取按 `timekey` 筛选上一完整 ISO 周，历史查询仍需发布覆盖。迁移前继续读取旧格式及原决策文件。
 
 ## 输入、业务键与结果
 
@@ -50,7 +50,7 @@ apply_qtime_spec_overrides        保存追溯列，应用可选路径规格
 build_qtime_oos_detail            按有效规格识别超规候选
                   |
                   v
-_merge_decisions                  归一化键，合并 flag，未命中默认 True
+_merge_decisions                  归一化键，合并 flag，未命中使用模块初值
                   |
                   v
 apply_qtime_decoration
@@ -184,7 +184,7 @@ value = min(round(q_spec * ratio, 6), math.nextafter(q_spec, 0.0))
 [decoration_service.py](../../../../src/indicator_domain/application/qtime/decoration_service.py)，
 存储适配在
 [decoration_repository.py](../../../../src/indicator_domain/infrastructure/qtime/decoration_repository.py)。
-当前资源路径由组合根及配置解析为 `resources/indicator_domain/qtime/qtime_oos_decoration.xlsx`。
+当前记录表为 `resources/indicator_domain/qtime/qtime_alerts.xlsx`。旧 `qtime_oos_decoration.xlsx` 仅供迁移读取，合并后不再参与决定。
 
 - 上传优先读取 `决策台账` sheet；不存在该名称时读取第一个 sheet。
 - 必须包含四键与 `flag`。上传拒绝空键和重复键。
@@ -193,11 +193,10 @@ value = min(round(q_spec * ratio, 6), math.nextafter(q_spec, 0.0))
   缺失、空字符串或其他值拒绝。上传校验比 Core 的宽松归一化更严格。
 - 管理员在站间 Q-Time 预警中心下载和上传台账。校验通过后按业务键合并提交行，在同一文件锁内原子更新，保留未提交的决定及其他 sheet。
 - 下载文件携带隐藏的决策版本页。保存时在文件锁内验证台账版本，拦截过期上传。旧版文件可按单键明确修改，多行上传只能初始化或保留已有决定。
-- 下载包含两个可见工作表。`当前超规明细` 为当前 `decoration`；`决策台账` 先拼当前候选键与
-  旧台账，再按四键保留最后一条，所以旧人工决策优先，并保留窗口外的历史决策。
-- 正常生产与已提交的监控查询在数据新鲜时自动为新超规键初始化 True。历史键曾达标、离开窗口或被标记 Delete 后，重新超规时仍使用原有决定。
+- 下载 `决策台账` 一张可见记录表，将本次明细和已存决定按四键合并。未出现在本轮的历史决定仍可维护。上传只接受已知键的 `flag` 修改。
+- 正常发布时给新键写入模块初值。同键再次超规沿用原决定。普通查询只读。
 - 新发布的本地结果保存当期全部超规候选及成员。公共读取合并当前决定，只释放 False 候选，Delete 候选同时移出统计成员。报表、矩阵、API 能在上传后立即读取新结果。旧版只含已放行候选的发布在下一次正常生产时升级。
-- 旧版非空发布的业务策略摘要还包含原决策文件的时间戳和大小。首次更新已有台账时保存该版本，用原业务策略核对旧发布，再对其中已有的候选应用当前决定。旧版空发布继续按已发布的零行结果读取。
+- 旧版本可只读查询。下一次发布或有效提交在锁内合并旧决定并升级到 `decision_schema=3`。单独迁移不刷新原发布时间。
 - 现有工作簿读写失败或结构异常通过 `QTimeDecorationAccessError` 暴露。
 
 ## 仓储输出按站点与 Lot 去重

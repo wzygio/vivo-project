@@ -13,7 +13,7 @@ def test_authorized_caller_gets_only_public_fields():
     key = 'synthetic-test-credential-not-a-real-key'
     principal = ApiClient('demo', sha256(key.encode()).hexdigest(), ('P1',), ('ARRAY',), ('SPC',))
     rows = [{
-        '分类': 'SPC', '发生站点': '0100', '部门': 'ARRAY', '层别': 'PI2',
+        '分类': 'SPC', '发生站点': '0100', '部门': 'ARRAY', '科室': 'Clean', '层别': 'PI2',
         '监控参数': 'THK', '异常事件': 'OOS', '对象类型': 'sheet',
         '对象编号': '000001', '产品型号': 'P1',
         '发生时间': '2026-10-28T09:30:00+08:00', '命中边界': 'USL',

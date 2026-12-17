@@ -8,6 +8,7 @@ from typing import Protocol
 
 import pandas as pd
 from src.shared_kernel.core.alert_history import alert_window_is_covered
+from src.yield_domain.core.sheet_lot.lot_alerts import LOT_HISTORY_INCOMPLETE, LOT_RELEASE_KEYS
 
 LOT_COLUMNS = ["超规 Lot ID", "异常 Code", "管控规格线", "实际不良率", "不良panel数", "入库时间", "阵列投入时间"]
 LOT_ATTRIBUTION_COLUMNS = ["defect_group", "factory"]
@@ -15,9 +16,7 @@ TREND_COLUMNS = ["level", "defect_group", "defect_desc", "time_period", "curr_ra
 RESULT_COLUMNS = {"lot": LOT_COLUMNS, "trend": TREND_COLUMNS}
 RESULT_SCHEMA_VERSION = 1
 TREND_ALERT_SCOPES = ("weekly",)
-LOT_RELEASE_KEYS = ["超规 Lot ID", "异常 Code", "入库时间"]
 LOT_RELEASE_COLUMNS = [*LOT_RELEASE_KEYS, "flag"]
-LOT_HISTORY_INCOMPLETE = "history_incomplete"
 TREND_HISTORY_ELIGIBLE = "history_eligible"
 TREND_RELEASE_KEYS = ["level", "defect_group", "defect_desc", "time_period", "period_scope"]
 RELEASE_KEYS = {"lot": LOT_RELEASE_KEYS, "trend": TREND_RELEASE_KEYS}

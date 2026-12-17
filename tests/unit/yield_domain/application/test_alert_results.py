@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 import pandas as pd
 import pytest
 
+from src.shared_kernel.config import ConfigLoader
 from src.yield_domain.application.alert_results import YieldAlertResults
 from src.yield_domain.infrastructure.alert_result_workbooks import YieldAlertWorkbookStore
 
@@ -52,6 +53,35 @@ def test_failure_preserves_last_success_and_other_kind(tmp_path):
     assert pd.read_excel(tmp_path / "lots.xlsx", sheet_name="P1")["超规 Lot ID"].tolist() == ["L1"]
     assert publish(service, records=[])
     assert service.read("P1", "lot", DAY).records.empty
+
+
+@pytest.mark.parametrize("blocked", [False, True])
+def test_trend_eligibility_is_visible_on_release_withdrawal_and_republication(tmp_path, monkeypatch, blocked):
+    from openpyxl import load_workbook
+
+    monkeypatch.setattr(ConfigLoader, "get_default_decoration_flag", {"yield_trend": blocked}.__getitem__)
+    service = results(tmp_path)
+    row = dict(level="code", defect_group="A", defect_desc="D1", time_period="2026-W42",
+               curr_rate=.02, prev_rate=.001, rules=["rise"], period_scope="weekly",
+               is_current=False, lot_ids='["001"]')
+    for records, eligible in [([row], True), ([], False), ([row], True)]:
+        assert publish(service, kind="trend", records=records)
+        book = load_workbook(service.store.paths["trend"])
+        try:
+            sheet = book["P1"]
+            assert [cell.value for cell in sheet[1][3:6]] == ["time_period", "history_eligible", "flag"]
+            assert sheet["E2"].value is eligible and sheet["F2"].value is blocked
+            assert sheet.column_dimensions["E"].width >= 20 and not sheet.column_dimensions["E"].hidden
+            assert sheet["E1"].comment and sheet["F1"].comment
+            assert sheet.freeze_panes == "A2" and sheet.auto_filter.ref == "A1:L2"
+            assert len(sheet.conditional_formatting) == 1
+            rule = sheet.conditional_formatting["E2:F2"][0]
+            assert rule.dxf.fill.bgColor.rgb.endswith("C6EFCE")
+            assert all(token in rule.formula[0] for token in ('$J2="weekly"', '$E2=TRUE', '$F2=FALSE'))
+            assert not book["P1__meta"].auto_filter.ref
+        finally:
+            book.close()
+        assert service.read("P1", "trend", DAY).records.empty == (blocked or not eligible)
 
 
 def test_missing_stale_policy_and_uncovered_results_are_distinct(tmp_path):
@@ -123,6 +153,7 @@ def test_historical_trend_rows_do_not_turn_current_status_red(tmp_path):
 def test_saved_monthly_trends_are_suppressed_and_weekly_policy_keys_the_cache(tmp_path, monkeypatch):
     from src.yield_domain.application import alert_results as module
 
+    monkeypatch.setattr(ConfigLoader, "get_default_decoration_flag", {"yield_trend": False}.__getitem__)
     service = results(tmp_path)
     base = {'level': 'group', 'defect_group': 'G', 'defect_desc': None,
             'curr_rate': .02, 'prev_rate': .001, 'rules': ['rise'], 'is_current': True}
@@ -161,6 +192,8 @@ def test_download_partial_flag_edits_republication_and_cached_public_projection(
     from app.sections.shared.alert_results import read_alert_result
     from src.yield_domain import composition
 
+    monkeypatch.setattr(ConfigLoader, "get_default_decoration_flag",
+                        {"yield_lot": True, "yield_trend": False}.__getitem__)
     service = results(tmp_path)
     monkeypatch.setattr(composition, "build_yield_alert_results", lambda **_: service)
     key = "超规 Lot ID" if kind == "lot" else "defect_group"
@@ -174,32 +207,40 @@ def test_download_partial_flag_edits_republication_and_cached_public_projection(
     def visible():
         return read_alert_result(row_key, "P1", DAY)["records"][key].tolist()
 
+    tab = "P1"
+
     def download():
         return pd.read_excel(BytesIO(service.store.decision_workbook("P1", kind)),
-                             sheet_name="P1__flags", dtype=object, keep_default_na=False)
+                             sheet_name=tab, dtype=object, keep_default_na=False)
 
     def edit(value):
         change = download().iloc[:1].assign(flag=value)
         stream = BytesIO()
         with pd.ExcelWriter(stream) as writer:
-            change.to_excel(writer, sheet_name="P1__flags", index=False)
+            change.to_excel(writer, sheet_name=tab, index=False)
         service.store.update_decisions("P1", kind, stream.getvalue())
 
     assert visible() == ([] if kind == "lot" else ["001", "002"])
     from openpyxl import load_workbook
     stale = load_workbook(BytesIO(service.store.decision_workbook("P1", kind)))
-    stale["P1__flags"].cell(row=3, column=stale["P1__flags"].max_column).value = "Delete"
+    flag_column = next(cell.column for cell in stale[tab][1] if cell.value == "flag")
+    stale[tab].cell(row=3, column=flag_column).value = "Delete"
     stale_upload = BytesIO()
     stale.save(stale_upload)
     edit(False)
     assert visible() == (["001"] if kind == "lot" else ["001", "002"])
     edit("Delete")
+    if kind == "trend":
+        edited = load_workbook(service.store.paths[kind])
+        assert edited["P1"]["E2"].value is True and edited["P1"]["F2"].value == "Delete"
+        assert edited["P1"].auto_filter.ref == "A1:L3"
+        edited.close()
     with pytest.raises(ValueError, match="重新下载"):
         service.store.update_decisions("P1", kind, stale_upload.getvalue())
     assert visible() == ([] if kind == "lot" else ["002"])
     legacy = BytesIO()
     with pd.ExcelWriter(legacy) as writer:
-        download().assign(flag=False).to_excel(writer, sheet_name="P1__flags", index=False)
+        download().assign(flag=False).to_excel(writer, sheet_name=tab, index=False)
     with pytest.raises(ValueError, match="旧版"):
         service.store.update_decisions("P1", kind, legacy.getvalue())
     publish(service, kind=kind, records=[])
@@ -232,10 +273,10 @@ def test_yield_alert_centers_render_and_apply_admin_upload(tmp_path, monkeypatch
         app.query_params["admin"] = spelling
         app.run()
         assert [widget.key for widget in app.file_uploader] == ["yield_P1_lot_upload", "yield_P1_trend_upload"]
-    flags = pd.read_excel(BytesIO(service.store.decision_workbook("P1", "lot")), sheet_name="P1__flags")
+    flags = pd.read_excel(BytesIO(service.store.decision_workbook("P1", "lot")), sheet_name="P1")
     data = BytesIO()
     with pd.ExcelWriter(data) as writer:
-        flags.assign(flag=False).to_excel(writer, sheet_name="P1__flags", index=False)
+        flags.assign(flag=False).to_excel(writer, sheet_name="P1", index=False)
     app.file_uploader(key="yield_P1_lot_upload").upload("decisions.xlsx", data.getvalue()).run()
     app.button(key="yield_P1_lot_save").click().run()
     assert not app.exception

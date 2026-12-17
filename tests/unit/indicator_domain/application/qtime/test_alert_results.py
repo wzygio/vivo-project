@@ -29,11 +29,23 @@ def service(tmp_path: Path, *, clock=lambda: NOW):
     return QTimeAlertResults(QTimeAlertWorkbook(tmp_path / "qtime-alerts.xlsx"), ttl_seconds=86400, clock=clock)
 
 
+def release_fixture(results):
+    """Exercise the real administrator write path when a test requires released facts."""
+    from src.shared_kernel.core.decoration_revision import decision_revision
+    from src.indicator_domain.core.qtime.decoration import QTIME_KEY_COLUMNS
+
+    ledger = results.store.load_decisions()
+    if not ledger.empty and ledger.flag.ne(False).any():
+        revision = decision_revision("qtime", ledger, QTIME_KEY_COLUMNS)
+        results.store.save_decisions(ledger.assign(flag=False), revision=revision)
+
+
 def publish_all(results, frame=None):
     frame = rows() if frame is None else frame
     for shop in ("ARRAY", "OLED", "TP"):
         chosen = frame if shop == "ARRAY" else frame.iloc[:0]
         results.publish(shop, chosen, chosen, HEALTH, AS_OF)
+    release_fixture(results)
 
 
 def test_empty_alert_tables_remain_ok_when_shop_dates_differ_and_expire(tmp_path):
@@ -67,6 +79,7 @@ def test_display_completes_missing_shop_tables_and_preserves_published_alerts(tm
     from src.indicator_domain import composition
     results = service(tmp_path)
     results.publish("ARRAY", rows(), rows(), HEALTH, AS_OF)
+    release_fixture(results)
     with pd.ExcelWriter(results.store.path, engine="openpyxl", mode="a") as writer:
         pd.DataFrame({"note": ["preserve user notes"]}).to_excel(writer, sheet_name="notes", index=False)
     before = results.store.read()
@@ -136,6 +149,7 @@ def test_published_reader_filters_exact_product_and_last_iso_week(tmp_path):
 def test_report_selection_preserves_rolling_window_shop_and_station_scope(tmp_path):
     results = service(tmp_path)
     results.publish("ARRAY", rows(), rows(), HEALTH, AS_OF)
+    release_fixture(results)
     value = results.read(
         "M678", AS_OF, shops=("ARRAY",), step_descriptions=("PATH2",),
         start_date="2026-09-01", end_date="2026-10-27",
@@ -150,6 +164,7 @@ def test_same_lot_across_shops_is_counted_once(tmp_path):
     for shop in ("ARRAY", "OLED", "TP"):
         source = rows().iloc[:1].assign(shop=shop)
         results.publish(shop, source, source, HEALTH, AS_OF)
+    release_fixture(results)
     value = results.read("M678", AS_OF)
     assert value["state"] == "alert" and len(value["records"]) == 3
     assert value["metadata"]["total_lots"] == 1
@@ -168,6 +183,7 @@ def test_explicit_empty_template_is_not_a_successful_publication(tmp_path):
     # Templates have no invented freshness or completed-analysis timestamp.
     assert results.store.read()['__meta__'].empty
     results.publish('ARRAY', rows(), rows(), HEALTH, AS_OF)
+    release_fixture(results)
     assert results.read('M678', AS_OF, shops=('ARRAY',))['state'] == 'alert'
     assert results.read('M678', AS_OF)['state'] == 'alert'  # Empty shops are passing.
 
@@ -243,14 +259,10 @@ def test_station_decisions_change_report_matrix_and_api_without_republication(tm
     from src.indicator_domain import composition
     from src.indicator_domain.application.qtime.decoration_service import build_qtime_decoration_workbook
     from src.indicator_domain.application.qtime.service import QTimeReportService
-    from src.indicator_domain.infrastructure.qtime.decoration_repository import QTimeDecorationRepository
     from src.shared_kernel.data_health import attach_data_health, make_data_health
 
-    decisions = QTimeDecorationRepository(tmp_path / "flags.xlsx")
     results = service(tmp_path)
-    results.store.legacy_decision_path = decisions.decoration_path
-    results.decisions_provider = decisions.load_decisions
-    results.decision_signature = lambda: decisions.decoration_path.stat().st_mtime_ns
+    decisions = results.store
     monkeypatch.setattr(composition, "build_qtime_alert_results", lambda **_: results)
     source = rows()
 
@@ -297,7 +309,7 @@ def test_station_decisions_change_report_matrix_and_api_without_republication(tm
     assert report.update_decisions(first_session).status == "error"
     check("ok")
     assert "LAST" not in query().details.lot_id.tolist()
-    assert results.store.path.read_bytes() == before
+    assert results.store.path.read_bytes() != before
     source.loc[source.lot_id.eq("LAST"), "wait_time"] = 10.
     report.publish_alert_results(query(), "ARRAY", AS_OF)
     source.loc[source.lot_id.eq("LAST"), "wait_time"] = 15.
@@ -322,12 +334,10 @@ def test_atomic_publish_failure_preserves_old_success_and_other_shop_sheets(tmp_
     assert not list(tmp_path.glob(".*.tmp.xlsx"))
 
 
-def test_legacy_publication_keeps_its_policy_and_applies_new_decisions(tmp_path, monkeypatch):
-    import hashlib
+def test_legacy_publication_migrates_and_updates_only_product_history(tmp_path, monkeypatch):
     from src.indicator_domain import composition
     from src.indicator_domain.application.qtime.decoration_service import DECISION_SHEET_NAME
     from src.indicator_domain.core.qtime.decoration import DECISION_COLUMNS
-    from src.indicator_domain.infrastructure.qtime.decoration_repository import QTimeDecorationRepository
 
     monkeypatch.setattr(composition.ConfigLoader, "get_domain_resource_path",
                         lambda _domain, key, *_args: tmp_path / f"{key}.xlsx")
@@ -336,23 +346,14 @@ def test_legacy_publication_keeps_its_policy_and_applies_new_decisions(tmp_path,
     ledger.to_excel(ledger_path, sheet_name=DECISION_SHEET_NAME, index=False)
     results = composition.build_qtime_alert_results()
     results.clock = lambda: NOW
-    original_policy = results.policy_signature
-    settings = ("qtime-published-v1", composition.OUTPUT_POLICY_VERSION,
-                composition.ConfigLoader.get_indicator_data_exclusion(),
-                composition.ConfigLoader.get_data_forward_policy().signature,
-                composition.ConfigLoader.get_report_cutoff_policy().signature,
-                composition.ConfigLoader.load_domain_config("indicator_domain", "qtime").get("qtime", {}),
-                composition._qtime_decision_signature())
-    results.policy_signature = lambda: hashlib.sha256(repr(settings).encode()).hexdigest()
     results.publish("ARRAY", rows(), rows(), HEALTH, AS_OF)
-    before = results.store.path.read_bytes()
-    results.policy_signature = original_policy
+    before = ledger_path.read_bytes()
     assert results.read("M678", AS_OF, shops=("ARRAY",))["state"] == "alert"
-    repository = QTimeDecorationRepository(ledger_path)
+    repository = results.store
     for flag, state in [("Delete", "ok"), (True, "ok"), (False, "alert")]:
         repository.save_decisions(ledger.iloc[:1].assign(flag=flag))
         assert results.read("M678", AS_OF, shops=("ARRAY",))["state"] == state
-    assert results.store.path.read_bytes() == before
+    assert ledger_path.read_bytes() == before
 
 
 @pytest.mark.parametrize("empty_tp", [False, True])
@@ -366,6 +367,7 @@ def test_snapshot_refresh_cli_replaces_outdated_publication_with_readable_result
 
     results = service(tmp_path)
     results.publish("ARRAY", rows(), rows(), HEALTH, AS_OF - timedelta(days=1))
+    release_fixture(results)
     assert results.read("M678", AS_OF, shops=("ARRAY",))["state"] == "error"
 
     class DataPort:
@@ -383,15 +385,7 @@ def test_snapshot_refresh_cli_replaces_outdated_publication_with_readable_result
                 rows().assign(shop=query.shop), make_data_health(**HEALTH),
             )
 
-    class Decisions:
-        decoration_path = tmp_path / "decisions.xlsx"
-
-        def load_decisions(self):
-            return rows()[["prodcode", "step_desc", "lot_id", "timekey", "flag"]]
-
-    Decisions.decoration_path.touch()
-    results.store.legacy_decision_path = Decisions.decoration_path
-    report = QTimeReportService(DataPort(), Decisions(), alert_results=results)
+    report = QTimeReportService(DataPort(), results.store, alert_results=results)
     for cached in get_qtime_cached_funcs():
         cached.clear()
     try:

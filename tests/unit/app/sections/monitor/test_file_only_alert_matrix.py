@@ -49,7 +49,7 @@ def test_default_yield_cells_never_call_report_analysis(tmp_path, monkeypatch):
 
     # Edit the exported ledger independently of the publication's storage format.
     workbook = load_workbook(BytesIO(publisher.store.decision_workbook("M678", "lot")))
-    sheet = workbook["M678__flags"]
+    sheet = workbook["M678"]
     flag = next(cell.column for cell in sheet[1] if cell.value == "flag")
     sheet.cell(2, flag).value = False
     edited = BytesIO()

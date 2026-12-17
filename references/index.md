@@ -8,6 +8,7 @@
 
 | 问题 / 关键词 | 首选文件 |
 |---|---|
+| 站点第三码、主工艺与异常 API 科室 | [发生站点与科室映射](domain/inline_domain/shared/rules-station-section.md) |
 | 巡检如何向异常 API、邮件和页面供数、SPC 周片号更新与历史查询 | [异常 API、巡检、邮件与报表页面的数据流](domain/api/anomaly/data-flow-anomaly-api.md) |
 | 自动巡检、无人访问仍生产预警、全看板模块、每日07:15、周一／周二邮件调度 | [自动巡检说明](domain/api/inspection/architecture-automatic-inspection.md) |
 | 预警邮件推送、责任人分派、测试收件人覆盖、SMTP、定时任务及失败重试 | [预警邮件规则](domain/api/notification/rules-alert-notification.md) |
@@ -58,7 +59,7 @@
 | Yield Lot/趋势预警结果文件、原报表发布、空结果/失败元数据、矩阵直读与全产品补齐 | [Yield 预警结果规则](domain/yield_domain/shared/rules-yield-alert-results.md) |
 | 上一 ISO 周全产品良率 PPT、预警结论、模板和看板导出 | [Yield 良率周报规则](domain/yield_domain/shared/rules-yield-weekly-report.md) |
 | Mapping 坐标、矩阵修饰、随机分布与守恒 | [Mapping 算法](domain/yield_domain/mapping/algorithm-mapping.md) |
-| MWD 月周日趋势、修饰表、Code / Group 汇总与跨月平滑 | [MWD 趋势算法](domain/yield_domain/mwd_trend/algorithm-mwd-trend.md) |
+| MWD 月周日趋势、修饰表、Code / Group 汇总、周度趋势预警最低过货数与跨月平滑 | [MWD 趋势算法](domain/yield_domain/mwd_trend/algorithm-mwd-trend.md) |
 | 全产品半年／季度／月度不良率、独立过货数、Excel历史快照、Code筛选及季报Top5 | [年度趋势历史规则](domain/yield_domain/mwd_trend/rules-period-trend-history.md) |
 | Sheet / Lot 不良率、热点分配与覆盖率计算 | [Sheet / Lot 算法](domain/yield_domain/sheet_lot/algorithm-sheet-lot.md) |
 | 共享内核、配置、日志、缓存与数据库公共能力 | [共享内核概览](design/shared_kernel/overview-shared-kernel.md) |
@@ -76,7 +77,7 @@
 | 问题 / 关键词 | 首选文件 |
 |---|---|
 | Streamlit UI 开发、改造、排障、评审必读；预加载／按需查询、级联筛选、fragment、重复加载、缓存与刷新、Plotly 和页面滚动、浏览器验收 | [UI 交互与性能设计规范](design/shared_kernel/interaction-streamlit-ui-standard.md) |
-| 数据修饰统一语义、主表内 Flag、历史留存与时间筛选、分层职责 | [数据修饰架构范式](design/shared_kernel/architecture-data-decoration.md) |
+| 数据修饰统一语义、预警单表、行内 Flag 首次初始化与手动修改、旧表迁移、历史留存与时间筛选、分层职责 | [数据修饰架构范式](design/shared_kernel/architecture-data-decoration.md) |
 | Infrastructure 刷新、原始快照、增量回读、TTL、强刷、中午截止、Yield 精确入库时间；Streamlit 定时启动/重启、Windows 计划任务及进程清理 | [系统数据刷新机制](design/shared_kernel/data-flow-infrastructure-refresh.md) |
 | 多用户共享缓存、max_entries、同键并发、查询收起、定向失效与跨进程边界 | [看板共享缓存设计](design/shared_kernel/architecture-shared-dashboard-cache.md) |
 | 数据健康、空窗口、失败降级、应用出站端口、缓存隔离与架构守卫 | [数据健康与出站端口](design/shared_kernel/architecture-data-health-and-outbound-ports.md) |

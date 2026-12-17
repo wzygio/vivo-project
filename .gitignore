@@ -21,6 +21,7 @@ __pycache__/
 .env
 .env.*
 !skills/trace-id-history/.env.example
+!skills/trace-concentration/.env.example
 
 # 临时数据
 data/

@@ -151,8 +151,7 @@ def test_renamed_spc_oos_persistence_preserves_delete(monkeypatch, tmp_path):
     assert generated["flag"].tolist() == ["Delete"]
     alerts = build_limit_alerts(generated, time_column="sheet_start_time", reference_date=date(2026, 9, 7))
     assert alerts.empty
-    decisions = pd.read_excel(workbook, sheet_name="M__flags")
-    assert decisions["flag"].tolist() == ["Delete"]
+    assert "M__flags" not in pd.ExcelFile(workbook).sheet_names
 
 
 @pytest.mark.parametrize("filename", ["manual-ooc.xlsx", "spc_oos_decoration.xlsx"])

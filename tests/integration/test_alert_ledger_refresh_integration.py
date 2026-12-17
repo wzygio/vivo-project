@@ -1,6 +1,6 @@
 """Sheet OOS 修饰刷新机制集成测试（Phase 7.1）。
 
-端到端验证：旧格式工作簿首写（空 __flags、不继承旧表 flag）、决策变更同步、
+端到端验证：旧格式工作簿首写（保留旧决定）、决策变更同步、
 系统自写无二次触发、revision 推进立即重建、写失败保留旧状态。
 全部使用 tmp_path 真实工作簿，不触碰真实 resources/。
 """
@@ -98,7 +98,7 @@ def _write_legacy_workbook(product_dir: Path) -> Path:
     """构造旧格式工作簿：单产品 sheet（明细列 + flag），含重复键与显式 True。
 
     - S1 flag=False、S2 重复键 [True, Delete]、S9 flag=True（历史键）
-    - 新语义下这些 flag 永远不生效（不做迁移），仅用于验证"不继承"与首写行为
+    - 旧版同键多行沿用最后一条决定，过期键留档
     """
     product_dir.mkdir(parents=True, exist_ok=True)
     workbook_path = product_dir / OOS_DECORATION_FILE_NAME
@@ -148,7 +148,7 @@ def _flags_by_sheet_id(df: pd.DataFrame) -> dict[str, object]:
 
 
 # ---------------------------------------------------------------------------
-# 场景 1：旧格式工作簿首写端到端（不迁移 flag）+ 二次运行幂等
+# 场景 1：旧格式工作簿首写端到端（迁移 flag）+ 二次运行幂等
 # ---------------------------------------------------------------------------
 
 
@@ -157,12 +157,12 @@ def test_first_write_migrates_previous_flags_and_idempotent_second_run(tmp_path:
     workbook_path = _write_legacy_workbook(product_dir)
     result = _run_prepare(product_dir, revision="R1", now=NOW)
     assert result.refresh_reason == "missing"
-    assert result.decision_sheet == "Z571__flags"
+    assert result.decision_sheet == SHEET
     decisions = load_alert_decisions(product_dir, sheet_name=SHEET)
     assert list(decisions.columns) == [*OOS_KEY_COLUMNS, "flag"]
     assert _flags_by_sheet_id(decisions) == {"S1": False, "S2": "Delete", "S9": True}
     product = _read_product_sheet(workbook_path)
-    assert _flags_by_sheet_id(product) == {"S1": False, "S2": "Delete"}
+    assert _flags_by_sheet_id(product) == {"S1": False, "S2": "Delete", "S9": True}
     assert result.raw_measurements_df["sheet_id"].tolist() == ["S1"]
     assert result.raw_measurements_df["param_value"].tolist() == [7.5]
 
@@ -197,10 +197,10 @@ def test_decision_change_triggers_rewrite_and_updates_signature(tmp_path: Path) 
     workbook_path = _write_legacy_workbook(product_dir)
     _run_prepare(product_dir, revision="R1", now=NOW)
 
-    # 用户直接编辑 __flags：写入 S1=True（保持修饰）、S2=False（关闭修饰）
-    decisions = _read_product_sheet(workbook_path)[[*OOS_KEY_COLUMNS]].copy()
-    decisions["flag"] = [True, False]
-    write_result = replace_workbook_sheets(workbook_path, {"Z571__flags": decisions})
+    # 用户直接编辑产品页：写入 S1=True（保持修饰）、S2=False（关闭修饰）
+    decisions = _read_product_sheet(workbook_path)
+    decisions["flag"] = [True, False, True]
+    write_result = replace_workbook_sheets(workbook_path, {SHEET: decisions})
     assert write_result.written, write_result.error
     expected_signature = _spc_refresh_signature(decisions)
 
@@ -213,7 +213,7 @@ def test_decision_change_triggers_rewrite_and_updates_signature(tmp_path: Path) 
     # 返回 payload 与产品 sheet 按新决策生效
     assert _flags_by_sheet_id(result.decoration_df) == {"S1": True, "S2": False}
     product = _read_product_sheet(workbook_path)
-    assert _flags_by_sheet_id(product) == {"S1": True, "S2": False}
+    assert _flags_by_sheet_id(product) == {"S1": True, "S2": False, "S9": True}
 
     # 三态作用同步：S1 恢复修饰（截断到 spec 内）；S2 恢复展示（保留真实值）
     decorated = result.raw_measurements_df
@@ -264,10 +264,10 @@ def test_revision_change_rebuilds_immediately(tmp_path: Path, monkeypatch) -> No
     workbook_path = _write_legacy_workbook(product_dir)
     _run_prepare(product_dir, revision="R1", now=NOW)
 
-    # 预写用户决策台账（__flags 只记人为决策）：S1 关闭修饰、S2 标记 Delete
-    decisions = _read_product_sheet(workbook_path)[[*OOS_KEY_COLUMNS]].copy()
-    decisions["flag"] = [False, "Delete"]
-    write_result = replace_workbook_sheets(workbook_path, {"Z571__flags": decisions})
+    # 预写用户决策台账：S1 关闭修饰、S2 标记 Delete
+    decisions = _read_product_sheet(workbook_path)
+    decisions["flag"] = [False, "Delete", True]
+    write_result = replace_workbook_sheets(workbook_path, {SHEET: decisions})
     assert write_result.written, write_result.error
 
     write_calls: list[tuple[str, ...]] = []
@@ -279,7 +279,7 @@ def test_revision_change_rebuilds_immediately(tmp_path: Path, monkeypatch) -> No
 
     monkeypatch.setattr(oos_decoration, "replace_workbook_sheets", spy)
 
-    # TTL 内仅推进 revision → 立即重写一次（产品 sheet + meta；__flags 不动）
+    # TTL 内仅推进 revision → 立即重写一次（产品 sheet + meta）
     rebuilt_at = NOW + timedelta(hours=1)
     result = _run_prepare(product_dir, revision="R2", now=rebuilt_at)
 
@@ -292,10 +292,9 @@ def test_revision_change_rebuilds_immediately(tmp_path: Path, monkeypatch) -> No
 
     # 用户决策在重建后仍保留
     product = _read_product_sheet(product_dir / OOS_DECORATION_FILE_NAME)
-    assert _flags_by_sheet_id(product) == {"S1": False, "S2": "Delete"}
-    assert _flags_by_sheet_id(pd.read_excel(workbook_path, sheet_name=f"{SHEET}__flags")) == {
-        "S1": False, "S2": "Delete",
-    }
+    assert _flags_by_sheet_id(product) == {"S1": False, "S2": "Delete", "S9": True}
+    assert f"{SHEET}__flags" not in pd.ExcelFile(workbook_path).sheet_names
+    assert product.is_current.tolist() == [True, True, False]
 
 
 # ---------------------------------------------------------------------------
@@ -328,3 +327,14 @@ def test_write_failure_raises_and_preserves_old_state(tmp_path: Path, monkeypatc
     meta_after = load_refresh_meta(product_dir, OOS_DECORATION_FILE_NAME, SCOPE, SHEET)
     assert meta_after == meta_before
     assert meta_after["product_revision"] == "R1"
+
+
+def test_empty_split_product_still_retains_the_history_schema(tmp_path):
+    from src.inline_domain.infrastructure.shared.alert_decisions import AlertDecisionWorkbook
+
+    path = tmp_path / OOS_DECORATION_FILE_NAME
+    empty = pd.DataFrame(columns=[*OOS_KEY_COLUMNS, "flag"])
+    assert replace_workbook_sheets(path, {SHEET: empty, f"{SHEET}__flags": empty}).written
+    download = AlertDecisionWorkbook(path, OOS_KEY_COLUMNS, default=True).download(SHEET)
+    assert "is_current" in download["决策台账"]
+    assert download["决策台账"].empty

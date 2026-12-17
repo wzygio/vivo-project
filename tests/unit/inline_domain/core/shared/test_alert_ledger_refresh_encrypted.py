@@ -7,7 +7,7 @@ openpyxl 句柄实现——等价于"COM 能透明解密读取"的行为契约�
 覆盖（缺陷 1/2 修复回归）：
 - 加密 + __flags 已存在 → 4h 门控生效，persist 不重写、不覆写 __flags；
 - 加密 + __flags 缺失但旧产品 sheet 存在 → 首写物化空 __flags（不继承旧表 flag），幂等；
-- 加密 + __flags 缺失 → load_alert_decisions 返回空台账而非抛错；
+- 加密 + __flags 缺失 → load_alert_decisions 读取产品页；
 - openpyxl 与 COM 都无法枚举 → 读/persist 一律抛 AlertLedgerReadError。
 """
 
@@ -117,9 +117,9 @@ def _spy_writes(monkeypatch) -> list[tuple[str, ...]]:
     write_calls: list[tuple[str, ...]] = []
     real_replace = oos_decoration.replace_workbook_sheets
 
-    def spy(path, sheets):
+    def spy(path, sheets, **kwargs):
         write_calls.append(tuple(sheets.keys()))
-        return real_replace(path, sheets)
+        return real_replace(path, sheets, **kwargs)
 
     monkeypatch.setattr(oos_decoration, "replace_workbook_sheets", spy)
     return write_calls
@@ -136,8 +136,8 @@ def _simulate_encrypted_workbook(monkeypatch, workbook: Path):
     real_load_workbook = openpyxl.load_workbook
 
     def _load_workbook(path, *args, **kwargs):
-        if Path(path) == Path(workbook):
-            raise RuntimeError("enterprise-encrypted")
+        if Path(getattr(path, "name", path) if hasattr(path, "read") else path) == Path(workbook):
+            raise OSError("enterprise-encrypted")
         return real_load_workbook(path, *args, **kwargs)
 
     def _com_sheet_names(path: Path) -> list[str]:
@@ -189,7 +189,7 @@ def _persist_kwargs(**overrides) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def test_encrypted_workbook_with_flags_sheet_skips_rewrite_within_ttl(
+def test_encrypted_workbook_with_flags_sheet_migrates_within_ttl(
     tmp_path: Path, monkeypatch
 ) -> None:
     product_dir = _make_product_dir(tmp_path)
@@ -218,27 +218,28 @@ def test_encrypted_workbook_with_flags_sheet_skips_rewrite_within_ttl(
         product_dir, detail, **_persist_kwargs(now=NOW + timedelta(hours=1))
     )
 
-    # 4h 门控对加密文件同样生效：TTL 内不重写，文件字节不变
-    assert write_calls == []
-    assert workbook.read_bytes() == bytes_before
+    # 旧双表即使在 TTL 内也需迁移一次。
+    assert write_calls == [(SHEET, REFRESH_META_SHEET_NAME)]
+    assert workbook.read_bytes() != bytes_before
+    assert com_read_sheet(workbook, f"{SHEET}__flags").empty
     # 决策来自用户维护的 __flags（S1=False），而非系统默认 True
     assert merged["flag"].tolist() == [False, True]
 
     # TTL 到期 → 只重写产品 sheet + meta；__flags 不在写入集合，用户决策不被覆写
     persist_alert_ledger(
-        product_dir, detail, **_persist_kwargs(now=NOW + timedelta(hours=4))
+        product_dir, detail, **_persist_kwargs(now=NOW + timedelta(hours=5))
     )
-    assert write_calls == [(SHEET, REFRESH_META_SHEET_NAME)]
-    flags_after = com_read_sheet(workbook, f"{SHEET}__flags")
+    assert write_calls == [(SHEET, REFRESH_META_SHEET_NAME)] * 2
+    flags_after = com_read_sheet(workbook, SHEET)
     assert flags_after["flag"].tolist() == [False, True]
 
 
 # ---------------------------------------------------------------------------
-# b) 加密 + __flags 缺失但旧产品 sheet 存在：首写生成空 __flags（不继承），幂等
+# b) 加密 + __flags 缺失但旧产品 sheet 存在：首写保留原决定，幂等
 # ---------------------------------------------------------------------------
 
 
-def test_encrypted_workbook_first_write_migrates_flags_idempotent(
+def test_encrypted_workbook_first_write_preserves_flags_idempotent(
     tmp_path: Path, monkeypatch
 ) -> None:
     product_dir = _make_product_dir(tmp_path)
@@ -249,7 +250,7 @@ def test_encrypted_workbook_first_write_migrates_flags_idempotent(
 
     merged = persist_alert_ledger(product_dir, detail, **_persist_kwargs())
 
-    assert write_calls == [(SHEET, f"{SHEET}__flags", REFRESH_META_SHEET_NAME)]
+    assert write_calls == [(SHEET, REFRESH_META_SHEET_NAME)]
     assert merged["flag"].tolist() == [False, True]
     decisions = load_alert_decisions(product_dir, sheet_name=SHEET)
     assert decisions["flag"].tolist() == [False, True]
@@ -262,17 +263,17 @@ def test_encrypted_workbook_first_write_migrates_flags_idempotent(
     assert len(write_calls) == 1
     assert workbook.read_bytes() == bytes_before
     assert merged_again["flag"].tolist() == [False, True]
-    flags_after = com_read_sheet(workbook, f"{SHEET}__flags")
+    flags_after = com_read_sheet(workbook, SHEET)
     assert flags_after["flag"].tolist() == [False, True]
 
 
 
 # ---------------------------------------------------------------------------
-# c) 加密 + __flags 缺失：load_alert_decisions 返回空台账而非抛错
+# c) 加密 + __flags 缺失：load_alert_decisions 读取产品页
 # ---------------------------------------------------------------------------
 
 
-def test_encrypted_workbook_without_flags_sheet_returns_empty_ledger(
+def test_encrypted_workbook_without_flags_sheet_reads_product_flags(
     tmp_path: Path, monkeypatch
 ) -> None:
     product_dir = _make_product_dir(tmp_path)
@@ -281,10 +282,10 @@ def test_encrypted_workbook_without_flags_sheet_returns_empty_ledger(
 
     decisions = load_alert_decisions(product_dir, sheet_name=SHEET)
 
-    assert decisions.empty
+    assert decisions["flag"].tolist() == [False, True]
     assert list(decisions.columns) == [*OOS_KEY_COLUMNS, "flag"]
     # 决策签名走确定性空值，全新加密工作簿不再向页面抛错
-    assert compute_decision_signature(decisions) == EMPTY_DECISION_SIGNATURE
+    assert compute_decision_signature(decisions) != EMPTY_DECISION_SIGNATURE
 
 
 # ---------------------------------------------------------------------------
@@ -304,6 +305,7 @@ def test_unreadable_workbook_raises_read_error(tmp_path: Path, monkeypatch) -> N
         raise RuntimeError("COM unavailable")
 
     monkeypatch.setattr(excel_tools, "_list_sheet_names_via_com", _broken_com_enum)
+    monkeypatch.setattr(excel_tools, "_read_all_sheets_via_com", _broken_com_enum)
     bytes_before = workbook.read_bytes()
 
     # 双失败 → 枚举结果为 None（文件不可读），不得当作空清单

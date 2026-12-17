@@ -41,12 +41,11 @@ def test_sheet_decisions_survive_reinspection_and_manual_edits(tmp_path, scope, 
     with pytest.raises(ValueError, match="重新下载"):
         admin.update("M", changes.assign(flag="Delete"), revision=original)
     # An edit made directly in Excel takes effect before the next report refresh.
-    if scope.startswith("aoi_"):
-        with pd.ExcelFile(path) as workbook:
-            assert workbook.sheet_names == ["M"]
-        assert replace_workbook_sheets(path, {"M": source.assign(flag="Delete")}).written
-    else:
-        assert replace_workbook_sheets(path, {"M__flags": changes.assign(flag="Delete")}).written
+    with pd.ExcelFile(path) as workbook:
+        expected = {"M"} if scope.startswith("aoi_") else {"M", "__refresh_meta__"}
+        assert set(workbook.sheet_names) == expected
+    assert set(exported) == {"决策台账", VERSION_SHEET}
+    assert replace_workbook_sheets(path, {"M": changes.assign(flag="Delete")}).written
     assert reader.read(scope, "M")["frame"].flag.tolist() == ["Delete"]
     refresh(source.iloc[:0])
     assert reader.read(scope, "M")["frame"].empty

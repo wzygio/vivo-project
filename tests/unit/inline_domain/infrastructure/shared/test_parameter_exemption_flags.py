@@ -26,7 +26,6 @@ def test_persisted_exempt_flags_preserve_delete_and_manual_decisions(
     decisions = detail.iloc[:3].assign(flag=[True, "Delete", False])
     path = tmp_path / "custom.xlsx"
     decisions.to_excel(path, sheet_name="M__flags", index=False)
-    stored_decisions = pd.read_excel(path, sheet_name="M__flags")
     outcome = persist_alert_ledger_outcome(
         tmp_path, detail, "custom.xlsx", "M", keys,
         parameter_column=parameter_column, exempt_param_name_contains=[" pPa ", "A.B"],
@@ -34,7 +33,7 @@ def test_persisted_exempt_flags_preserve_delete_and_manual_decisions(
     actual = pd.read_excel(path, sheet_name="M")
     assert actual["flag"].tolist() == [True, "Delete", False, False, True]
     assert outcome.decisions_df["flag"].tolist() == actual["flag"].tolist()
-    pd.testing.assert_frame_equal(pd.read_excel(path, sheet_name="M__flags")[stored_decisions.columns].iloc[:3], stored_decisions)
+    assert "M__flags" not in pd.ExcelFile(path).sheet_names
     assert "flag" not in detail
 
 
@@ -129,9 +128,9 @@ def test_spc_effective_exemption_preserves_manual_true_and_delete(tmp_path, kind
                   key_columns=keys, scope="spc", alarm_type=kind, parameter_column="param_name")
 
     exempt = persist_alert_ledger_outcome(**kwargs, exempt_param_name_contains=("ppa",))
-    assert exempt.decoration_df.flag.tolist() == [False, "Delete"]
-    assert pd.read_excel(path, sheet_name="M").flag.tolist() == [False, "Delete"]
-    assert pd.read_excel(path, sheet_name="M__flags").flag.tolist() == [True, "Delete"]
+    assert exempt.decoration_df.flag.tolist() == [True, "Delete"]
+    assert pd.read_excel(path, sheet_name="M").flag.tolist() == [True, "Delete"]
+    assert "M__flags" not in pd.ExcelFile(path).sheet_names
     restored = persist_alert_ledger_outcome(**kwargs, exempt_param_name_contains=())
     assert restored.decoration_df.flag.tolist() == [True, "Delete"]
 

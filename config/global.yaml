@@ -31,7 +31,7 @@ decoration:
     aoi_rs_ooc: true
     aoi_rs_trend: false
     yield_lot: true
-    yield_trend: false
+    yield_trend: true
     qtime_oos: true
     ijp_aa: false
     ijp_hole: false

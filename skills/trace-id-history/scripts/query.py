@@ -9,11 +9,11 @@ import sys
 
 if __package__:
     from .trace_client import MODULES, Client, QueryError, quality_query
-    from .report import markdown, save_report
+    from .report import html_report, save_report, validate_report_path
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from trace_client import MODULES, Client, QueryError, quality_query
-    from report import markdown, save_report
+    from report import html_report, save_report, validate_report_path
 
 SECTIONS = ('id_history', 'trend_history', 'both')
 BATCH_SIZE = 1000
@@ -86,8 +86,8 @@ def main():
     parser.add_argument('--section', choices=SECTIONS, default='both', help='默认合查所有适用项目')
     parser.add_argument('--module', dest='modules', choices=MODULES, action='append',
                         help='指定追溯模块，可重复。默认查询所有适用模块')
-    parser.add_argument('--format', choices=('markdown', 'json'), default='markdown')
-    parser.add_argument('--report-file', type=Path, help='同时保存标准 Markdown 报告，目标文件须不存在')
+    parser.add_argument('--format', choices=('html', 'json'), default='html')
+    parser.add_argument('--report-file', type=Path, help='同时保存标准 HTML 报告（.html），目标文件须不存在')
     source = parser.add_argument_group('可选入库来源')
     source.add_argument('--from-yield', action='store_true', help='通过入库追溯 API 获取目标 ID')
     source.add_argument('--kind', choices=('lot', 'trend'))
@@ -98,9 +98,14 @@ def main():
     output = args.pop('format')
     target = args.pop('report_file')
     try:
+        if target:
+            try:
+                validate_report_path(target)
+            except ValueError as exc:
+                raise QueryError(str(exc)) from None
         result = run(**args)
-        report = markdown(result) if output == 'markdown' or target else ''
-        rendered = report if output == 'markdown' else json.dumps(result, ensure_ascii=False, allow_nan=False) + '\n'
+        report = html_report(result) if output == 'html' or target else ''
+        rendered = report if output == 'html' else json.dumps(result, ensure_ascii=False, allow_nan=False) + '\n'
         if target:
             try:
                 save_report(target, report)

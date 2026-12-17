@@ -48,7 +48,7 @@ flowchart TD
 
 - 迁移后的 Yield Lot 按产品保留历史明细和行内 Flag，每个产品一个工作表。默认按入库时间取上一完整 ISO 周。发布覆盖保存在产品页内。[Yield 发布规则](../../yield_domain/shared/rules-yield-alert-results.md)
 - 迁移后的 Q-Time 将历史明细和 Flag 合并到 `qtime_alerts.xlsx`，沿用厂别工作表，默认按 `timekey` 读取上一完整 ISO 周。[Q-Time 修饰与存储规则](../../../design/indicator_domain/qtime/algorithm-qtime-data-decoration.md)
-- 两者的定时生产都只给新记录写入 `TRUE`。旧记录和原 Flag 持续保留。迁移时仅有业务键的历史条目继续留档，缺失明细留空，公开查询仍需超规明细和明确放行。
+- Yield Lot 新记录按 `decoration.default_flags.yield_lot` 初始化，Q-Time 沿用该模块的配置。旧记录和原 Flag 持续保留。迁移时仅有业务键的历史条目继续留档，缺失明细留空，公开查询仍需超规明细和明确放行。
 
 ## 3. 12 小时具体约束什么
 

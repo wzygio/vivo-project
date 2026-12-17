@@ -183,7 +183,9 @@ def test_openapi_distinguishes_capability_member_lists_and_default_spec_boundary
     schemas = document['components']['schemas']
     capability = schemas['CapabilityRecord']['properties']
     anomaly = schemas['AnomalyRecord']['properties']
-    assert document['info']['version'] == '1.5.0'
+    assert document['info']['version'] == '1.6.0'
+    for properties in (anomaly, capability):
+        assert {item['type'] for item in properties['科室']['anyOf']} == {'string', 'null'}
     assert '片号不可用时为 null' in document['info']['description']
     variants = {item['type']: item for item in capability['对象编号']['anyOf']}
     assert set(variants) == {'array', 'null'}

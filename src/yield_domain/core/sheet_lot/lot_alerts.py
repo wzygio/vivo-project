@@ -1,7 +1,24 @@
-"""Shared Lot OOS selection for report publication and presentation."""
-import pandas as pd
+"""Lot OOS detection and first-write decisions for the retained product ledger."""
 from collections.abc import Mapping
 from datetime import date
+
+import pandas as pd
+
+from src.shared_kernel.core.alert_history import refresh_alert_history
+
+LOT_RELEASE_KEYS = ["超规 Lot ID", "异常 Code", "入库时间"]
+LOT_HISTORY_INCOMPLETE = "history_incomplete"
+
+
+def merge_lot_alert_history(
+    history: pd.DataFrame, observations: pd.DataFrame, *, default_flag: bool, scope_changed: bool,
+) -> pd.DataFrame:
+    """Update facts by normalized Lot, defect and date. Only unseen keys get a default."""
+    if scope_changed:
+        history = history.assign(**{LOT_HISTORY_INCOMPLETE: True})
+    current = observations.drop_duplicates(LOT_RELEASE_KEYS, keep="last")
+    current = current.assign(**{LOT_HISTORY_INCOMPLETE: False})
+    return refresh_alert_history(history, current, LOT_RELEASE_KEYS, default_flag=default_flag)
 
 
 def compute_lot_oos_records(

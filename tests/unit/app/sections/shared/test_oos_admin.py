@@ -111,10 +111,8 @@ def test_download_sheets_contain_detail_and_decision_ledger(tmp_path: Path) -> N
 
     sheets = build_decision_download_sheets(result)
 
-    assert list(sheets) == ["当前明细", "决策台账", "决策版本"]
-    assert list(sheets["当前明细"].columns) == OOS_DECORATION_COLUMNS
-    assert len(sheets["当前明细"]) == 1
-    assert list(sheets["决策台账"].columns) == DECISION_DOWNLOAD_COLUMNS
+    assert list(sheets) == ["决策台账", "决策版本"]
+    assert set(sheets["决策台账"]) == set(OOS_DECORATION_COLUMNS)
     assert sheets["决策台账"]["flag"].tolist() == [True, "Delete"]
 
 
@@ -123,10 +121,8 @@ def test_download_sheets_empty_frames_keep_headers(tmp_path: Path) -> None:
 
     sheets = build_decision_download_sheets(result)
 
-    assert sheets["当前明细"].empty
-    assert list(sheets["当前明细"].columns) == OOS_DECORATION_COLUMNS
     assert sheets["决策台账"].empty
-    assert list(sheets["决策台账"].columns) == DECISION_DOWNLOAD_COLUMNS
+    assert set(sheets["决策台账"]) == set(OOS_DECORATION_COLUMNS)
 
 
 def test_download_bytes_do_not_contain_refresh_meta(tmp_path: Path) -> None:
@@ -135,7 +131,7 @@ def test_download_bytes_do_not_contain_refresh_meta(tmp_path: Path) -> None:
     data = decoration_admin.excel_bytes(build_decision_download_sheets(result))
     parsed = pd.read_excel(BytesIO(data), sheet_name=None)
 
-    assert set(parsed) == {"当前明细", "决策台账", "决策版本"}
+    assert set(parsed) == {"决策台账", "决策版本"}
     assert "__refresh_meta__" not in parsed
 
 
@@ -234,7 +230,7 @@ def test_parse_unreadable_bytes_returns_error() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_apply_writes_flags_sheet_and_keeps_product_sheet(tmp_path: Path) -> None:
+def test_apply_merges_legacy_flags_into_product_sheet(tmp_path: Path) -> None:
     sentinel = _decision_df(False).assign(memo="ORIGINAL")
     workbook = tmp_path / "spc_oos_decoration.xlsx"
     write = replace_workbook_sheets(
@@ -249,9 +245,10 @@ def test_apply_writes_flags_sheet_and_keeps_product_sheet(tmp_path: Path) -> Non
     sheets = pd.read_excel(workbook, sheet_name=None)
     # 产品明细 sheet 不得被覆盖
     assert sheets["M678"]["memo"].tolist() == ["ORIGINAL"]
-    flags = sheets["M678__flags"]
+    assert "M678__flags" not in sheets
+    flags = sheets["M678"]
     assert flags["flag"].tolist() == ["Delete"]
-    assert set(flags.columns) == set(DECISION_DOWNLOAD_COLUMNS)
+    assert set(flags.columns) >= set(DECISION_DOWNLOAD_COLUMNS)
 
 
 def test_apply_identical_content_skips_rewrite(tmp_path: Path, monkeypatch) -> None:
@@ -296,7 +293,7 @@ def test_apply_write_failure_returns_error(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(
         alert_decisions,
         "replace_workbook_sheets",
-        lambda path, sheets: WorkbookWriteResult(
+        lambda path, sheets, **kwargs: WorkbookWriteResult(
             written=False,
             path=path,
             updated_sheets=(),
@@ -368,7 +365,7 @@ def test_admin_upload_success_shows_success_and_reruns(monkeypatch, tmp_path: Pa
     assert messages["success"]
     assert messages["rerun"] == [True]
     assert messages["error"] == []
-    flags = pd.read_excel(workbook, sheet_name="M678__flags")
+    flags = pd.read_excel(workbook, sheet_name="M678")
     assert flags["flag"].tolist() == [True]
 
 
@@ -381,7 +378,7 @@ def test_admin_upload_failure_shows_error_without_rerun(monkeypatch, tmp_path: P
     monkeypatch.setattr(
         alert_decisions,
         "replace_workbook_sheets",
-        lambda path, sheets: WorkbookWriteResult(
+        lambda path, sheets, **kwargs: WorkbookWriteResult(
             written=False,
             path=path,
             updated_sheets=(),
@@ -464,7 +461,7 @@ def test_cached_payload_decisions_flow_to_download_and_unchanged_upload(
 
     assert result is not None
     assert result.decision_df is not None and not result.decision_df.empty
-    assert result.decision_sheet == "M678__flags"
+    assert result.decision_sheet == "M678"
     assert result.refresh_reason
 
     sheets = build_decision_download_sheets(result)

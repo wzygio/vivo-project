@@ -2,6 +2,10 @@
 
 已采纳，2026-11-24。适用于有独立预警来源的报表、自动预警看板和既有异常 API。
 
+## 2026-12-17 修订
+
+所有来源将人工决定保存在对应预警记录行内。废止原决定允许的分表存储，旧决策页或文件仅作迁移输入。新键按全局模块配置初始化，后续仅允许人工维护。当前资格、版本及覆盖信息由系统维护。详见[单表生命周期](../../references/design/shared_kernel/architecture-data-decoration.md#21-台账生命周期)。
+
 ## 背景
 
 每日巡检需要重算当前预警，管理员则需要对同一条记录作出跨巡检有效的决定。此前部分生产者整表覆盖发布结果，另一些只保存布尔开关，达标或缺测可能让人工决定随候选一起消失。
@@ -16,8 +20,8 @@
 
 ## 取舍与后果
 
-逐次覆盖整张台账无法恢复历史人工决定；全域共用一个按行号维护的文件又会把不同子域的业务键、锁和发布时间绑定起来。因此保留子域工作簿，并允许决定表与当次发布表同簿提交。旧版纯发布快照只能提供当时保存的候选。寿命台账的旧排序编号无法证明原样品身份，迁移时保留旧编号及决定为未判定，并为后续可识别的样品登记稳定匿名编号。管理员需复核这些新编号。
+逐次覆盖整张台账无法恢复历史人工决定；全域共用一个按行号维护的文件又会把不同子域的业务键、锁和发布时间绑定起来。因此保留子域工作簿，决定随同一条预警明细一起提交。旧版纯发布快照只能提供当时保存的候选。寿命台账的旧排序编号无法证明原样品身份，迁移时保留旧编号及决定为未判定，并为后续可识别的样品登记稳定匿名编号。管理员需复核这些新编号。
 
 ## 追溯
 
-统一语义、模块对应和维护流程见[数据修饰契约](../../references/design/inline_domain/shared/architecture-data-decoration.md)。[页面和台账范围](../../.planning/2026-11-24-decoration-ledgers/findings.md)与[验证记录](../../.planning/2026-11-24-decoration-ledgers/progress.md)对应本次实施票据。跨域公共过滤见[矩阵测试](../../tests/unit/test_matrix_compliance.py)与[HTTP 集成测试](../../tests/integration/test_anomaly_api_files.py)。
+统一语义、模块对应和维护流程见[数据修饰契约](../../references/design/shared_kernel/architecture-data-decoration.md)。[页面和台账范围](../../.planning/2026-11-24-decoration-ledgers/findings.md)与[验证记录](../../.planning/2026-11-24-decoration-ledgers/progress.md)对应本次实施票据。跨域公共过滤见[矩阵测试](../../tests/unit/test_matrix_compliance.py)与[HTTP 集成测试](../../tests/integration/test_anomaly_api_files.py)。

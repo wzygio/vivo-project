@@ -18,6 +18,7 @@ from src.yield_domain.application.report_cache import report_cache_scope
 from src.yield_domain.composition import build_yield_alert_results
 from src.yield_domain.core.sheet_lot.trace import encode_lots
 from src.yield_domain.infrastructure.repositories.yield_repository import snapshot_only
+from src.yield_domain.infrastructure.trend_alert_history import format_trend_sheet, trend_sheet
 
 
 def add_memberships(frame: pd.DataFrame, periods: set[str], lots: dict) -> tuple[pd.DataFrame, int]:
@@ -71,7 +72,7 @@ def backfill(products: list[str], monday: date, weeks: int, *, apply: bool = Fal
             lots = analysis.get_weekly_lots(config, snapshot_signature=signature, **window)
             updated, count = add_memberships(frame, periods, lots)
             if count and not updated.equals(frame):
-                changes[product] = updated.astype(object).where(updated.notna(), None)
+                changes[product] = trend_sheet(updated)
             sheet_lots = None
             if apply and needs_sheets:
                 sheet_lots = publish_sheets(analysis, config, folder, context, signature, health)
@@ -85,7 +86,7 @@ def backfill(products: list[str], monday: date, weeks: int, *, apply: bool = Fal
         with publication_lock(path):
             if version != store.source_signature('trend'):
                 raise ValueError('Concurrent trend publication')
-            if not replace_workbook_sheets(path, changes).written:
+            if not replace_workbook_sheets(path, changes, format_sheet=format_trend_sheet).written:
                 raise OSError('Trend membership update failed')
             for product, expected in changes.items():
                 actual = store.read_product(product, 'trend')['records']

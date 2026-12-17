@@ -13,7 +13,9 @@ def _id(text):
 
 def trace_input(fetch, params):
     """Build typed ID -> all zero-based source indexes, including shared IDs."""
-    result = dict(complete=True, traces=[], ids={}, failed_sources=[])
+    fields = ('product', 'kind', 'factory', 'defect_group', 'defect_desc', 'start_date', 'end_date')
+    filters = {key: params[key] for key in fields if params.get(key)}
+    result = dict(complete=True, traces=[], ids={}, failed_sources=[], yield_filters=filters)
     for page in pages(fetch, params, 'data'):
         meta = page['meta']
         period = [meta['period_start'], meta['period_end_exclusive']]

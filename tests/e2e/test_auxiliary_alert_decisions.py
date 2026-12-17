@@ -77,6 +77,8 @@ def test_upload_republication_local_edit_and_release(module, tmp_path, monkeypat
 
     def upload(flag):
         payload, _ = layout.download(path)
+        with pd.ExcelFile(BytesIO(payload)) as book:
+            assert layout.candidates not in book.sheet_names
         keys = pd.read_excel(BytesIO(payload), sheet_name=layout.decisions, dtype=object,
                              keep_default_na=False)
         buf = BytesIO()

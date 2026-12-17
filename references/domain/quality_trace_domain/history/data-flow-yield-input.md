@@ -21,6 +21,8 @@ python -X utf8 scripts/query.py --from-yield --product Z517 --kind trend --modul
 
 ## 如何核对
 
-若同一片出现在两条入库预警中，该片只需查询一次，命中事件的 `source_refs` 可以同时包含 `[0, 1]`。JSON 引用顶层 `traces` 的下标，从 0 开始。桌面和 Markdown 报告的显示序号从 1 开始。
+若同一片出现在两条入库预警中，该片只需查询一次，命中事件的 `source_refs` 可以同时包含 `[0, 1]`。JSON 引用顶层 `traces` 的下标，从 0 开始。桌面和 HTML 报告的显示序号从 1 开始。
 
 先检查 `yield_complete` 和顶层 `failed_sources`，再核对各批 `queries[].meta.complete` 及 `coverage`。取号不完整时，前段查询即使完整也不能说明已排查全部入库预警。
+
+Skill 的 `yield_filters` 保存实际提交的产品、预警类型、厂别、缺陷和日期条件。`period` 显示接口按完整 ISO 周调整后的实际范围，结束时刻不含在内。取号完整但返回零条时，只能确认本次筛选未查到已公开有效入库预警。工作簿仍可能有历史留档或未放行记录。具体核对方法见[入库接口的结果解释](../../api/yield_trace/interaction-yield-trace-api.md#结果解释)。

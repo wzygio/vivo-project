@@ -14,7 +14,7 @@ from app.components.product_labels import get_product_label_formatter
 from app.manager.compliance_manager import get_compliance_file_signature
 from app.manager.render_gate import RenderGate
 from app.utils.step_labels import format_step_label
-from st_aggrid import AgGrid, GridOptionsBuilder, GridUpdateMode, DataReturnMode, JsCode
+from st_aggrid import AgGrid, GridOptionsBuilder, GridUpdateMode, JsCode
 
 from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
 from src.inline_domain.composition import build_monitor_repository
@@ -524,7 +524,7 @@ def get_cached_alarm_detail_tables(
     缓存键除查询参数外还包含 snapshot/compliance 签名、
     产品 revision 与决策签名（``revision_signature``/``decision_signature``，
     由页面把 product_revisions/decision_signatures 序列化为稳定字符串后传入），
-    用户编辑 __flags 或刷新缓存换 revision 时触发缓存 miss 与明细重建。
+    用户编辑产品页 flag 或刷新缓存换 revision 时触发缓存 miss 与明细重建。
     """
     del snapshot_signature, compliance_signature, revision_signature, decision_signature
     del date_exclusion  # Native cache key; the service resolves the same current policy.

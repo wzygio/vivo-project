@@ -24,7 +24,7 @@ def result(rows=(), failures=()):
 
 
 def row(domain='SPC', factory='ARRAY', **fields):
-    return {'分类': domain, '部门': factory, '发生站点': '00100',
+    return {'分类': domain, '部门': factory, '发生站点': '00100', '科室': 'CVD',
             '层别': 'PI2', '监控参数': '=formula', '异常事件': 'CPK',
             '对象类型': 'capability', '对象编号': ['00001', '00002'],
             '产品型号': 'M626', '发生时间': '2026-11-08', '命中边界': 'spec',
@@ -87,6 +87,7 @@ def test_message_public_fields_full_attachment_and_escaping(settings):
     assert '<script>' not in html and '&lt;script&gt;' in html
     attachment, = message.iter_attachments()
     csv = attachment.get_payload(decode=True).decode('utf-8-sig')
+    assert '科室' in csv.splitlines()[0] and 'CVD' in csv
     assert csv.count('["00001","00002"]'.replace('"', '""')) == 31
     assert 'private' not in csv and 'flag' not in csv
 

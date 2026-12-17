@@ -82,9 +82,8 @@ class ExcelAlarmStore:
         if scope == "aoi_tt":
             frame = normalize_tt_identity(frame)
         aoi = scope in {"aoi_tt", "aoi_rs"}
-        if aoi:
-            frame = current_aoi_detail(frame)
-        elif not frame.empty and get_decision_sheet_name(product) in sheets:
+        frame = current_aoi_detail(frame)
+        if not aoi and not frame.empty and get_decision_sheet_name(product) in sheets:
             keys = list(OosHistoryStore.contract_for(scope).key_columns)
             latest = decision_rows(sheets, product, keys, True).set_index(keys)["flag"]
             current_keys = pd.MultiIndex.from_frame(frame[keys].astype(str))

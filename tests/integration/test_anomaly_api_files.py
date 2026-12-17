@@ -88,6 +88,8 @@ def published_files(tmp_path, monkeypatch):
         over_hours=1., timekey="20261028100000", flag=False)])
     qtime_service().publish("ARRAY", qtime_rows, qtime_rows,
         {"status": "fresh", "refreshed_at": NOW.isoformat()}, DAY)
+    book = qtime_service().store
+    book.save_decisions(book.load_decisions().assign(flag=False))
     from src.yield_domain.core.sheet_lot.lot_alerts import compute_lot_oos_records
     computed, _ = compute_lot_oos_records({'code_level_details': {'Array_Line': pd.DataFrame([{
         'lot_id': 'LOT001', 'defect_desc': 'D1', 'defect_group': 'Array_Line',
@@ -319,15 +321,14 @@ def test_real_qtime_uses_from_station_and_its_dictionary_layer(published_files):
 
 def test_same_http_client_observes_station_and_lot_decisions(published_files, tmp_path, monkeypatch):
     from io import BytesIO
-    from src.indicator_domain import composition
     from src.indicator_domain.core.qtime.decoration import DECISION_COLUMNS
 
     files = published_files
     repository = files.qtime_service().store
     candidates = repository.read()["alerts_ARRAY"].assign(flag=True)
-    repository.migrate_decisions(candidates[DECISION_COLUMNS])
+    repository.save_decisions(candidates[DECISION_COLUMNS])
     yield_store = files.yield_service().store
-    flags = pd.read_excel(BytesIO(yield_store.decision_workbook("P1", "lot")), sheet_name="P1__flags")
+    flags = pd.read_excel(BytesIO(yield_store.decision_workbook("P1", "lot")), sheet_name="P1")
     with TestClient(files.app()) as client:
         def records(domain):
             response = client.get("/api/v1/sheet-anomalies", headers=HEADERS, params={
@@ -341,7 +342,7 @@ def test_same_http_client_observes_station_and_lot_decisions(published_files, tm
             repository.save_decisions(candidates[DECISION_COLUMNS].assign(flag=flag))
             edited = BytesIO()
             with pd.ExcelWriter(edited) as writer:
-                flags.assign(flag=flag).to_excel(writer, sheet_name="P1__flags", index=False)
+                flags.assign(flag=flag).to_excel(writer, sheet_name="P1", index=False)
             yield_store.update_decisions("P1", "lot", edited.getvalue())
             assert records("Q-Time") == records("Yield") == expected
 
@@ -532,6 +533,9 @@ def test_lot_sources_honor_dates_outside_default_week_and_retain_coverage_checks
             over_hours=1., timekey='20261025000000', flag=False)])
         files.qtime_service().publish('ARRAY', rows, rows,
             {'status': 'fresh', 'refreshed_at': NOW.isoformat()}, DAY)
+        book = files.qtime_service().store
+        known = book.load_decisions()
+        book.save_decisions(known[known.lot_id.eq("HISTORICAL")].assign(flag=False))
         filters = dict(step_id='0100', layer='PI2', parameter_name='SOURCE_DESTINATION')
     else:
         lot = pd.read_excel(files.paths[('yield_domain', 'lot_oos_results')], sheet_name='P1', dtype=object)

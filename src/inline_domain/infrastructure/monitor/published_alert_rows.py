@@ -37,7 +37,7 @@ def release_controls(sheets, product, scope, event):
     detail = sheets[sheet]
     if scope == "aoi_tt":
         detail = normalize_tt_identity(detail)
-    if scope in {"aoi_rs", "aoi_tt"}:
+    if not capability:
         detail = current_aoi_detail(detail)
     if "flag" not in detail and "Flag" in detail:
         detail = detail.rename(columns={"Flag": "flag"})

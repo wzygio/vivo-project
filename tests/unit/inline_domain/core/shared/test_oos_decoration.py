@@ -255,8 +255,8 @@ def test_persist_alert_ledger_does_not_overwrite_unreadable_existing_file(
     original_bytes = b"\x00\x00\x00\x00enterprise-encrypted"
     decoration_path.write_bytes(original_bytes)
 
-    # Enumeration has its own COM fallback; isolate it as well as content reads.
-    monkeypatch.setattr(oos_decoration, "list_workbook_sheet_names", lambda _path: None)
+    from src.shared_kernel.utils import excel_tools
+    monkeypatch.setattr(excel_tools, "_read_all_sheets_via_com", lambda _: (_ for _ in ()).throw(OSError()))
 
     monkeypatch.setattr(
         oos_decoration.pd,

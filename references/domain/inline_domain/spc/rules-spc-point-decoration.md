@@ -46,14 +46,14 @@ spc:
 工作簿位置由 `config/global.yaml` 的 `resources.inline_domain.files.spc_oos_decoration` 配置，经现有资源解析器读取；核验时为 `resources/inline_domain/spc/spc_oos_decoration.xlsx`。工作簿内：
 
 - 产品同名 sheet（如 `M678`）是自动生成的超规明细及有效 `flag`。
-- `<产品>__flags`（如 `M678__flags`）保存人工决策，是修饰时读取的决策来源。
+- 产品行内 `flag` 是唯一人工决定。旧版 `<产品>__flags` 在迁移时按业务键合并并移除，缺少当前明细的行以 `is_current=False` 留档。
 - `__refresh_meta__` 保存刷新元数据。通用明细刷新与台账持久化规则见 [Sheet OOS 机制](../shared/rules-inline-alert-decoration.md)。
 
 人工决策按 `prod_code + step_id + param_name + sheet_id` 四列匹配，该组合下全部点位共用一个决策；`factory`、时间和点位名称不参与决策键。决策直接关联点位，不要求该组合当前仍在超规明细中。规格则按 `prod_code + step_id + param_name` 关联。
 
 SPC 的 `True` 允许自动修饰，`False` 保留进入修饰前的值，`Delete` 从报表点位中排除匹配的 Sheet。无匹配决策或空 flag 时默认允许修饰。同键旧决策重复时执行端取最后一条。
 
-SPC 管理员控制台按预警类型下载整本工作簿，保留各产品的当前明细与独立决策台账。该下载操作不写回台账。人工决定是否允许修饰，替换值由下面的稳定哈希规则确定。
+SPC 管理员控制台按预警类型下载整本工作簿，保留各产品的历史明细与行内决定。该下载操作不写回台账。人工决定是否允许修饰，替换值由下面的稳定哈希规则确定。
 
 ## 2. 修饰区间与动作
 
@@ -138,7 +138,7 @@ Application 入口仍为 `application/shared/oos_decoration_service.py`、`appli
 | 机制 | 配置或决策 | 作用 |
 |---|---|---|
 | SPC 点位修饰 | `spc.point_decoration` 与人工 Sheet `flag` | 决定点位是否改值，以及专用修饰的区间和日期。 |
-| SPC 自动修饰参数豁免 | `spc.point_decoration.exempt_param_name_contains` | 当前为 `PPA`，按 `param_name` 不区分大小写、按普通文本包含匹配。跳过两阶段点位修饰和能力值替换。SPC OOS／OOC 继续生成异常事实，产品明细的有效 `flag` 为 `False`，显式 `Delete` 优先，人工 `__flags` 决策保持原值。 |
+| SPC 自动修饰参数豁免 | `spc.point_decoration.exempt_param_name_contains` | 当前为 `PPA`，按 `param_name` 不区分大小写、按普通文本包含匹配。跳过两阶段点位修饰和能力值替换。SPC OOS／OOC 继续生成异常事实，新键的 `flag` 初始化为 `False`，已有键保留行内决定，显式 `Delete` 优先。 |
 | SPC 能力计算豁免 | `spc.spc_cpk.exempt_param_name_contains` | 命中参数不计算 CPK/CPM，仍保留点位、Sheet 特征和指标供查询。 |
 | SPC 页面单片预警过滤 | `spc.sheet_oos_alerts.excluded_param_name_contains` | 从单片预警表及对应自动预警图排除命中参数，不修改 flag 或测量值。 |
 

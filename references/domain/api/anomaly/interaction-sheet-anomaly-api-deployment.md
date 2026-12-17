@@ -380,7 +380,7 @@ defect_group_factory_mapping:
 
 Inline OOS／OOC 沿用各自现有维护工作簿的 Flag。Q-Time 沿用原有人工决策台账；新的发布结果保留明确的 False 证据。旧 Q-Time 结果没有该证据时，需要正常 Q-Time 报表生产重新发布，API 不会在读取时补 False。
 
-旧格式的 Yield 决定位于 Lot 结果工作簿的 `<产品>__flags`。迁移后的产品页同时保存历史超规及 `flag`。对现有 Lot 工作簿执行以下产品级命令会迁移该产品，在正式切换窗口安排：
+Yield Lot 每个产品只保留一张记录表，历史超规与 `flag` 位于同一行。发布或控制台保存时自动合并旧版 `<产品>__flags` 和元数据页。API 只读。需要提前迁移指定产品时可执行以下命令。
 
 ```powershell
 uv run --no-sync python tools/initialize_yield_alert_controls.py --product PRODUCT_DEMO
@@ -388,7 +388,7 @@ uv run --no-sync python tools/initialize_yield_alert_controls.py --product PRODU
 
 `PRODUCT_DEMO` 是虚构示例，执行时替换为已启用且已有发布结果的产品。命令不查询数据库、不运行 Yield 分析，也不刷新原发布时间；不存在发布结果时不能凭空初始化成功。
 
-`超规 Lot ID`、`异常 Code` 和 `入库时间` 是稳定键，日期规范为 `YYYY/MM/DD`。新键由自动发布写入 `True`，管理员可主动提交 `True`、`False` 或 `Delete`。读取时只返回查询日期内完整且明确放行的记录。
+`超规 Lot ID`、`异常 Code` 和 `入库时间` 是稳定键，日期规范为 `YYYY/MM/DD`。新键首次写入使用 `decoration.default_flags.yield_lot`，之后只有人工编辑或控制台上传可以修改为 `True`、`False` 或 `Delete`。读取时只返回查询日期内完整且明确放行的记录。
 
 迁移后主表的 `flag` 是有效决定，自动重算保留原值并持续保留旧记录。编辑 Flag 不会延长数据覆盖及有效期。Q-Time 迁移后的决定保存在 `qtime_alerts.xlsx`，原决策文件仅供迁移前的旧版读取。[历史更新流程](data-flow-anomaly-api.md#22-yield-lot-和-q-time-超规历史)
 

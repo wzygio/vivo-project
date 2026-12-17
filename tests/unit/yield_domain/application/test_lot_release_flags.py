@@ -92,6 +92,91 @@ def make_legacy(results):
     return path
 
 
+def test_legacy_publish_merges_history_and_only_new_keys_use_config(tmp_path, monkeypatch):
+    from src.shared_kernel.config import ConfigLoader
+
+    results = service(tmp_path)
+    publish(results)
+    path = make_legacy(results)
+    decisions = pd.DataFrame([
+        {"超规 Lot ID": key, "异常 Code": "D1", "入库时间": "2026/10/15", "flag": flag}
+        for key, flag in [("L1", True), ("002", False), ("003", "Delete")]
+    ])
+    assert replace_workbook_sheets(path, {"P1__flags": decisions}).written
+    defaults = {"yield_lot": False}
+    monkeypatch.setattr(ConfigLoader, "get_default_decoration_flag", defaults.__getitem__)
+    publish(results, [LOT, {**LOT, "超规 Lot ID": "004"}])
+    assert pd.ExcelFile(path).sheet_names == ["P1"]
+    frame = results.store.read_product("P1", "lot")["records"].set_index("超规 Lot ID")
+    assert frame.flag.to_dict() == {"L1": True, "002": False, "003": "Delete", "004": False}
+    assert set(frame.index[frame.history_incomplete.eq(True)]) == {"002", "003"}
+    assert results.read("P1", "lot", DAY).records["超规 Lot ID"].tolist() == ["004"]
+    defaults["yield_lot"] = True
+    publish(results, [{**LOT, "超规 Lot ID": key} for key in ["002", "003", "004", "005"]])
+    reloaded = results.store.read_product("P1", "lot")["records"]
+    assert reloaded.set_index("超规 Lot ID").flag.to_dict() == {
+        "L1": True, "002": False, "003": "Delete", "004": False, "005": True}
+    assert not reloaded.history_incomplete.any()
+
+
+def test_old_lot_upload_after_migration_only_changes_the_selected_key(tmp_path):
+    from io import BytesIO
+
+    results = service(tmp_path)
+    rows = [LOT, {**LOT, "超规 Lot ID": "L2"}]
+    publish(results, rows)
+    path = make_legacy(results)
+    old = pd.read_excel(path, sheet_name="P1")
+    old["flag"] = [False, "Delete"]
+    keys = ["超规 Lot ID", "异常 Code", "入库时间", "flag"]
+    controls = old[keys].iloc[:1].assign(flag=True)
+    assert replace_workbook_sheets(path, {"P1": old, "P1__flags": controls}).written
+    assert results.store.migrate_lot_history()
+    assert results.store.read_product("P1", "lot")["records"].flag.tolist() == [True, "Delete"]
+    legacy = BytesIO()
+    controls.assign(flag=False).to_excel(legacy, sheet_name="P1__flags", index=False)
+    results.store.update_decisions("P1", "lot", legacy.getvalue())
+    publish(results, [{**row, "实际不良率": "3%"} for row in rows])
+    assert pd.ExcelFile(path).sheet_names == ["P1"]
+    saved = results.store.read_product("P1", "lot")["records"]
+    assert saved.flag.tolist() == [False, "Delete"]
+    assert saved["实际不良率"].tolist() == ["3%", "3%"]
+
+
+def test_incomplete_legacy_workbook_cannot_overwrite_manual_flags(tmp_path):
+    results = service(tmp_path)
+    path = results.store.paths["lot"]
+    pd.DataFrame([{**LOT, "flag": False}]).to_excel(path, sheet_name="P1__flags", index=False)
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="metadata"):
+        publish(results)
+    assert path.read_bytes() == before
+
+
+def test_lot_console_upload_changes_only_flag_and_upgrades_old_workbook(tmp_path):
+    from io import BytesIO
+    from openpyxl import load_workbook
+
+    results = service(tmp_path)
+    publish(results)
+    path = make_legacy(results)
+    book = load_workbook(BytesIO(results.store.decision_workbook("P1", "lot")))
+    assert [ws.title for ws in book if ws.sheet_state == "visible"] == ["P1"]
+    sheet = book["P1"]
+    fields = {cell.value: cell.column for cell in sheet[1]}
+    sheet.cell(2, fields["flag"]).value = False
+    sheet.cell(2, fields["实际不良率"]).value = "99%"
+    upload = BytesIO()
+    book.save(upload)
+    book.close()
+    results.store.update_decisions("P1", "lot", upload.getvalue())
+    assert pd.ExcelFile(path).sheet_names == ["P1"]
+    saved = results.store.read_product("P1", "lot")["records"].iloc[0]
+    assert not saved["flag"] and saved["实际不良率"] == LOT["实际不良率"]
+    with pytest.raises(ValueError, match="重新下载"):
+        results.store.update_decisions("P1", "lot", upload.getvalue())
+
+
 def test_legacy_is_not_silently_released_and_explicit_initialization_preserves_age(tmp_path):
     results = service(tmp_path)
     publish(results)

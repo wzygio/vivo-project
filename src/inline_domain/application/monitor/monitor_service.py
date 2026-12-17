@@ -6,7 +6,6 @@ import pandas as pd
 
 # [Phase 1] 调试追踪专用 Logger
 trace_logger = logging.getLogger("trace")
-import numpy as np
 import streamlit as st
 from typing import Tuple, Optional, List
 from datetime import datetime
@@ -314,7 +313,7 @@ class MonitorAnalysisService:
         SPC 使用传统 OOS 修饰之后再执行中央区间修饰的同一批点位。
         ``product_revisions``/``decision_signatures`` 由页面按产品（及 scope）预算后
         传入：prod -> revision 字符串；prod -> {scope -> 决策签名}。二者进入缓存 key，
-        用户编辑 __flags 或刷新缓存换 revision 时触发 L2 miss 与明细重建。
+        用户编辑产品页 flag 或刷新缓存换 revision 时触发 L2 miss 与明细重建。
         """
         try:
             config_instance = SpcQueryConfig.model_validate_json(query_config_json)

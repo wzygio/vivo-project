@@ -18,6 +18,7 @@ def test_membership_uses_iso_year_and_all_distinct_receipts():
 
 def test_trend_history_carries_weekly_ids_with_no_change_to_detector():
     frame = pd.DataFrame({'time_period': ['2025-W01', '2025-W02'],
+                          'total_panels': [2000, 2000],
                           'defect_rate': [.001, .01], 'defect_group': ['A', 'A']})
     result = AlertService.get_dashboard_alert_history({'weekly': frame}, {}, load_lots=lambda: {'2025-W02': ['001']})
     assert json.loads(result[0]['lot_ids']) == ['001']

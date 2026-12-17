@@ -42,7 +42,7 @@ def test_ooc_history_is_durable_and_false_decision_releases_alert(tmp_path) -> N
 
     admin = service.build_decision_admin_view("spc", "M626")
     assert admin.key_columns == ("prod_code", "step_id", "param_name", "sheet_id")
-    assert admin.decision_sheet == "M626__flags"
+    assert admin.decision_sheet == "M626"
     assert admin.decision_df["flag"].tolist() == [False]
 
 

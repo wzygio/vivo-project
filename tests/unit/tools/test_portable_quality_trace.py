@@ -1,6 +1,8 @@
 """Run the exported Skill in an isolated interpreter with no site packages."""
 from contextlib import contextmanager
 from hashlib import sha256
+from html import unescape
+import re
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from importlib import import_module
 import json
@@ -139,9 +141,26 @@ def test_no_implicit_yield_or_mixed_request(tmp_path, args):
 def test_empty_yield_does_not_query_all(tmp_path):
     code, output, calls = standalone(tmp_path, lambda *_: (200, source_page(empty=True)), '--from-yield')
     assert code == 0
-    assert '没有入库预警' in output
-    assert '未执行追溯查询' in output and '## 判读说明' in output
+    assert '未查到符合筛选条件的已公开有效入库预警' in output
+    assert '工作簿' in output and '已授权产品' in output
+    assert '未执行追溯查询' in output and '<h2>判读说明</h2>' in output
     assert len(calls) == 1 and calls[0][:2] == ('GET', '/api/v1/yield-traces')
+
+
+@pytest.mark.parametrize('complete', [True, False])
+def test_empty_yield_distinguishes_public_scope_from_missing_sources(tmp_path, complete):
+    page = source_page(empty=True, complete=complete)
+    page['meta']['period_end_exclusive'] = '2026-12-14'
+    code, output, calls = standalone(tmp_path, lambda *_: (200, page), '--from-yield',
+                                     '--product', 'Z576', '--kind', 'trend', '--factory', 'ARRAY',
+                                     '--start-date', '2026-12-02', '--end-date', '2026-12-16')
+    assert code == (0 if complete else 2) and len(calls) == 1
+    assert 'Z576' in output and '周趋势超规' in output and 'ARRAY' in output
+    assert '2026-11-30 至 2026-12-14（不含结束时刻）' in output
+    assert '2026-12-02' in output and '2026-12-16' in output
+    assert ('未查到符合筛选条件的已公开有效入库预警' in output) == complete
+    assert ('入库取号存在缺口' in output) != complete
+    assert '未执行追溯查询' in output
 
 
 @pytest.mark.parametrize('status', [307, 403, 410, 503])
@@ -210,8 +229,8 @@ def test_standalone_module_selection_without_known_product(tmp_path):
     assert calls == [('POST', '/api/v1/quality-traces/query',
                       {'sheet_ids': [SHEET], 'sections': ['trend_history'], 'modules': ['AOI_TT', 'SPC']})]
     assert 'Z517、M626' in report and 'AOI_TT、SPC' in report and 'ID 超规' not in report
-    assert '| M626 | 趋势与批次关联 | AOI_TT-TREND | 已覆盖未命中 |' in report
-    assert '| Z517 | e1 | AOI_TT-TREND |' in report
+    assert '<td>M626</td><td>趋势与批次关联</td><td>AOI_TT-TREND</td>' in report and '已覆盖未命中' in report
+    assert '事件 e1' in report and '<strong>Z517</strong>' in report
 
 
 def test_programmatic_modules_do_not_leak_to_yield():
@@ -235,14 +254,14 @@ def test_invalid_modules_fail_before_yield(modules):
         cli.run(client=object(), from_yield=True, modules=modules)
 
 
-def test_standalone_direct_markdown_without_yield(tmp_path):
-    target = tmp_path / 'report.md'
+def test_standalone_direct_html_without_yield(tmp_path):
+    target = tmp_path / 'report.html'
     code, output, calls = standalone(
         tmp_path, lambda _, payload: (200, quality_page(payload)),
         '--product', 'Z517', '--lot-id', LOT, '--report-file', str(target))
     assert code == 0
     assert output == target.read_text(encoding='utf-8')
-    assert '# ' in output and LOT + 'AA' in output and '11 > USL 10' in output
+    assert output.startswith('<!doctype html>') and LOT + 'AA' in output and '11 &gt; USL 10' in output
     assert '入库' not in output and len(calls) == 1
 
 
@@ -250,21 +269,21 @@ def test_standalone_direct_markdown_without_yield(tmp_path):
 def test_canonical_report_matches_json_renderer_and_desktop(tmp_path, monkeypatch, complete):
     cli = import_module('skills.trace-id-history.scripts.query')
     ui = import_module('skills.trace-id-history.scripts.debug_ui')
-    target = tmp_path / '报告' / '追溯.md'
+    target = tmp_path / '报告' / '追溯.html'
     code, output, calls = standalone(
         tmp_path, lambda _, body: (200, quality_page(body, complete=complete)),
         '--product', 'Z517', '--sheet-id', SHEET, '--section', 'trend_history',
         '--report-file', str(target), '--format', 'json')
     assert code == (0 if complete else 2) and len(calls) == 1
     result = json.loads(output)
-    report = cli.markdown(result)
+    report = cli.html_report(result)
     assert target.read_bytes() == report.encode('utf-8')
-    assert [line for line in report.splitlines() if line.startswith('## ')] == [
-        '## 查询摘要', '## Z517 · 第 1 批', '## 判读说明']
-    assert '| 1 | Z517 | 1 | 1 | 1 | 0 | 1 | 0 |' in report
+    assert re.findall(r'<h2>(.*?)</h2>', report) == ['查询摘要', 'Z517 · 第 1 批', '判读说明']
+    assert '<html lang="zh-CN">' in report and '@media print' in report
+    assert '<td>1</td><td>Z517</td><td>1</td><td>1</td><td>1</td><td>0</td><td>1</td><td>0</td>' in report
     assert ('部分结果' in report) == (not complete)
     assert '查询标识 q1' in report and '数据版本 r1' in report
-    desktop = tmp_path / 'desktop.md'
+    desktop = tmp_path / 'desktop.html'
     monkeypatch.setattr(ui.filedialog, 'asksaveasfilename', lambda **kwargs: str(desktop))
     from types import SimpleNamespace
     ui.Window.export(SimpleNamespace(root=None, result=result), report=True)
@@ -272,7 +291,7 @@ def test_canonical_report_matches_json_renderer_and_desktop(tmp_path, monkeypatc
 
 
 def test_report_file_is_not_replaced_or_created_for_failed_query(tmp_path):
-    target = tmp_path / 'existing.md'
+    target = tmp_path / 'existing.html'
     target.write_text('existing', encoding='utf-8')
     args = ('--lot-id', LOT, '--report-file', str(target))
     code, output, _ = standalone(tmp_path, lambda _, body: (200, quality_page(body)), *args)
@@ -280,6 +299,26 @@ def test_report_file_is_not_replaced_or_created_for_failed_query(tmp_path):
     target.unlink()
     code, output, _ = standalone(tmp_path, lambda *_: (503, {}), *args)
     assert code == 1 and not target.exists() and '不良追溯报告' not in output
+
+
+def test_report_filename_must_be_html_before_request(tmp_path):
+    target = tmp_path / 'report.md'
+    code, output, calls = standalone(tmp_path, lambda *_: (503, {}),
+                                     '--lot-id', LOT, '--report-file', str(target))
+    assert code == 1 and '.html' in output and not calls and not target.exists()
+
+
+def test_html_is_self_contained_and_api_fields_are_text():
+    cli = import_module('skills.trace-id-history.scripts.query')
+    page = quality_page(dict(product='Z517', sheet_ids=[SHEET], sections=['trend_history']))
+    unsafe = '<img src="https://example.invalid/"><script>alert(1)</script>'
+    page['matches'][0]['parameter'] = unsafe
+    page['meta']['query_id'] = unsafe
+    report = cli.html_report(dict(complete=True, queries=[page], queried_at='2026-12-10'))
+    assert report.count('&lt;img') == 2
+    assert '<script' not in report and '<img' not in report and '<link' not in report
+    assert 'Content-Security-Policy' in report and "default-src 'none'" in report
+    assert report.endswith('</html>\n')
 
 
 def test_report_keeps_clues_out_of_matched_ids_and_marks_limitations():
@@ -291,9 +330,9 @@ def test_report_keeps_clues_out_of_matched_ids_and_marks_limitations():
     page['coverage'][0].update(status='partial', reason='material_unverified', factor='IQC-MATERIAL')
     page['summary']['matched_count'] = 0
     page['summary']['by_section']['trend_history'].update(matched_count=0, replay=0, clue=1)
-    report = cli.markdown(dict(complete=False, queries=[page], queried_at='2026-12-10'))
-    assert '| 1 | Z517 | 1 | 0 | 1 | 0 | 0 | 1 | 部分结果、部分覆盖 1 |' in report
-    assert '#### 待核实线索' in report and '材料实耗批次未核实' in report
+    report = cli.html_report(dict(complete=False, queries=[page], queried_at='2026-12-10'))
+    assert '<td>1</td><td>Z517</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td><td>部分结果、部分覆盖 1</td>' in report
+    assert '<h4>待核实线索</h4>' in report and '材料实耗批次未核实' in report
 
 
 def test_standalone_yield_then_trace(tmp_path):
@@ -415,9 +454,9 @@ def test_multiple_batches_and_products_keep_separate_summaries():
     result = cli.run(client=Fake(), product='Z517', sheets=[f'{i:011d}' for i in range(1001)])
     assert len(result['queries']) == 2
     assert [len(c['sheet_ids']) for c in calls] == [1000, 1]
-    summary = cli.markdown(result).split('## Z517 · 第 1 批')[0]
+    summary = cli.html_report(result).split('<h2>Z517 · 第 1 批</h2>')[0]
     assert '请勿直接累加' in summary
-    assert '| 1 | Z517 | 1000 |' in summary and '| 2 | Z517 | 1 |' in summary
+    assert '<td>1</td><td>Z517</td><td>1000</td>' in summary and '<td>2</td><td>Z517</td><td>1</td>' in summary
     assert '合计' not in summary
 
 
@@ -481,8 +520,8 @@ def test_direct_query_without_any_yield_module(monkeypatch):
                                          windows=[], gaps=['2026-W48']))
             return page
     result = cli.run(client=Fake(), product='Z517', sheets=[SHEET], section='trend_history')
-    md = cli.markdown(result)
-    assert '2026-W48' in md and '部分' in md and '入库' not in md
+    report = cli.html_report(result)
+    assert '2026-W48' in report and '部分' in report and '入库' not in report
     assert not result['complete']
 
 
@@ -571,9 +610,9 @@ def test_safe_coverage_and_evidence(reason, message):
     page['coverage'][0].update(status='partial', reason=reason, gaps=[['2026-11-23', '2026-11-29']])
     page['matches'][0]['evidence'] = [dict(measure='CPK', value=1.2, boundary='lower', limit=1.33)]
     result = dict(complete=False, ids={'Z517': {'sheet': {SHEET: []}}}, queries=[page], queried_at='2026-12-10')
-    for rendered in [cli.markdown(result), str(ui.tables(result))]:
+    for rendered in [cli.html_report(result), str(ui.tables(result))]:
         assert message in rendered and '2026-11-23 至 2026-11-29' in rendered
-        assert 'unknown_private_code' not in rendered and 'CPK 1.2 < 1.33' in rendered
+        assert 'unknown_private_code' not in rendered and 'CPK 1.2 < 1.33' in unescape(rendered)
 
 
 def test_client_transport_with_pagination(skill_config):
@@ -589,6 +628,6 @@ def test_client_transport_with_pagination(skill_config):
         result = cli.run(from_yield=True, limit=1, section='both')
         assert len(calls) == 4 and len(result['queries']) == 1
         assert result['queries'][0]['matches'][0]['source_refs'] == [0, 1]
-        assert '入库预警' in cli.markdown(result)
+        assert '入库预警' in cli.html_report(result)
     with pytest.raises(cli.QueryError, match='连接失败'):
         cli.run(product='Z517', sheets=[SHEET])

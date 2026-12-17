@@ -14,7 +14,7 @@ from tests.integration.test_anomaly_api_files import (
 
 
 CAPABILITY_NAMES = {'CPK': 'SPC 趋势波动（CPK）', 'CPM': 'SPC 趋势波动（CPM）'}
-BASE_FIELDS = {'分类', '发生站点', '部门', '层别', '监控参数', '异常事件',
+BASE_FIELDS = {'分类', '发生站点', '部门', '科室', '层别', '监控参数', '异常事件',
                '对象类型', '对象编号', '产品型号', '发生时间', '命中边界'}
 CAPABILITY_FIELDS = {'指标值', '达标下限', '统计周期类型', '统计周期', '统计开始日期', '统计截止日期'}
 
@@ -96,6 +96,7 @@ def test_capability_workbook_reaches_http_with_full_public_identity(capability_f
     assert response.status_code == 200, response.text
     row, = response.json()['data']
     assert set(row) == BASE_FIELDS | CAPABILITY_FIELDS
+    assert row['科室'] == 'Clean'
     assert {key: row[key] for key in ('分类', '发生站点', '部门', '层别', '监控参数', '异常事件')} == {
         '分类': 'SPC', '发生站点': '0100', '部门': 'ARRAY', '层别': 'PI2', '监控参数': 'PPA_X', '异常事件': event}
     assert row['对象类型'] == 'capability' and row['对象编号'] == ['00001', '00002']

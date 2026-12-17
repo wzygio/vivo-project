@@ -64,29 +64,29 @@ def evidence(event):
     return ' / '.join(values) or '—'
 
 
-def _cell(value):
-    text = escape(show(value), quote=False).replace(' &gt; ', ' > ').replace(' &lt; ', ' < ')
-    return ' '.join(text.splitlines()).replace('|', r'\|')
+def _text(value):
+    return escape(show(value))
 
 
-def _row(*fields):
-    return '| ' + ' | '.join(_cell(v) for v in fields) + ' |'
-
-
-def _table(columns, rows):
-    return [_row(*columns), _row(*(['---'] * len(columns))), *[_row(*row) for row in rows], '']
+def _table(columns, rows, *, coverage=False):
+    yield '<div class="scroll"><table><thead><tr>'
+    yield ''.join(f'<th scope="col">{_text(c)}</th>' for c in columns)
+    yield '</tr></thead><tbody>'
+    for row in rows:
+        cells = [_text(v) for v in row]
+        if coverage:
+            state = cells[3]
+            style = 'hit' if state == STATUS['hit'] else 'gap' if state != STATUS['no_match'] else ''
+            if style:
+                cells[3] = f'<span class="{style}">{state}</span>'
+        yield '<tr>' + ''.join(f'<td>{v}</td>' for v in cells) + '</tr>'
+    yield '</tbody></table></div>'
 
 
 def _summary(result):
-    yield '## 查询摘要'
-    yield ''
-    yield '查询完成' if result['complete'] else '**部分结果，存在数据缺口**'
-    yield ''
-    yield f"查询时间（UTC） {_cell(result['queried_at'])}"
-    yield ''
+    yield '<section><h2>查询摘要</h2>'
     if not result['queries']:
-        yield '未取得可提交的 ID，未执行追溯查询。'
-        yield ''
+        yield '<p>未取得可提交的 ID，未执行追溯查询。</p></section>'
         return
     rows = []
     for index, query in enumerate(result['queries'], 1):
@@ -102,93 +102,139 @@ def _summary(result):
     yield from _table(['批次', '产品', '输入 ID', '命中 ID', '事件', '正式', '历史回算', '待核实线索',
                        '覆盖限制（产品与因子项数）'], rows)
     if len(rows) > 1:
-        yield '同一事件可能出现在多个批次，请勿直接累加。'
-        yield ''
+        yield '<p class="note">同一事件可能出现在多个批次，请勿直接累加。</p>'
+    yield '</section>'
+
+
+def _yield_scope(filters):
+    kinds = {'lot': 'Lot 超规', 'trend': '周趋势超规'}
+    scope = [filters.get('product', '全部已授权产品'), kinds.get(filters.get('kind'), 'Lot 超规、周趋势超规')]
+    for key, title in [('factory', '厂别'), ('defect_group', '缺陷分组'), ('defect_desc', '缺陷名称'),
+                       ('start_date', '请求起日'), ('end_date', '请求止日')]:
+        if filters.get(key):
+            scope.append(f'{title} {filters[key]}')
+    return '　·　'.join(scope)
+
+
+def _yield_alerts(result):
+    start, end = result['period']
+    yield '<section><h2>入库预警</h2>'
+    if 'yield_filters' in result:
+        yield f'<p>入库筛选　{_text(_yield_scope(result["yield_filters"]))}</p>'
+    yield (f'<p>实际查询区间　{_text(start)} 至 {_text(end)}（不含结束时刻），'
+           f'读取时间 {_text(result["yield_read_at"])}</p>')
+    if not result['yield_complete']:
+        yield f'<p class="warning">入库取号存在缺口。{_text(result["failed_sources"])}</p>'
+    if not result['traces']:
+        if result['yield_complete']:
+            yield '<p>未查到符合筛选条件的已公开有效入库预警。</p>'
+            yield ('<p class="note">工作簿可能保留未放行、已撤回或明细不完整的历史记录。'
+                   '本次查询未报告来源失败，仅凭空结果无法判断工作簿是否为空或数据是否延迟。</p>')
+        else:
+            yield '<p>未取得可用的入库 ID。来源不完整，无法确认有无符合条件的预警。</p>'
+    else:
+        yield from _table(
+            ['序号', '产品', '入库周', '类型', '厂别', '缺陷分组', '不良描述', 'Lot 数', '未选片 Lot 数'],
+            ((i, t['product'], t['iso_week'], t['kind'], t['factory'], t['defect_group'], t.get('defect_desc'),
+              len(t['lots']), sum(not lot['sheet_ids'] for lot in t['lots']))
+             for i, t in enumerate(result['traces'], 1)))
+    yield '</section>'
 
 
 def _overview(query):
     meta, counts = query['meta'], query['summary']
-    yield f"查询项目　{_cell([SECTION[name] for name in meta['sections']])}　　追溯模块　{_cell(meta['modules'])}"
-    yield ''
+    sections = [SECTION[name] for name in meta['sections']]
+    yield f'<p>查询项目　{_text(sections)}　　追溯模块　{_text(meta["modules"])}</p>'
     if not meta['complete'] or meta['failed_sources']:
-        yield '追溯数据存在缺口。' + _cell(meta['failed_sources'])
-        yield ''
+        yield f'<p class="warning">追溯数据存在缺口。{_text(meta["failed_sources"])}</p>'
     rows = []
     for name, title in SECTION.items():
         if name in counts['by_section']:
             s = counts['by_section'][name]
             rows.append([title, s['matched_count'], s['event_count'], s['official'], s['replay'], s['clue']])
     yield from _table(['范围', '命中对象', '事件', '正式', '历史回算', '待核实线索'], rows)
-    yield '### 数据覆盖'
-    yield ''
+    yield '<h3>数据覆盖</h3>'
     yield from _table(
         ['产品', '范围', '监控因子', '状态', '说明', '覆盖区间', '缺口'],
-        [(c['product'], SECTION[c['section']], c['factor'], STATUS[c['status']],
+        ((c['product'], SECTION[c['section']], c['factor'], STATUS[c['status']],
           reason_text(c), windows(c.get('windows')), windows(c.get('gaps')))
-         for c in query['coverage']])
+         for c in query['coverage']), coverage=True)
+
+
+def _event(event, source, include_refs):
+    linked = [f"{i['type']} {i['id']}" for i in event['matched_inputs']]
+    fields = [('关联输入', linked), ('实际对象', event.get('entity_id')), ('命中 Glass', event.get('glass_ids')),
+              ('时间或周期', event.get('period') or event.get('occurred_at')), ('厂别', event.get('factory')),
+              ('站点', event.get('step_id')), ('参数', event.get('parameter'))]
+    if include_refs:
+        fields.append(('入库序号', refs(event['source_refs'])))
+    yield f'<article class="{source}">'
+    yield (f'<p><span><strong>{_text(event["product"])}</strong> · {_text(event["factor"])}</span>'
+           f'<b>依据　{_text(evidence(event))}</b></p>')
+    yield '<dl>'
+    for name, value in fields:
+        yield f'<div><dt>{name}</dt><dd>{_text(value)}</dd></div>'
+    yield '</dl>'
+    yield f'<p class="note">事件 {_text(event["event_id"])}</p></article>'
 
 
 def _details(query, include_refs):
     for name, title in SECTION.items():
         if name not in query['meta']['sections']:
             continue
-        yield f'### {title}'
-        yield ''
-        groups = [k for k in SOURCE if any(e['section'] == name and e['source'] == k for e in query['matches'])]
-        if not groups:
-            yield '未返回命中明细。请结合数据覆盖和缺口判断。'
-            yield ''
-        for source in groups:
-            yield '#### ' + SOURCE[source]
-            yield ''
-            columns = ['产品', '事件', '因子', '关联输入', '实际对象', '命中 Glass', '厂别', '站点', '参数', '时间或周期', '依据']
-            if include_refs:
-                columns.append('入库序号')
-            details = []
-            for event in query['matches']:
-                if event['section'] != name or event['source'] != source:
-                    continue
-                linked = [f"{i['type']} {i['id']}" for i in event['matched_inputs']]
-                row = [event['product'], event['event_id'], event['factor'], linked, event.get('entity_id'), event.get('glass_ids'),
-                       event.get('factory'), event.get('step_id'), event.get('parameter'),
-                       event.get('period') or event.get('occurred_at'), evidence(event)]
-                if include_refs:
-                    row.append(refs(event['source_refs']))
-                details.append(row)
-            yield from _table(columns, details)
+        yield f'<h3>{title}</h3>'
+        groups = {k: [] for k in SOURCE}
+        for event in query['matches']:
+            if event['section'] == name:
+                groups[event['source']].append(event)
+        if not any(groups.values()):
+            yield '<p>未返回命中明细。请结合数据覆盖和缺口判断。</p>'
+        for source, events in groups.items():
+            if events:
+                yield f'<h4>{SOURCE[source]}</h4>'
+                for event in events:
+                    yield from _event(event, source, include_refs)
 
 
-def markdown(result):
-    """Canonical report shared by agents, the CLI and the desktop exporter."""
-    lines = ['# 不良追溯报告', '', *_summary(result)]
+def html_report(result):
+    """Render a standalone, script-free HTML document from one verified result."""
+    style = Path(__file__).with_name('report.css').read_text(encoding='utf-8')
+    lines = [
+        '<!doctype html>', '<html lang="zh-CN">', '<head>', '<meta charset="utf-8">',
+        """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">""",
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        '<title>不良追溯报告</title>', f'<style>{style}</style>', '</head>', '<body><main>',
+        '<header><div><h1>不良追溯报告</h1>',
+        f'<p>查询时间（UTC） {_text(result["queried_at"])}</p></div>',
+        '<span class="status">查询完成</span>' if result['complete'] else
+        '<span class="warning">部分结果，存在数据缺口</span>',
+        '</header>', *_summary(result),
+    ]
     include_refs = 'traces' in result
     if include_refs:
-        lines.extend(['## 入库预警', '', _cell(result['period'][0]) + ' 至 ' + _cell(result['period'][1])
-                      + '（不含结束时刻），读取时间 ' + _cell(result['yield_read_at']), ''])
-        if not result['yield_complete']:
-            lines.append('入库取号存在缺口。' + _cell(result['failed_sources']))
-        if not result['traces']:
-            lines.append('该范围没有入库预警。' if result['yield_complete'] else '未取得可用的入库 ID。')
-        else:
-            lines.extend(_table(
-                ['序号', '产品', '入库周', '类型', '厂别', '缺陷分组', '不良描述', 'Lot 数', '未选片 Lot 数'],
-                [(i, t['product'], t['iso_week'], t['kind'], t['factory'], t['defect_group'], t.get('defect_desc'),
-                  len(t['lots']), sum(not lot['sheet_ids'] for lot in t['lots']))
-                 for i, t in enumerate(result['traces'], 1)]))
+        lines.extend(_yield_alerts(result))
     for index, query in enumerate(result['queries'], 1):
         meta = query['meta']
-        lines.extend([f"## {_cell(meta['products'])} · 第 {index} 批", '', *_overview(query),
-                      *_details(query, include_refs),
-                      f"查询标识 {_cell(meta['query_id'])}　数据版本 {_cell(meta['version'])}", ''])
-    lines.extend(['## 判读说明', '',
-                  '命中 ID 只统计正式记录和历史回算关联的去重输入，待核实线索只计入事件数。',
-                  '未命中仅限已覆盖范围。数据缺口、不适用和缺少控制限均不能判定为正常。',
-                  '周期或批次关联不能证明单片超规，也不能证明缺陷原因。', ''])
+        lines.extend([f'<section><h2>{_text(meta["products"])} · 第 {index} 批</h2>',
+                      *_overview(query), *_details(query, include_refs),
+                      f'<p class="version">查询标识 {_text(meta["query_id"])}　数据版本 {_text(meta["version"])}</p>',
+                      '</section>'])
+    lines.extend(['<footer><h2>判读说明</h2>',
+                  '<p>命中 ID 只统计正式记录和历史回算关联的去重输入，待核实线索只计入事件数。</p>',
+                  '<p>未命中仅限已覆盖范围。数据缺口、不适用和缺少控制限均不能判定为正常。</p>',
+                  '<p>周期或批次关联不能证明单片超规，也不能证明缺陷原因。</p>',
+                  '</footer></main></body>', '</html>', ''])
     return '\n'.join(lines)
+
+
+def validate_report_path(path: Path) -> None:
+    if path.suffix.lower() != '.html':
+        raise ValueError('请使用 .html 扩展名保存追溯报告。')
 
 
 def save_report(path: Path, content: str) -> None:
     """Write one complete UTF-8 report without replacing an earlier delivery."""
+    validate_report_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     stream = path.open('x', encoding='utf-8', newline='\n')
     try:

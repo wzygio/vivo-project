@@ -32,6 +32,7 @@ class Analysis:
     @staticmethod
     def get_mwd_trend_data(*args, **kwargs):
         return {"weekly": pd.DataFrame({"defect_group": ["G", "G"],
+            "total_panels": [2000, 2000],
             "time_period": ["2026-W41", "2026-W42"], "defect_rate": [0.001, 0.02]})}
 
     @staticmethod
@@ -60,7 +61,11 @@ def generate(tmp_path, analysis=Analysis, **options):
     )
 
 
-def test_producer_reuses_existing_rules_and_no_unrelated_sheet_mapping_dependency(tmp_path):
+def test_producer_reuses_existing_rules_and_no_unrelated_sheet_mapping_dependency(tmp_path, monkeypatch):
+    from src.shared_kernel.config import ConfigLoader
+
+    monkeypatch.setattr(ConfigLoader, "get_default_decoration_flag",
+                        {"yield_lot": True, "yield_trend": False}.__getitem__)
     outcome = generate(tmp_path)
     assert not outcome["errors"]
     assert outcome["lot_records"][0]["超规 Lot ID"] == "L1"
@@ -193,6 +198,7 @@ def test_publication_keeps_full_lot_window_and_history_without_changing_page_res
                 "time_period": ["2026-08", "2026-09", "2026-10"],
                 "defect_rate": [.001, .02, .001]}),
                 "weekly": pd.DataFrame({"defect_group": ["G"] * 3,
+                    "total_panels": [2000] * 3,
                     "time_period": ["2026-W40", "2026-W41", "2026-W42"],
                     "defect_rate": [.001, .02, .001]})}
 
@@ -216,6 +222,7 @@ def test_prior_period_is_only_a_baseline_for_selected_publication_window(tmp_pat
         @staticmethod
         def get_mwd_trend_data(*args, **kwargs):
             return {"weekly": pd.DataFrame({"defect_group":["G"]*5,
+                "total_panels":[2000]*5,
                 "time_period":["2026-W29","2026-W30","2026-W31","2026-W32","2026-W33"],
                 "defect_rate":[.001,.02,.04,.001,.02]})}
     outcome = generate_yield_alert_publications(analysis=History,publisher=results(tmp_path),
@@ -236,7 +243,7 @@ def test_history_uses_full_iso_week_series_and_skips_monthly_history():
     from src.yield_domain.application.alert_publication import _trend_period_overlaps
     full=pd.DataFrame({'defect_group':['G']*4,'time_period':['2026-07月','2026-08月','2026-09月','2026-10月'],
                        'defect_rate':[.001,.02,.001,.02]})
-    weekly = full.assign(time_period=['2026-W39', '2026-W40', '2026-W41', '2026-W42'])
+    weekly = full.assign(time_period=['2026-W39', '2026-W40', '2026-W41', '2026-W42'], total_panels=2000)
     records=AlertService.get_dashboard_alert_history({'monthly':full.iloc[-3:],'monthly_full':full,
         'weekly':weekly.iloc[-3:], 'weekly_full':weekly},{})
     assert [row['time_period'] for row in records] == ['2026-W40','2026-W42']

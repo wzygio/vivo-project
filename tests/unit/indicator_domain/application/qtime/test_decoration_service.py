@@ -72,5 +72,6 @@ def test_download_workbook_prefills_current_rows_and_preserves_stored_decisions(
     workbook = build_qtime_decoration_workbook(decoration, decisions)
     ledger = pd.read_excel(BytesIO(workbook), sheet_name="决策台账")
 
+    assert "wait_time" in ledger.columns
     assert ledger["lot_id"].tolist() == ["L001", "L999"]
     assert ledger["flag"].tolist() == [False, "Delete"]

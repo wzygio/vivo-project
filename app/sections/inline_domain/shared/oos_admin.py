@@ -61,10 +61,7 @@ def _is_valid_flag(value: object) -> bool:
 def build_decision_download_sheets(
     decoration_result: OosDecorationResult,
 ) -> dict[str, pd.DataFrame]:
-    """构建下载工作簿的两个 sheet：当前明细 + 决策台账（不含 __refresh_meta__）。
-
-    空数据时保留列头：明细用 OOS_DECORATION_COLUMNS，台账用键列 + flag。
-    """
+    """下载一张含行内 flag 的历史表及版本校验信息。"""
     decoration_df = decoration_result.decoration_df
     detail_df = (
         decoration_df
@@ -82,7 +79,9 @@ def build_decision_download_sheets(
         ledger_df = ledger_df[DECISION_DOWNLOAD_COLUMNS]
     scope = f"{decoration_result.decoration_path.name}/{decoration_result.decoration_sheet}"
     version = decision_revision(scope, ledger_df, OOS_KEY_COLUMNS)
-    return {DETAIL_DOWNLOAD_SHEET: detail_df, DECISION_DOWNLOAD_SHEET: ledger_df,
+    facts = detail_df.drop(columns="flag", errors="ignore")
+    history = ledger_df.merge(facts, on=OOS_KEY_COLUMNS, how="left", validate="one_to_one")
+    return {DECISION_DOWNLOAD_SHEET: history,
             VERSION_SHEET: pd.DataFrame({"revision": [version]})}
 
 
@@ -174,7 +173,7 @@ def handle_decision_upload(
     *,
     allow_delete: bool = True,
 ) -> DecisionUploadOutcome:
-    """上传处理入口：解析 → 校验 → 写入 __flags。"""
+    """上传处理入口：解析 → 校验 → 只更新产品页中的 flag。"""
     ok, error, normalized_df = parse_decision_upload(file_bytes, allow_delete=allow_delete)
     if not ok:
         return DecisionUploadOutcome("error", error or "上传校验失败。")

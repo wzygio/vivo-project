@@ -83,6 +83,8 @@ def test_qtime_recovers_a_legacy_history_key_without_resetting_its_flag(tmp_path
     recovered = {**known, "lot_id": "RECOVERED"}
     facts = pd.DataFrame([known])
     publisher.publish("ARRAY", facts, facts, HEALTH, date(2026, 12, 4))
+    meta = store.read()["__meta__"].assign(decision_schema=2)
+    assert excel_tools.replace_workbook_sheets(store.path, {"__meta__": meta}).written
     legacy = pd.DataFrame([known, recovered])[DECISION_COLUMNS]
     assert store.migrate_decisions(legacy)
     assert not store.migrate_decisions(legacy)

@@ -8,6 +8,7 @@ from src.alert_domain.application.shared.ports import EventMetadata, PublicEvent
 from src.alert_domain.core.shared.events import (
     PublicEventFilter, ResultUnavailable, event_identity, normalize_sheet_ids, released_rows,
 )
+from src.shared_kernel.core.station import station_section
 
 
 class PublicEventQuery:
@@ -76,5 +77,6 @@ class PublicEventQuery:
                 **normalized,
                 "sub_domain": query.sub_domain, "product": query.product, "event_type": query.event_type,
                 "factory": enriched["factory"], "step_id": enriched["step_id"], "layer": enriched["layer"],
+                "section": station_section(enriched["step_id"]),
             })
         return public

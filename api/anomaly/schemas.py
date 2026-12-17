@@ -76,6 +76,7 @@ class _PublicRecordBase(BaseModel):
     sub_domain: Literal['SPC', 'CTQ', 'AOI_TT', 'AOI_RS', 'Yield', 'Q-Time'] = Field(alias='分类')
     step_id: str | None = Field(alias='发生站点', min_length=1, max_length=128)
     factory: str = Field(alias='部门', min_length=1, max_length=64)
+    section: str | None = Field(default=None, alias='科室', description='发生站点第三码对应的主工艺，无法映射时为 null。')
     layer: str | None = Field(alias='层别', min_length=1, max_length=256)
     parameter_name: str = Field(alias='监控参数', min_length=1, max_length=512)
     product: str = Field(alias='产品型号', min_length=1, max_length=64)
@@ -96,7 +97,7 @@ class _PublicRecordBase(BaseModel):
     @model_validator(mode='after')
     def required_station(self) -> _PublicRecordBase:
         if self.sub_domain == 'Yield':
-            if self.step_id is not None or self.layer is not None:
+            if self.step_id is not None or self.section is not None or self.layer is not None:
                 raise ValueError('Yield location must be unknown')
         elif not self.step_id or not self.layer:
             raise ValueError('Source station and layer are required')

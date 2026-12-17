@@ -46,11 +46,9 @@ def build_qtime_service(db_manager: DatabaseManager) -> QTimeReportService:
     workbook = publications.store
     if not isinstance(workbook, QTimeAlertWorkbook):
         raise TypeError("Q-Time history requires its configured workbook")
-    decisions = (QTimeDecorationRepository(workbook.legacy_decision_path)
-                 if workbook.legacy_decision_path is not None and workbook.uses_legacy_layout() else workbook)
     return QTimeReportService(
         build_qtime_repository(db_manager),
-        decisions,
+        workbook,
         spec_overrides=settings.get("spec_overrides", {}),
         constrain_display=settings.get("constrain_display", False),
         alert_results=publications,

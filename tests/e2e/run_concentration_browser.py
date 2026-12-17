@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -25,29 +26,45 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def selected(query, products, factories, day, size):
-    return [dict(product=products[0], kind="lot", factory="ARRAY", iso_week="2026-W01", level="group",
-                 defect_group="demo", defect_desc=None, warehousing_date=None, rate=.1, spec_limit=.05,
-                 previous_rate=None, rules=[], lots=[dict(lot_id="Z00000000", selection="positive",
-                 sheet_ids=[f"Z{i:010d}" for i in range(9)])])], []
+    assert query.defect_desc == "亮点 A&B"
+    common = dict(product=products[0], factory="ARRAY", iso_week=query.start_date.strftime("%G-W%V"),
+                  level="code", defect_group="EL", defect_desc=query.defect_desc)
+    sheets = [f"Z{i:010d}" for i in range(9)]
+    lot = dict(lot_id="Z00000000", selection="positive", sheet_ids=sheets)
+    return [
+        dict(common, kind="lot", warehousing_date=query.start_date.isoformat(), rate=.1, spec_limit=.05,
+             lots=[lot]),
+        dict(common, kind="trend", rate=.08, previous_rate=.04, rules=["周不良率上升"],
+             lots=[lot, dict(lot_id="Z00000001", selection="none", sheet_ids=[])]),
+    ], []
 
 
 def verify_skill(tmp: Path, url: str, token: str, product: str, output: Path) -> None:
     env = {name: os.environ[name] for name in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATH")
            if name in os.environ}
-    env.update(VIVO_TRACE_API_URL=url, VIVO_TRACE_API_KEY=token, PYTHONUTF8="1")
-    scripts = ROOT / "skills/trace-concentration/scripts"
+    isolated = tmp / "trace-concentration"
+    shutil.copytree(ROOT / "skills/trace-concentration", isolated,
+                    ignore=shutil.ignore_patterns("__pycache__", ".env"))
+    (isolated / ".env").write_text(f"API_URL={url}\nAPI_KEY={token}\n", encoding="utf-8")
+    scripts = isolated / "scripts"
+    python = [sys.executable, "-I", "-S", "-B", "-X", "utf8"]
     target = tmp / "example"
-    subprocess.run([sys.executable, "-S", str(scripts / "query.py"), "--product", product,
-                    "--from-yield", "--factory", "ARRAY", "--module", "SPC", "--output", str(target)],
+    subprocess.run([*python, str(scripts / "query.py"), "--product", product,
+                    "--from-yield", "--defect-desc", "亮点 A&B", "--factory", "ARRAY", "--module", "SPC",
+                    "--output", str(target)],
                    check=True, env=env, cwd=tmp, timeout=35)
     data = target / "concentration.json"
     result = json.loads(data.read_text(encoding="utf-8"))
     assert result["input_count"] == 9 and result["complete"] and len(result["series"]) == 2
-    subprocess.run([sys.executable, "-S", str(scripts / "draw_report.py"), str(data), "again.html"],
+    assert result["traces"][0]["lots"][0]["lot_id"] == "Z00000000"
+    assert [t["kind"] for t in result["traces"]] == ["lot", "trend"]
+    subprocess.run([*python, str(scripts / "draw_report.py"), str(data), "again.html"],
                    check=True, env=env, cwd=tmp, timeout=20)
     report = (target / "report.html").read_text(encoding="utf-8")
     assert report == (tmp / "again.html").read_text(encoding="utf-8")
     assert report.count("<svg") == 2 and "CH-A" in report and "集中 · " in report
+    assert "入库预警" in report and "亮点 A&amp;B" in report and report.count("Z0000000008") == 2
+    assert "Z00000001" in report and "未选片" in report
     assert all(v not in report + data.read_text(encoding="utf-8") for v in [token, "MUST_NOT_LEAK", "flag"])
     assert 'href="#s0"' in report
     (output / "synthetic-report.html").write_text(

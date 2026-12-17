@@ -159,9 +159,9 @@ Z622 使用同一个三厂量测适配器完成首次加载、增量刷新和页
 
 ### 2.8 读取并保存 Sheet 异常台账
 
-Sheet OOS 决策工作簿为 `resources/inline_domain/spc/spc_oos_decoration.xlsx`，当前异常明细按产品分表，独立人工决策表名为“产品编码＋__flags”。本层读取决策，接收上层生成的明细，并保存合并后的结果。
+Sheet OOS 工作簿为 `resources/inline_domain/spc/spc_oos_decoration.xlsx`。每个产品一张历史记录表，人工 `flag` 与明细同行。
 
-当前明细和人工决策分开维护，重建明细时保留决策。首次生成、产品刷新、决策变更或达到 4 小时明细刷新间隔时允许重写；是否需要更新由共享规则判断，本层负责实际读写。
+重算只更新明细及当前状态，保留原决定。首次生成、产品刷新、决策变化或达到 4 小时刷新间隔时检查是否需要重写。
 
 OOC 工作簿为 `resources/inline_domain/spc/spc_ooc_decoration.xlsx`，保存修饰前特征生成的 OOC 明细及其独立决策。SPC 主链路不会读取 OOC 决策去修改能力计算点位。
 

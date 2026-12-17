@@ -36,7 +36,7 @@ class AlertService:
                 prefixes = [frame.loc[frame["time_period"].astype(str).le(period)]
                             if frame is not None and not frame.empty else pd.DataFrame()
                             for frame in (group, code)]
-                for record in AbnormalDetector.detect_system_trend_records(*prefixes):
+                for record in AbnormalDetector.detect_system_trend_records(*prefixes, period_scope=scope):
                     if str(record["time_period"]) != period:
                         continue
                     record = {**record, "period_scope": scope}
@@ -130,6 +130,7 @@ class AlertService:
             scope_records = AbnormalDetector.detect_system_trend_records(
                 group_df if group_df is not None else pd.DataFrame(),
                 code_df if code_df is not None else pd.DataFrame(),
+                period_scope=scope,
             )
             for record in scope_records:
                 record["period_scope"] = scope

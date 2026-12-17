@@ -22,6 +22,11 @@ def _render_decisions(product: str, kind: str) -> None:
         return
     store = build_yield_alert_results().store
     with st.expander("预警修饰管理"):
+        if kind == "lot":
+            st.caption("每条 Lot 超规记录的决定保存在同一行。请只修改 flag 列，其他明细不会被上传覆盖。"
+                       "history_incomplete 为 TRUE 的记录仅留档。")
+        else:
+            st.caption("请只修改产品页的 flag 列。history_eligible 由系统维护。")
         st.caption("False 放行当前预警，True 修饰，Delete 从公开结果中排除。请使用最新下载的台账，保留版本工作表。"
                    "上传只更新所列业务键。旧版表修改已有决定时请只提交一个业务键。")
         try:
@@ -30,9 +35,11 @@ def _render_decisions(product: str, kind: str) -> None:
             st.error("决策表暂时无法读取。")
             return
         key = f"yield_{product}_{kind}"
-        st.download_button("下载决策台账", payload, f"{product}_{kind}_预警决策.xlsx", key=key+"_download",
+        label = "Lot 超规记录表" if kind == "lot" else "趋势预警记录表"
+        filename = "Lot超规记录表" if kind == "lot" else "趋势预警记录表"
+        st.download_button(f"下载{label}", payload, f"{product}_{kind}_{filename}.xlsx", key=key+"_download",
                            on_click="ignore")
-        upload = st.file_uploader("上传决策台账", type=["xlsx"], key=key+"_upload")
+        upload = st.file_uploader(f"上传{label}", type=["xlsx"], key=key+"_upload")
         if upload is not None and st.button("保存决策", key=key+"_save"):
             try:
                 store.update_decisions(product, kind, upload.getvalue())

@@ -12,7 +12,7 @@ from src.inline_domain.core.shared.oos_decoration import (
     OOS_DECORATION_FILE_NAME,
     apply_oos_decoration,
     build_sheet_oos_detail,
-    get_decision_sheet_name,
+    OOS_KEY_COLUMNS,
     merge_detail_with_decoration_flags,
 )
 from src.inline_domain.core.spc.spc_point_decoration import (
@@ -26,6 +26,7 @@ from src.inline_domain.application.shared.decoration_defaults import (
 )
 from src.inline_domain.application.shared.decoration_ports import AlertLedgerPort
 from src.shared_kernel.config import ConfigLoader
+from src.inline_domain.core.shared.aoi_ledger import merge_aoi_flags
 from src.inline_domain.core.shared.auto_decoration import release_exempt_parameter_flags
 
 
@@ -102,14 +103,15 @@ def prepare_oos_decoration(
             decoration_sheet_name,
         )
         decoration = merge_detail_with_decoration_flags(
-            detail, decisions, default_flag=ConfigLoader.get_default_decoration_flag(f"{scope or 'spc'}_oos"),
+            detail, pd.DataFrame(), default_flag=ConfigLoader.get_default_decoration_flag(f"{scope or 'spc'}_oos"),
         )
+        if scope == "spc":
+            decoration = release_exempt_parameter_flags(decoration, "param_name", exemptions)
+        decoration = merge_aoi_flags(decoration, decisions, OOS_KEY_COLUMNS)
         refresh_reason = ""
     if scope == "spc":
         decisions = normalize_spc_decisions(decisions)
-        decoration = release_exempt_parameter_flags(
-            normalize_spc_decisions(decoration), "param_name", exemptions,
-        )
+        decoration = normalize_spc_decisions(decoration)
         resolved_specs = point_spec_df
         if resolved_specs is None:
             spec_columns = [
@@ -130,7 +132,7 @@ def prepare_oos_decoration(
         decoration_df=decoration,
         decoration_path=product_dir / decoration_file_name,
         decoration_sheet=sheet,
-        decision_sheet=get_decision_sheet_name(sheet),
+        decision_sheet=sheet,
         decision_df=decisions,
         refresh_reason=refresh_reason,
     )

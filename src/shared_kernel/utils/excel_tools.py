@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
-from typing import Mapping, Optional
+from typing import Callable, Mapping, Optional
 from zipfile import BadZipFile
 
 import pandas as pd
@@ -236,6 +236,7 @@ def replace_workbook_sheets(
     sheets: Mapping[str, pd.DataFrame],
     *,
     remove_sheets: tuple[str, ...] = (),
+    format_sheet: Callable | None = None,
 ) -> WorkbookWriteResult:
     """在一次工作簿提交中原子替换（或新建）多个 sheet，保留其他 sheet。
 
@@ -254,12 +255,15 @@ def replace_workbook_sheets(
     Args:
         xlsx_path: 共享工作簿路径
         sheets: {目标 sheet 名: 写入数据}，顺序即 updated_sheets 顺序
+        format_sheet: 对本次重建的工作表应用格式，在校验和原子替换前执行
 
     Returns:
         WorkbookWriteResult，调用方必须显式检查 written
     """
     with _workbook_write_lock:
-        return _replace_workbook_sheets_locked(xlsx_path, sheets, remove_sheets=remove_sheets)
+        return _replace_workbook_sheets_locked(
+            xlsx_path, sheets, remove_sheets=remove_sheets, format_sheet=format_sheet
+        )
 
 
 def _replace_workbook_sheets_locked(
@@ -267,6 +271,7 @@ def _replace_workbook_sheets_locked(
     sheets: Mapping[str, pd.DataFrame],
     *,
     remove_sheets: tuple[str, ...] = (),
+    format_sheet: Callable | None = None,
 ) -> WorkbookWriteResult:
     """replace_workbook_sheets 的实际实现（调用方需已持有 _workbook_write_lock）。"""
     import openpyxl
@@ -320,6 +325,8 @@ def _replace_workbook_sheets_locked(
             with pd.ExcelWriter(tmp_path, engine="openpyxl") as writer:
                 for name, sheet_df in all_sheets.items():
                     sheet_df.to_excel(writer, index=False, sheet_name=name)
+                    if format_sheet is not None:
+                        format_sheet(writer.sheets[name])
         else:
             if wb is None:
                 # 正式文件不存在：新建工作簿
@@ -329,11 +336,17 @@ def _replace_workbook_sheets_locked(
                 if name in wb.sheetnames:
                     del wb[name]
             for name, df in sheets.items():
+                # Formatted ledgers keep each product tab beside its metadata tab.
+                position = None
                 if name in wb.sheetnames:
+                    if format_sheet is not None:
+                        position = wb.index(wb[name])
                     del wb[name]
-                ws = wb.create_sheet(name)
+                ws = wb.create_sheet(name, index=position)
                 for row in dataframe_to_rows(df, index=False, header=True):
                     ws.append(row)
+                if format_sheet is not None:
+                    format_sheet(ws)
             wb.save(tmp_path)
 
         # 回读临时文件验证：目标 sheet 存在且表头/行列数符合预期

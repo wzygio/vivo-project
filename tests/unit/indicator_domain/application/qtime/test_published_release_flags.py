@@ -6,7 +6,6 @@ import pytest
 from src.indicator_domain.application.qtime.alert_results import QTimeAlertResults
 from src.indicator_domain.application.qtime.service import QTimeReportService
 from src.indicator_domain.infrastructure.qtime.alert_workbook import QTimeAlertWorkbook
-from src.indicator_domain.infrastructure.qtime.decoration_repository import QTimeDecorationRepository
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.data_health import attach_data_health
 from src.shared_kernel.utils.excel_tools import replace_workbook_sheets
@@ -27,6 +26,8 @@ def test_publication_retains_explicit_release_evidence_without_public_flag(tmp_p
         ttl_seconds=86400, clock=lambda: NOW)
     rows = source_rows()
     service.publish("ARRAY", rows, rows, HEALTH, DAY)
+    assert service.store.load_decisions().flag.tolist() == [True]
+    service.store.save_decisions(service.store.load_decisions().assign(flag=False))
     result = service.read("P1", DAY, shops=("ARRAY",))
     assert result["release_evidence"] is True
     assert result["release_records"]["flag"].tolist() == [False]
@@ -51,7 +52,8 @@ def test_legacy_rows_remain_public_but_are_not_explicit_api_release_evidence(tmp
     service.publish("ARRAY", rows, rows, HEALTH, DAY)
     path = service.store.path
     legacy = pd.read_excel(path, sheet_name="alerts_ARRAY").drop(columns="flag")
-    assert replace_workbook_sheets(path, {"alerts_ARRAY": legacy}).written
+    meta = pd.read_excel(path, sheet_name="__meta__").drop(columns=["decision_schema", "coverage_windows"])
+    assert replace_workbook_sheets(path, {"alerts_ARRAY": legacy, "__meta__": meta}).written
     before = path.read_bytes()
     result = service.read("P1", DAY, shops=("ARRAY",))
     assert result["state"] == "alert"
@@ -95,7 +97,9 @@ def test_configured_qtime_flag_controls_new_candidates_in_both_workbook_layouts(
     path.write_text("decoration:\n  default_flags:\n    qtime_oos: false\n", encoding="utf-8")
     legacy_path = tmp_path / "legacy.xlsx" if legacy else None
     workbook = QTimeAlertWorkbook(tmp_path / "qtime.xlsx", legacy_decision_path=legacy_path)
-    decisions = QTimeDecorationRepository(legacy_path) if legacy else workbook
+    if legacy:
+        source_rows().assign(flag=False).to_excel(legacy_path, sheet_name="决策台账", index=False)
+    decisions = workbook
     results = QTimeAlertResults(workbook, ttl_seconds=86400, clock=lambda: NOW)
     service = QTimeReportService(None, decisions, constrain_display=True, alert_results=results)
     source = source_rows().assign(shop="ARRAY")

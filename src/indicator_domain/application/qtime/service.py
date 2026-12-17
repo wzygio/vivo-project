@@ -26,7 +26,7 @@ from src.indicator_domain.application.qtime.ports import (
 )
 from src.indicator_domain.core.qtime.alerts import build_qtime_alerts
 from src.indicator_domain.core.qtime.decoration import (
-    apply_qtime_decoration, apply_qtime_spec_overrides, build_qtime_oos_detail, constrain_qtime_display,
+    apply_qtime_decoration, apply_qtime_spec_overrides, constrain_qtime_display,
 )
 from src.shared_kernel.data_health import (
     DataHealth, attach_data_health, get_data_health, make_data_health,
@@ -144,7 +144,7 @@ class QTimeReportService:
         as_of: date | None = None,
         initialize_decisions: bool = True,
     ) -> QTimeMonitoringResult:
-        """Build the displayed report, optionally reading decisions without adding candidates."""
+        """Read decisions only. The legacy initialize_decisions argument no longer triggers writes."""
         raw_details = self.get_current_report(
             shop=shop,
             step_descriptions=step_descriptions,
@@ -153,11 +153,7 @@ class QTimeReportService:
         )
         prepared = apply_qtime_spec_overrides(raw_details, self._spec_overrides)
         health = get_data_health(raw_details)
-        initialize = getattr(self._decoration_port, 'initialize_decisions', None)
-        if initialize_decisions and initialize is not None and health["status"] == "fresh":
-            decisions = initialize(build_qtime_oos_detail(prepared))
-        else:
-            decisions = self.load_decisions()
+        decisions = self.load_decisions()
         decorated = apply_qtime_decoration(
             prepared, decisions, default_flag=ConfigLoader.get_default_decoration_flag("qtime_oos"),
         )

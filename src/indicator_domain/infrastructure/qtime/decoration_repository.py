@@ -1,4 +1,4 @@
-"""Excel-backed Q-Time decoration decision ledger."""
+"""Read-only adapter for Q-Time decisions written before inline history."""
 
 from __future__ import annotations
 
@@ -15,12 +15,6 @@ from src.indicator_domain.core.qtime.decoration import (
     QTIME_KEY_COLUMNS,
     normalize_qtime_flag,
 )
-from src.shared_kernel.config import ConfigLoader
-from src.shared_kernel.utils.excel_tools import (
-    replace_workbook_sheets,
-)
-from src.shared_kernel.infrastructure.file_lock import publication_lock
-from src.shared_kernel.core.decoration_revision import validate_decision_update
 from src.indicator_domain.infrastructure.qtime.alert_workbook import read_qtime_alert_workbook
 
 SAFE_DECORATION_ERROR = "Q-Time 修饰工作簿读写失败，请关闭 Excel 后重试。"
@@ -54,46 +48,6 @@ class QTimeDecorationRepository:
             raise QTimeDecorationAccessError(SAFE_DECORATION_ERROR)
         result["flag"] = result["flag"].map(normalize_qtime_flag)
         return result
-
-    def save_decisions(self, decisions: pd.DataFrame, *, revision: str | None = None) -> None:
-        with publication_lock(self._decoration_path):
-            current = self.load_decisions()
-            validate_decision_update("qtime", current, decisions, QTIME_KEY_COLUMNS, revision)
-            combined = pd.concat([current, decisions], ignore_index=True)
-            self._write(combined.drop_duplicates(QTIME_KEY_COLUMNS, keep="last"))
-
-    def initialize_decisions(self, candidates: pd.DataFrame) -> pd.DataFrame:
-        if candidates.empty:
-            return self.load_decisions()
-        with publication_lock(self._decoration_path):
-            current = self.load_decisions()
-            additions = candidates[QTIME_KEY_COLUMNS].apply(lambda column: column.fillna("").astype(str).str.strip())
-            if additions.eq("").any().any():
-                raise QTimeDecorationAccessError("Q-Time 超规候选缺少业务键。")
-            additions = additions.drop_duplicates()
-            new = additions.loc[~pd.MultiIndex.from_frame(additions).isin(
-                pd.MultiIndex.from_frame(current[QTIME_KEY_COLUMNS]))]
-            if not new.empty:
-                default_flag = ConfigLoader.get_default_decoration_flag("qtime_oos")
-                current = pd.concat([current, new.assign(flag=default_flag)], ignore_index=True)
-                self._write(current)
-            return current
-
-    def _write(self, decisions: pd.DataFrame) -> None:
-        sheets = {DECISION_SHEET_NAME: decisions[DECISION_COLUMNS].copy()}
-        if self._decoration_path.exists():
-            stat = self._decoration_path.stat()
-            existing = self._reader(str(self._decoration_path.resolve()), stat.st_mtime_ns, stat.st_size)
-            if LEGACY_SIGNATURE_SHEET not in existing:
-                # Older alert policy digests bound the business policy to the ledger file stat.
-                # Keep its pre-migration version as text, preserving nanosecond precision in Excel.
-                sheets[LEGACY_SIGNATURE_SHEET] = pd.DataFrame({"version": [f"{stat.st_mtime_ns}:{stat.st_size}"]})
-        result = replace_workbook_sheets(
-            self._decoration_path,
-            sheets,
-        )
-        if not result.written:
-            raise QTimeDecorationAccessError(result.error or SAFE_DECORATION_ERROR)
 
     def legacy_file_version(self) -> tuple[int, int] | None:
         try:

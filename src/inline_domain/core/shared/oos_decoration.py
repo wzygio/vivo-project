@@ -31,7 +31,7 @@ OOS_DECORATION_COLUMNS = [*OOS_DETAIL_COLUMNS, "flag"]
 DELETE_ACTION = "Delete"
 
 
-# 决策 sheet：独立于产品明细 sheet 的用户决策台账（<产品sheet>__flags）
+# 产品明细行内的人工决定
 DECISION_FLAG_COLUMN = "flag"
 # 刷新元数据 sheet：记录每个 scope + 产品的最近生成状态
 REFRESH_META_SHEET_NAME = "__refresh_meta__"
@@ -306,12 +306,12 @@ def _exclude_delete_flagged_measurements(
 
 
 # ---------------------------------------------------------------------------
-# 决策 sheet（<产品>__flags）与刷新 meta
+# 旧版决策页（仅读取迁移）与刷新 meta
 # ---------------------------------------------------------------------------
 
 
 def get_decision_sheet_name(sheet_name: str | None = None) -> str:
-    """决策 sheet 名：产品 sheet 名加 __flags 后缀。"""
+    """旧版决策 sheet 名：产品 sheet 名加 __flags 后缀。"""
     return f"{sheet_name or 'Sheet1'}__flags"
 
 

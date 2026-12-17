@@ -150,14 +150,16 @@ def test_empty_oos_publication_preserves_existing_flags_and_other_sheets(tmp_pat
     session = InlineProductionSession(object(), 'DEMO', DAY)
     session._publish_empty_oos(scope, pd.DataFrame())
     sheets = pd.read_excel(path, sheet_name=None)
-    assert sheets['DEMO'].empty
     assert sheets['notes']['operator_note'].tolist() == ['retained']
     if scope.startswith("aoi_"):
+        assert sheets["DEMO"].empty
         from src.inline_domain.infrastructure.shared.alert_ledger_repository import load_refresh_meta
         assert set(sheets) == {"notes", "DEMO"}
         assert load_refresh_meta(path.parent, path.name, scope, "DEMO")["product_revision"] == session.revision
     else:
-        pd.testing.assert_frame_equal(sheets['DEMO__flags'], flags)
+        assert "DEMO__flags" not in sheets
+        assert not sheets["DEMO"].is_current.any()
+        pd.testing.assert_frame_equal(sheets["DEMO"][flags.columns], flags)
         assert sheets['__refresh_meta__']['product_revision'].tolist() == [session.revision]
 
 

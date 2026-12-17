@@ -2,7 +2,6 @@
 import argparse
 from http.client import HTTPException
 import json
-import os
 from pathlib import Path
 import re
 import sys
@@ -10,8 +9,15 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
-from draw_report import render_report, summary
+if __package__:
+    from .draw_report import render_report, summary
+else:
+    # Isolated Python (-I) omits the script directory from the import path.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from draw_report import render_report, summary
 
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+DEFAULT_ROOT = "http://10.72.26.31:8890"
 MODULES = ("SPC", "AOI_TT", "AOI_RS", "Q-Time")
 FACTORIES = ("ARRAY", "OLED", "TP")
 
@@ -25,14 +31,46 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def access() -> tuple[str, str]:
+    """Read the two settings from this distribution only, without loading other secrets."""
+    try:
+        lines = ENV_FILE.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError):
+        raise QueryError("请在 SKILL.md 同目录将 .env.example 复制为 .env，使用 UTF-8 保存。") from None
+    settings = {}
+    for index, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        name, sep, value = line.partition("=")
+        name, value = name.strip(), value.strip()
+        if not sep or name not in ("API_URL", "API_KEY") or name in settings:
+            raise QueryError(f"请检查 Skill .env 第 {index} 行的配置名或重复项。")
+        if value.startswith(("'", '"')):
+            value, end, comment = value[1:].partition(value[0])
+            if not end or (comment.strip() and not comment.strip().startswith("#")):
+                raise QueryError(f"请检查 Skill .env 第 {index} 行的引号。")
+        else:
+            value = re.split(r"\s+#", value, maxsplit=1)[0]
+        settings[name] = value.strip()
+
+    base = settings.get("API_URL", DEFAULT_ROOT).rstrip("/")
+    key = settings.get("API_KEY", "")
+    try:
+        parsed = urlsplit(base)
+        if (parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.path
+                or parsed.username is not None or parsed.port == 0 or "?" in base or "#" in base
+                or any(not ch.isprintable() or ch.isspace() for ch in base)):
+            raise ValueError()
+    except ValueError:
+        raise QueryError("请检查 Skill .env 中的 API_URL，填写可信 API 根地址。") from None
+    if not key or not key.isascii() or not key.isprintable() or len(key) > 1024:
+        raise QueryError("请在 SKILL.md 同目录的 .env 中填写有效的 API_KEY。")
+    return base, key
+
+
 def request(route: str, payload: dict) -> dict:
-    base = os.getenv("VIVO_TRACE_API_URL", "").strip().rstrip("/")
-    key = os.getenv("VIVO_TRACE_API_KEY", "").strip()
-    parsed = urlsplit(base)
-    if (parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.path
-            or parsed.username is not None or parsed.query or parsed.fragment or not key
-            or not key.isascii() or not key.isprintable() or len(key) > 1024):
-        raise QueryError("请配置可信的 VIVO_TRACE_API_URL 和配套的 VIVO_TRACE_API_KEY。")
+    base, key = access()
     url = base + "/api/v1/" + route
     body = None
     if route == "yield-traces":
@@ -48,6 +86,8 @@ def request(route: str, payload: dict) -> dict:
     except HTTPError as exc:
         exc.close()
         raise QueryError(f"查询失败（HTTP {exc.code}），请核对权限、范围和数据可用性。") from None
+    except (HTTPException, OSError, UnicodeError):
+        raise QueryError("连接失败或超时，请检查内网连接和 Skill .env 中的 API_URL。") from None
 
 
 def select(sheets: list[str]) -> list[str]:
@@ -57,51 +97,77 @@ def select(sheets: list[str]) -> list[str]:
     return unique
 
 
-def from_yield(fetch, filters: dict) -> tuple[dict, bool]:
+def public_trace(event: dict, filters: dict) -> dict:
+    """Keep only the published Yield fields needed to audit selection and redraw the report."""
+    if any(event.get(name) != filters[name] for name in ("product", "kind", "defect_group", "defect_desc")
+           if name in filters) or ("defect_desc" in filters and event["level"] != "code"):
+        raise QueryError("入库预警与请求的筛选范围不符。")
+    trace = {name: event[name] for name in ("product", "factory", "kind", "iso_week", "level",
+                                             "defect_group", "defect_desc", "rate")}
+    trace.update({name: event.get(name) for name in ("warehousing_date", "spec_limit", "previous_rate")})
+    rules = event.get("rules", [])
+    if not isinstance(rules, list) or not all(isinstance(rule, str) for rule in rules):
+        raise QueryError("入库预警规则不可用。")
+    lots = []
+    for lot in event["lots"]:
+        key, sheets, selection = lot["lot_id"], lot["sheet_ids"], lot["selection"]
+        if (not isinstance(key, str) or not key.strip() or not isinstance(sheets, list)
+                or selection not in ("positive", "concentrated", "none")
+                or (selection == "none") != (not sheets)):
+            raise QueryError("入库选片不可用。")
+        lots.append(dict(lot_id=key, sheet_ids=sheets, selection=selection))
+    return dict(trace, rules=rules, lots=lots)
+
+
+def from_yield(fetch, filters: dict) -> tuple[dict, dict]:
+    """Preserve per-alert membership. Deduplicate only the downstream selection."""
     ids, cursors = {}, set()
-    complete, period = True, None
+    source = dict(yield_filters=filters, yield_complete=True, failed_sources=[], traces=[])
     params = dict(filters, limit=500)
     while True:
         page = fetch("yield-traces", params)
         meta = page["meta"]
-        window = (meta["period_start"], meta["period_end_exclusive"])
-        if (period and period != window) or len(page["data"]) != meta["returned_count"]:
+        window = [meta["period_start"], meta["period_end_exclusive"]]
+        if source.setdefault("period", window) != window or len(page["data"]) != meta["returned_count"]:
             raise QueryError("入库分页结果不一致。")
-        period = window
-        complete &= meta["complete"] is True and not meta["failed_sources"]
+        source.setdefault("yield_read_at", meta.get("read_at"))
+        if meta["complete"] is not True or meta["failed_sources"]:
+            source["yield_complete"] = False
+        for failure in meta["failed_sources"]:
+            failed = dict(product=failure["product"], kind=failure["kind"])
+            if failed not in source["failed_sources"]:
+                source["failed_sources"].append(failed)
         for event in page["data"]:
-            product = event["product"]
-            if filters.get("product") and filters["product"] != product:
-                raise QueryError("入库产品与请求不符。")
-            if not event["lots"]:
-                complete = False
-            for lot in event["lots"]:
-                sheets = lot["sheet_ids"]
-                if not isinstance(sheets, list):
-                    raise QueryError("入库选片不可用。")
-                if sheets:
-                    ids.setdefault(product, []).extend(sheets)
-                else:
-                    complete = False
+            trace = public_trace(event, filters)
+            source["traces"].append(trace)
+            if not trace["lots"]:
+                source["yield_complete"] = False
+            for lot in trace["lots"]:
+                if lot["sheet_ids"]:
+                    ids.setdefault(trace["product"], []).extend(lot["sheet_ids"])
         cursor = meta["next_cursor"]
         if meta["has_more"] != bool(cursor) or (cursor and (cursor in cursors or not page["data"])):
             raise QueryError("入库分页未完成。")
         if not cursor:
-            return {p: select(s) for p, s in ids.items()}, complete
+            return {p: select(s) for p, s in ids.items()}, source
         cursors.add(cursor)
         params["cursor"] = cursor
 
 
 def collect(args) -> dict:
-    filters = {k: getattr(args, k) for k in ("product","kind","start_date","end_date","defect_group")
-               if getattr(args, k)}
+    filters = {k: getattr(args, k).strip() for k in
+               ("product", "kind", "start_date", "end_date", "defect_group", "defect_desc")
+               if getattr(args, k) is not None}
+    if any(not value for value in filters.values()):
+        raise QueryError("筛选条件不能为空。")
+    source = {}
     if args.from_yield:
-        targets, complete = from_yield(request, filters)
+        targets, source = from_yield(request, filters)
     else:
         if filters.keys() - {"product"}:
             raise QueryError("入库条件仅用于 --from-yield。")
-        targets, complete = {args.product: select(args.sheet_id)}, True
-    result = dict(input_count=0, complete=complete, coverage=[], series=[])
+        targets = {filters.get("product"): select(args.sheet_id)}
+    result = dict(source, input_count=0, complete=source.get("yield_complete", True), coverage=[], series=[])
     for product, sheets in targets.items():
         data = request("quality-traces/concentration", dict(
             product=product, sheet_ids=sheets, module=args.module, factory=args.factory))
@@ -121,7 +187,7 @@ def collect(args) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="查询选片集中性并输出 JSON 和离线图表")
-    source = parser.add_mutually_exclusive_group(required=True)
+    source = parser.add_mutually_exclusive_group()
     source.add_argument("--sheet-id", action="append", help="11 位片号，可重复")
     source.add_argument("--from-yield", action="store_true")
     parser.add_argument("--product")
@@ -131,8 +197,13 @@ def main() -> int:
     parser.add_argument("--start-date")
     parser.add_argument("--end-date")
     parser.add_argument("--defect-group")
+    parser.add_argument("--defect-desc", help="按入库缺陷名称精确匹配，仅返回 Code 级预警")
     parser.add_argument("--output", type=Path, required=True, help="新建报告目录")
     args = parser.parse_args()
+    if not args.sheet_id and not args.from_yield:
+        if args.defect_desc is None:
+            parser.error("请指定 --sheet-id 或 --from-yield。")
+        args.from_yield = True
     try:
         if args.output.exists():
             raise QueryError("输出目录已存在，请指定新目录。")

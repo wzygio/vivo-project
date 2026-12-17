@@ -1,7 +1,7 @@
 """Sheet OOS 修饰后台 UI（SPC/CTQ 共用）。
 
 通过 ``key_prefix`` 与 ``report_name`` 参数化，session key 与各页面历史保持一致。
-管理工作簿包含当前明细、决策台账与下载版本。上传按业务键更新决策。
+管理工作簿包含行内 flag 和下载版本。上传按业务键更新决策。
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ from app.sections.inline_domain.shared.oos_admin import (
 from src.shared_kernel.core.decoration_revision import VERSION_SHEET
 from src.inline_domain.core.shared.oos_decoration import (
     DELETE_ACTION,
-    get_decision_sheet_name,
 )
 from src.inline_domain.application.shared.oos_decoration_service import (
     OosDecorationResult,
@@ -46,10 +45,6 @@ def render_oos_decoration_admin(
     key_prefix: str = "spc",
 ) -> None:
     """Render the Sheet OOS decorator, optionally inside a parent admin panel."""
-    decision_sheet = decoration_result.decision_sheet or get_decision_sheet_name(
-        decoration_result.decoration_sheet
-    )
-
     container = (
         st.expander(f"开发者后台：{report_name} 超规片数据修饰", expanded=False)
         if show_expander
@@ -61,7 +56,7 @@ def render_oos_decoration_admin(
         st.caption(f"flag 支持 {supported_flags}；修改“决策台账”sheet 后上传并确认，或点击页头“刷新缓存”。")
         st.caption(f"修饰工作簿：{decoration_result.decoration_path}")
         st.caption(
-            f"产品 sheet：{decoration_result.decoration_sheet}；决策 sheet：{decision_sheet}"
+            f"产品 sheet：{decoration_result.decoration_sheet}，仅修改 flag 列"
         )
         if decoration_result.refresh_reason:
             st.caption(f"本次载荷重建原因：{decoration_result.refresh_reason}")

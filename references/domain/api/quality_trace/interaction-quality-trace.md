@@ -18,7 +18,7 @@
 - 在现有报表门户“自动预警”下打开“不良追溯分析”。在“查询项目”选择全部、ID 超规或趋势关联，在“追溯模块”多选需要排查的模块。留空或手动全选时查询所有适用模块。批量输入时将 Lot 和 Sheet 分栏粘贴，使用换行、逗号或空白分隔。可以只查一种 ID。每次请求最多 1,000 个不同的 ID。
 - 文件入口支持不超过 2 MiB 的未加密 CSV 或单工作表 XLSX，最多 10,000 行、64 列。建议使用 `product,lot_id,sheet_id` 表头，编号用文本保存。可以指定文件首行是否为列名，映射已有列。产品列可选，指定型号的行按型号分组查询，缺少型号的行合并查询全部启用产品。单列文件须指定类型。文件在 Streamlit 进程内解析，预览行号和重复项，先修正错误再提交。只有产品、类型化 ID 和查询条件会传给 API。
 - 在[独立 Skill](../../../../skills/trace-id-history/SKILL.md)中直接输入 ID，或显式要求按入库超规追溯。后一种方式先调用[入库追溯 GET](../yield_trace/interaction-yield-trace-api.md)，按产品提取 Lot 和 Sheet，随后批量 POST。筛选日期及厂别只限定入库来源。无目标时不提交空查询。两段各自的覆盖、失败与原预警引用由 Skill 保留。任何直查路径都无需 Yield 权限。
-- Agent 按 [Skill 报告交付规则](../../../../skills/trace-id-history/SKILL.md#agent-必须遵守的报告交付规则)原样交付 Markdown。命令行可用 `--report-file` 保存报告，桌面导出复用同一模板。报告按批次汇总，保留覆盖缺口和判读说明。
+- Agent 按 [Skill 报告交付规则](../../../../skills/trace-id-history/SKILL.md#agent-必须遵守的报告交付规则)原样交付单文件 HTML。命令行使用 `--report-file 报告.html` 保存报告，桌面导出复用同一模板。报告按批次汇总，保留覆盖缺口和判读说明。
 
 ## 部署与授权
 
@@ -72,7 +72,8 @@ IQC 查询直接读取[离线蒸镀批次索引](../../quality_trace_domain/hist
 - `sheet_ids` 必填，1 至 1,000 项，每项为 11 位片号，保留前导零，合并重复项。`product`、`module`、`factory` 可省略。模块可选 `SPC`、`AOI_TT`、`AOI_RS`、`Q-Time`，厂别可选 ARRAY、OLED、TP。不接受 Lot、入库筛选或自定义时间窗。
 - `input_count` 为去重输入片数。`coverage` 按产品、模块、厂别列出窗口、关联输入片数、可追溯腔室的载体数以及状态 `ok/no_match/partial/unavailable`。Q-Time 关联片数仅表示前 9 位相同。`complete=false` 提醒报告缺口。全部来源不可用返回 503。参数无效返回 422，限流或并发繁忙返回 429，超时返回 503，超过 50,000 个分组返回 413，建议限定产品、模块和厂别，保持选片总体不变。
 - `series` 每项对应一个产品、模块、厂别、站点、参数及维度。Q-Time 以起站和终站分别作为站点和参数。`dimension` 取 week、chamber 或 day，腔室对比另有 `period` 标记周。每个 `groups` 项包含分组名、过货数、占比、指标、CPK、CPM、其他组加权均值和判定。计数单位看 `unit`。返回全部分组，集中项优先，空指标不补零。详见[算法和阈值](../../quality_trace_domain/concentration/algorithm-concentration.md)。
-- 打开“自动预警 → 集中性分析”，单选监控模块和厂别，粘贴片号再查询。切换图表复用结果，条件或凭证变化、会话结果满五分钟后需重新提交。可下载全部分组 JSON。[集中性 Skill](../../../../skills/trace-concentration/SKILL.md)使用配套环境变量 `VIVO_TRACE_API_URL`、`VIVO_TRACE_API_KEY`，支持入库取号和离线复绘。
+- 打开“自动预警 → 集中性分析”，单选监控模块和厂别，粘贴片号再查询。切换图表复用结果，条件或凭证变化、会话结果满五分钟后需重新提交。可下载全部分组 JSON。
+- [集中性 Skill](../../../../skills/trace-concentration/SKILL.md#独立分发和配置) 仅从自身 `SKILL.md` 同目录的 `.env` 读取 `API_URL` 和 `API_KEY`。分发包预设内网地址，密钥留空供使用者填写。直接选片和入库取号共用此配置，离线复绘不需凭证。Streamlit 报表沿用上面的独立配置。
 
 首次使用前需要新版巡检发布[查询分片](../../quality_trace_domain/concentration/architecture-concentration.md)。就绪检查只核对路由和配置。
 

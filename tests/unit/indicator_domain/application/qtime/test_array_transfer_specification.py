@@ -74,6 +74,7 @@ def test_output_policy_change_invalidates_old_publication_without_rewriting(tmp_
     results.publish("ARRAY", facts, facts, {
         "status": "fresh", "refreshed_at": "2026-11-02T09:30:00",
     }, date(2026, 11, 2))
+    results.store.save_decisions(results.store.load_decisions().assign(flag=False))
     assert results.read("M626", date(2026, 11, 2), shops=("ARRAY",))["state"] == "alert"
     before = results.store.path.read_bytes()
     monkeypatch.setattr(composition, "OUTPUT_POLICY_VERSION", current_policy)

@@ -56,6 +56,7 @@ sheet_ids = sorted({s for alert in body["data"] for lot in alert["lots"] for s i
 - `concentrated` 返回全部集中 Sheet。无集中时，`positive` 返回当前缺陷良损率大于零的全部 Sheet。
 - `none` 表示该 Lot 有名册、目标缺陷没有正良损，`sheet_ids` 为空。周清单确认为空时 `lots` 为空。缺少发布或无法确认名册时不能据此推断零良损。
 - `meta.period_start` 包含起点，`period_end_exclusive` 不含终点。`returned_count` 是本页预警数。跨预警统计片数时应按产品和 Sheet ID 去重。
+- `complete=true` 表示接口未报告来源失败。空结果只说明当前范围内没有符合筛选条件的已公开有效预警，不能用来推断台账是否为空或数据是否延迟。核对周趋势产品页时，先确认完整周、`period_scope=weekly` 和 `history_eligible=True`，再核对放行决定及公开范围。`flag=False` 表示放行，不能恢复已撤回或缺少预警明细的记录。`lot_ids` 仅表示当周入库批次清单。
 
 ## 故障与维护
 

@@ -13,15 +13,18 @@ DIMENSION = {"week": "过货周", "day": "过货日", "chamber": "腔室"}
 STATUS = {"partial": "覆盖不完整", "unavailable": "暂不可用", "no_match": "无匹配", "ok": "已查询"}
 COLORS = ("#234a89", "#973e77")
 SCOPE = itemgetter("product", "module", "factory")
+YIELD_KIND = {"lot": "Lot 超规", "trend": "趋势超规"}
+SELECTION = {"concentrated": "集中片", "positive": "正良损片", "none": "未选片"}
 
 
 def summary(data: dict) -> str:
     """The same plain-text summary is used in the file and both CLI entry points."""
     prefix = "查询覆盖完整。" if data["complete"] else "部分结果，查询覆盖不完整。"
+    alerts = f'入库预警 {len(data["traces"])} 条。' if "traces" in data else ""
     if not data["input_count"]:
-        return ("" if data["complete"] else prefix) + "未取得选片，未执行集中性查询。"
+        return ("" if data["complete"] else prefix) + alerts + "未取得选片，未执行集中性查询。"
     counts = Counter(g["decision"] for s in data["series"] for g in s["groups"])
-    text = prefix + f'输入 {int(data["input_count"])} 片，共 {len(data["series"])} 项对比。'
+    text = prefix + alerts + f'输入 {int(data["input_count"])} 片，共 {len(data["series"])} 项对比。'
     if not counts:
         text += "无匹配分组。" if data["complete"] else "当前可用结果中没有分组。"
     elif not counts["concentrated"] and not counts["not_concentrated"]:
@@ -135,6 +138,61 @@ def highlights(items: list[dict]) -> str:
     return "<h2>集中组速查</h2><p>本次结果中没有标记为集中的分组。</p>"
 
 
+def percent(value: float | None) -> str:
+    if value is None:
+        return "—"
+    if not math.isfinite(value):
+        raise ValueError("Invalid defect rate")
+    return f"{value * 100:.6f}".rstrip("0").rstrip(".") + "%"
+
+
+def yield_alert(index: int, event: dict) -> str:
+    kind = event["kind"]
+    heading = " · ".join(escape(text) for text in (
+        event["product"], event["factory"], event["iso_week"], YIELD_KIND[kind]))
+    defect = escape(event["defect_group"]) + " / " + escape(event["defect_desc"] or "分组级")
+    metrics = f'不良率 {percent(event["rate"])}'
+    if kind == "lot":
+        metrics += f'　规格上限 {percent(event["spec_limit"])}　入库日 {escape(event["warehousing_date"] or "—")}'
+    else:
+        metrics += f'　上周不良率 {percent(event["previous_rate"])}'
+        if event["rules"]:
+            metrics += "　触发规则 " + "、".join(escape(rule) for rule in event["rules"])
+    rows = []
+    for lot in event["lots"]:
+        ids = "、".join(escape(sheet) for sheet in lot["sheet_ids"]) or "—"
+        rows.append(f'<tr><td>{escape(lot["lot_id"])}</td><td>{SELECTION[lot["selection"]]}</td>'
+                    f'<td>{len(lot["sheet_ids"])}</td><td class="ids">{ids}</td></tr>')
+    table = ('<div><table><tr><th>Lot ID</th><th>选片方式</th><th>片数</th><th>Sheet ID</th></tr>'
+             + "".join(rows) + "</table></div>") if rows else "<strong>该条预警没有 Lot 清单。</strong>"
+    return (f'<details class="alert"{" open" if index == 1 else ""}><summary>'
+            f'{index:03d} · {heading} · {defect} · {len(rows)} 个 Lot</summary>'
+            f'<p>{metrics}</p>{table}</details>')
+
+
+def yield_section(data: dict) -> str:
+    if "traces" not in data:
+        return ""
+    start, end = data["period"]
+    parts = ["<h2>入库预警</h2>",
+             f'<p>入库范围 {escape(start)} 至 {escape(end)}（不含结束时刻）'
+             f'　读取时间 {escape(data["yield_read_at"] or "—")}</p>']
+    filters = data["yield_filters"]
+    labels = {"product": "产品", "kind": "类型", "defect_group": "缺陷分组", "defect_desc": "缺陷名称"}
+    selected = [f"{label} {escape(filters[k])}" for k, label in labels.items() if k in filters]
+    if selected:
+        parts.append("<p>" + "　".join(selected) + "</p>")
+    if not data["yield_complete"]:
+        missing = "、".join(f'{escape(f["product"])} · {YIELD_KIND[f["kind"]]}' for f in data["failed_sources"])
+        parts.append("<strong>入库取号存在缺口。" + (f"未取得 {missing}。" if missing else "") + "</strong>")
+    if not data["traces"]:
+        parts.append("<p>该范围没有入库预警。</p>" if data["yield_complete"] else "<p>未取得可用的入库预警。</p>")
+    else:
+        parts.append("<p>展开预警可查看原始 Lot 和 Sheet ID。同一片可出现在多条预警中，集中性按产品去重后合并分析。</p>")
+        parts.extend(yield_alert(i, event) for i, event in enumerate(data["traces"], 1))
+    return "".join(parts)
+
+
 def validate_coverage(data: dict) -> None:
     """Do not turn a broken export into an apparently valid empty or complete report."""
     count, complete = data["input_count"], data["complete"]
@@ -145,6 +203,11 @@ def validate_coverage(data: dict) -> None:
         raise ValueError("Missing coverage")
     if complete and any(c["status"] in ("partial", "unavailable") for c in coverage):
         raise ValueError("Inconsistent coverage")
+    if "traces" in data:
+        selected = {(event["product"], sheet) for event in data["traces"]
+                    for lot in event["lots"] for sheet in lot["sheet_ids"]}
+        if len(selected) != count or (complete and not data["yield_complete"]):
+            raise ValueError("Inconsistent Yield selection")
     scopes = {SCOPE(c) for c in coverage if c["status"] in ("ok", "partial")}
     if any(SCOPE(s) not in scopes or not s["groups"] for s in series):
         raise ValueError("Missing scope or groups")
@@ -177,7 +240,11 @@ div{{overflow:auto}}svg{{display:block;margin:auto}}text{{fill:#485d74;font:12px
 table{{width:100%;border-collapse:collapse}}th,td{{border-bottom:1px solid #dbe3eb;padding:8px;white-space:nowrap;text-align:right}}
 th{{background:#f2f7fa}}@media print{{svg{{width:100%;height:auto}}div{{overflow:visible}}}}
 a{{color:#155c76}}details{{margin:12px 0}}td:first-child,th:first-child{{text-align:left}}
+.alert{{border:1px solid #dbe3eb;border-radius:8px;padding:12px}}summary{{cursor:pointer}}
+.alert summary{{font-weight:600;overflow-wrap:anywhere}}.alert th:last-child,.alert td.ids{{text-align:left}}
+.alert td.ids{{white-space:normal;overflow-wrap:anywhere;font-family:monospace;min-width:12em}}
 </style><header id="top"><h1>集中性分析</h1><p>{message}</p>
+{yield_section(data)}
 <details{' open' if not data['complete'] or len(data['coverage']) <= 5 else ''}><summary>查询覆盖范围</summary>
 <ul>{coverage or '<li>未执行集中性查询。</li>'}</ul></details>
 {highlights(items)}<p>{notes}</p></header>{charts}</html>"""
@@ -186,8 +253,11 @@ a{{color:#155c76}}details{{margin:12px 0}}td:first-child,th:first-child{{text-al
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("input", type=Path)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("output", type=Path, help="新的 HTML 报告文件（.html 或 .htm）")
     args = parser.parse_args()
+    if args.output.suffix.lower() not in (".html", ".htm"):
+        print("报告仅支持 HTML，请使用 .html 或 .htm 文件名。", file=sys.stderr)
+        raise SystemExit(1)
     try:
         data = json.loads(args.input.read_text(encoding="utf-8-sig"))
         report = render_report(data)

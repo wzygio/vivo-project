@@ -390,7 +390,7 @@ def test_payload_carries_decision_ledger_and_refresh_reason(
     )
 
     decoration = payload["oos_decoration"]
-    assert decoration["decision_sheet"] == f"{PROD}__flags"
+    assert decoration["decision_sheet"] == PROD
     decision_df = decoration["decision_df"]
     assert isinstance(decision_df, pd.DataFrame)
     assert decision_df["flag"].tolist() == [False]

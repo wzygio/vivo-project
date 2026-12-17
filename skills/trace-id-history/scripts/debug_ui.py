@@ -13,10 +13,10 @@ from tkinter import filedialog, ttk
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from query import MODULES, SECTIONS, QueryError, run
-    from report import STATUS, SOURCE, evidence, markdown, reason_text, refs, save_report, show, windows
+    from report import STATUS, SOURCE, evidence, html_report, reason_text, refs, save_report, show, windows
 else:
     from .query import MODULES, SECTIONS, QueryError, run
-    from .report import STATUS, SOURCE, evidence, markdown, reason_text, refs, save_report, show, windows
+    from .report import STATUS, SOURCE, evidence, html_report, reason_text, refs, save_report, show, windows
 
 COLUMNS = {
     '因子概览': ('产品', '监控因子', '查询状态', '记录数', '覆盖区间', '缺口', '说明'),
@@ -132,7 +132,7 @@ class Window:
         self.submit.pack(fill='x', pady=6)
         self.save = ttk.Button(left, text='保存完整结果 JSON', command=self.export, state='disabled')
         self.save.pack(fill='x')
-        self.report_button = ttk.Button(left, text='保存标准报告 Markdown',
+        self.report_button = ttk.Button(left, text='保存标准报告 HTML',
                                         command=lambda: self.export(report=True), state='disabled')
         self.report_button.pack(fill='x', pady=4)
         right = ttk.Frame(root, padding=(0, 18, 18, 18))
@@ -279,13 +279,15 @@ class Window:
         data = self.rows = tables(result)
         self.filter_rows()
         message = '查询结果' if result['complete'] else '部分结果，存在数据缺口'
-        if not data['关联 ID'] and result['complete']:
-            message = '该范围没有入库预警'
+        if 'traces' in result and not result['traces'] and result['yield_complete']:
+            message = '未查到符合筛选条件的已公开有效入库预警'
         source_count = f"{len(data['入库预警'])} 条入库预警    " if 'traces' in result else ''
         total = sum(q['summary']['input_count'] for q in result['queries'])
         self.status.set(f"{message}    {source_count}{total} 个 ID    "
                         f"{len(data['超规明细'])} 条明细")
         products = dict.fromkeys(p for q in result['queries'] for p in q['meta']['products'])
+        if not products and 'yield_filters' in result:
+            products[result['yield_filters'].get('product', '全部已授权产品')] = None
         modules = dict.fromkeys(m for q in result['queries'] for m in q['meta']['modules'])
         label = '实际查询  ·  ' + ('、'.join(products) or '无关联产品')
         if modules:
@@ -302,19 +304,22 @@ class Window:
         self.report_button.configure(state='normal')
 
     def export(self, *, report=False):
-        suffix, label = ('.md', 'Markdown') if report else ('.json', 'JSON')
+        suffix, label = ('.html', 'HTML') if report else ('.json', 'JSON')
         path = filedialog.asksaveasfilename(parent=self.root, defaultextension=suffix,
                                             filetypes=[(label, '*' + suffix)], initialfile='id-history' + suffix)
         if path:
             try:
                 if report:
-                    save_report(Path(path), markdown(self.result))
+                    save_report(Path(path), html_report(self.result))
                 else:
                     Path(path).write_text(json.dumps(self.result, ensure_ascii=False, indent=2, allow_nan=False),
                                           encoding='utf-8')
             except FileExistsError:
                 self.status.set('报告文件已存在，请更换文件名。')
             except (OSError, ValueError):
+                if report and Path(path).suffix.lower() != '.html':
+                    self.status.set('请使用 .html 扩展名保存追溯报告。')
+                    return
                 self.status.set('保存失败，请检查目标文件是否可写。')
 
     def close(self):

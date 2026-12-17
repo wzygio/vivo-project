@@ -288,7 +288,7 @@ def test_json_export_is_utf8_and_does_not_overwrite_existing(tmp_path: Path):
 
 def test_csv_download_writes_all_1205_records_and_only_public_columns(tmp_path: Path):
     rows = [{'分类': 'SPC', '对象编号': f'{i:08d}', '产品型号': 'M626',
-             '发生站点': '00100', '层别': 'PI2', '命中边界': None,
+             '发生站点': '00100', '科室': 'CVD', '层别': 'PI2', '命中边界': None,
              '监控参数': '中文,带逗号', 'private_flag': 'must never be exported'}
             for i in range(1205)]
     payload = response(rows)
@@ -302,9 +302,10 @@ def test_csv_download_writes_all_1205_records_and_only_public_columns(tmp_path: 
     assert len(saved) == 1205
     assert saved[0]['对象编号'] == '00000000' and saved[-1]['对象编号'] == '00001204'
     assert saved[-1]['发生站点'] == '00100'
+    assert saved[-1]['科室'] == 'CVD'
     assert saved[-1]['监控参数'] == '中文,带逗号'
     assert saved[-1]['命中边界'] == ''
-    assert list(client.PUBLIC_FIELDS[:11]) == ['分类', '发生站点', '部门', '层别', '监控参数',
+    assert list(client.PUBLIC_FIELDS[:12]) == ['分类', '发生站点', '部门', '科室', '层别', '监控参数',
                                              '异常事件', '对象类型', '对象编号', '产品型号', '发生时间', '命中边界']
     assert all(saved[-1][field] == '' for field in CAPABILITY_FIELDS)
     assert 'must never be exported' not in output.read_text(encoding='utf-8-sig')

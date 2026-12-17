@@ -33,6 +33,7 @@ def test_qtime_matrix_uses_passing_empty_tables_without_sql(tmp_path, monkeypatc
             lot_id="L1", q_spec=12., wait_time=14., over_hours=2., timekey="20261103100000", flag=False,
         )])
         results.publish("ARRAY", frame, frame, {"status": "fresh", "refreshed_at": "2026-11-10T11:30:00"}, date(2026, 11, 10))
+        results.store.save_decisions(results.store.load_decisions().assign(flag=False))
 
     monkeypatch.setattr(composition, "build_qtime_alert_results", lambda: results)
     monkeypatch.setattr(pd, "read_sql", lambda *_a, **_k: pytest.fail("Q-Time display queried SQL"))

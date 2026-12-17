@@ -119,7 +119,7 @@ def fetch_decorated_features(
     underscore-prefixed and therefore excluded from hashing (same pattern as
     the existing ``_db_manager``/``_data_port`` arguments). Identical windows
     share one cache entry across modules; different windows cache separately
-    (correctness first). 决策签名变化（用户编辑 ``__flags``）或产品 revision
+    (correctness first). 决策签名变化（用户编辑产品页 flag）或产品 revision
     变化（页头刷新缓存）都会产生新缓存条目，从而触发当前明细重建。
 
     ``scope`` selects the decoration calibre:

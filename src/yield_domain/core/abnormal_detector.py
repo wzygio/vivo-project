@@ -1,19 +1,23 @@
-import pandas as pd
-import numpy as np
 import logging
-from typing import Any, Dict, List, Literal, Optional
+from datetime import date
+from math import isfinite
+from typing import Any, Dict, List, Literal
+
+import pandas as pd
+
 
 class AbnormalDetector:
     """
     异常波动检测器 (Core Domain Service)
     包含两套规则：
-    1. 系统趋势检测：基于清洗后的月度数据 (环比翻倍/激增)。
+    1. 系统趋势检测：基于周度或月度数据 (环比翻倍/激增)。
     2. 基准报表检测：基于外部 Excel 的批次数据 (最新批次 vs 上一批次)。
     """
     # 统一阈值配置 (方便一处修改，处处生效)
     THRESHOLD_DOUBLING_RATIO = 2.0  # 翻倍
     THRESHOLD_DOUBLING_BASE = 0.001 # 翻倍的基数门槛 (0.1%)
     THRESHOLD_SURGE_DELTA = 0.002   # 激增绝对值 (0.2%)
+    MIN_WEEKLY_PANELS = 1900  # 两个 ISO 周各自的最低过货数
 
     # ==========================================================================
     #  逻辑 A: 纯布尔判断 (供 Regulator 调用)
@@ -31,7 +35,7 @@ class AbnormalDetector:
         return is_doubled or is_surged
         
     # ==========================================================================
-    #  逻辑 B: 系统内部月度趋势检测 (迁移自前端)
+    #  逻辑 B: 系统趋势文本与结构化记录使用同一判定
     # ==========================================================================
     @staticmethod
     def detect_system_trend_alerts(
@@ -41,58 +45,31 @@ class AbnormalDetector:
     ) -> List[str]:
         alerts = []
         previous_period_label = "上周" if period_scope == "weekly" else "上月"
-        
-        # 1. Group 级
-        if group_monthly is not None and not group_monthly.empty:
-            df_g = group_monthly.sort_values('time_period')
-            for grp, sub_df in df_g.groupby('defect_group'):
-                msg = AbnormalDetector._check_single_series_trend(
-                    sub_df,
-                    f"Group 预警 [{grp}]",
-                    previous_period_label,
-                )
-                if msg: alerts.append(msg)
-
-        # 2. Code 级
-        if code_monthly is not None and not code_monthly.empty:
-            df_c = code_monthly.sort_values('time_period')
-            for desc, sub_df in df_c.groupby('defect_desc'):
-                msg = AbnormalDetector._check_single_series_trend(
-                    sub_df,
-                    f"Code 预警 [{desc}]",
-                    previous_period_label,
-                )
-                if msg: alerts.append(msg)
-                
+        records = AbnormalDetector.detect_system_trend_records(
+            group_monthly, code_monthly, period_scope=period_scope,
+        )
+        for record in records:
+            title = (f"Group 预警 [{record['defect_group']}]" if record["level"] == "group"
+                     else f"Code 预警 [{record['defect_desc']}]")
+            alerts.append(
+                f"📊 **{title}** (系统): {record['time_period']} "
+                f"良损 {record['curr_rate']:.2%} vs {previous_period_label} {record['prev_rate']:.2%} "
+                f"-> {' & '.join(record['rules'])}"
+            )
         return alerts
 
-    @staticmethod
-    def _check_single_series_trend(
-        sub_df: pd.DataFrame,
-        title_prefix: str,
-        previous_period_label: str,
-    ) -> str | None:
-        """内部辅助函数：检查单条时间序列的最后两个点"""
-        if len(sub_df) < 2: return None
-        
-        curr_row = sub_df.iloc[-1]
-        prev_row = sub_df.iloc[-2]
-        
-        r_curr = float(curr_row['defect_rate'])
-        r_prev = float(prev_row['defect_rate'])
-        
-        # 规则: 翻倍(且基数>0.1%) 或 激增20%
-        is_doubled = (r_curr > r_prev * AbnormalDetector.THRESHOLD_DOUBLING_RATIO) and (r_curr > AbnormalDetector.THRESHOLD_DOUBLING_BASE)
-        is_surged = (r_curr - r_prev > AbnormalDetector.THRESHOLD_SURGE_DELTA)
-        
-        if is_doubled or is_surged:
-            reasons = []
-            if is_doubled: reasons.append("环比翻倍")
-            if is_surged: reasons.append("增幅>0.2%")
-            
-            return (f"📊 **{title_prefix}** (系统): {curr_row['time_period']} "
-                    f"良损 {r_curr:.2%} vs {previous_period_label} {r_prev:.2%} -> {' & '.join(reasons)}")
-        return None
+    @classmethod
+    def _weekly_pair_is_eligible(cls, previous: pd.Series, current: pd.Series) -> bool:
+        """只比较相邻 ISO 周，任一周过货不足时跳过本次判定。"""
+        try:
+            start = date.fromisoformat(f"{previous['time_period']}-1")
+            end = date.fromisoformat(f"{current['time_period']}-1")
+            volumes = (float(previous.get("total_panels")), float(current.get("total_panels")))
+        except (TypeError, ValueError):
+            return False
+        return (end - start).days == 7 and all(
+            isfinite(volume) and volume >= cls.MIN_WEEKLY_PANELS for volume in volumes
+        )
 
     # ==========================================================================
     #  逻辑 B+: 系统趋势结构化告警记录 (驱动按 Defect Code 自动出图)
@@ -100,7 +77,8 @@ class AbnormalDetector:
     @staticmethod
     def detect_system_trend_records(
         group_monthly: pd.DataFrame,
-        code_monthly: pd.DataFrame
+        code_monthly: pd.DataFrame,
+        period_scope: Literal["monthly", "weekly"] = "monthly",
     ) -> List[Dict[str, Any]]:
         """与 detect_system_trend_alerts 同判定口径，但返回结构化记录。
 
@@ -113,7 +91,7 @@ class AbnormalDetector:
             df_g = group_monthly.sort_values('time_period')
             for grp, sub_df in df_g.groupby('defect_group'):
                 rec = AbnormalDetector._check_single_series_record(
-                    sub_df, level="group", defect_group=str(grp), defect_desc=None
+                    sub_df, level="group", defect_group=str(grp), defect_desc=None, period_scope=period_scope,
                 )
                 if rec: records.append(rec)
 
@@ -124,7 +102,7 @@ class AbnormalDetector:
                 if 'defect_group' in sub_df.columns:
                     group_val = sub_df['defect_group'].iloc[-1]
                 rec = AbnormalDetector._check_single_series_record(
-                    sub_df, level="code", defect_group=group_val, defect_desc=str(desc)
+                    sub_df, level="code", defect_group=group_val, defect_desc=str(desc), period_scope=period_scope,
                 )
                 if rec: records.append(rec)
 
@@ -132,13 +110,15 @@ class AbnormalDetector:
 
     @staticmethod
     def _check_single_series_record(
-        sub_df: pd.DataFrame, *, level: str, defect_group, defect_desc
+        sub_df: pd.DataFrame, *, level: str, defect_group, defect_desc, period_scope: Literal["monthly", "weekly"],
     ) -> Dict[str, Any] | None:
         """单条时间序列最后两个点的结构化判定，规则与文本接口完全一致。"""
         if len(sub_df) < 2: return None
 
         curr_row = sub_df.iloc[-1]
         prev_row = sub_df.iloc[-2]
+        if period_scope == "weekly" and not AbnormalDetector._weekly_pair_is_eligible(prev_row, curr_row):
+            return None
 
         r_curr = float(curr_row['defect_rate'])
         r_prev = float(prev_row['defect_rate'])

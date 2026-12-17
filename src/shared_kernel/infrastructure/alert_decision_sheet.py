@@ -197,46 +197,32 @@ class AlertDecisionSheet:
                 sheets = read_workbook_sheets(path, preserve_text=True)
             else:
                 version, sheets = '', {}
-            candidates = sheets.get(self.candidates, sheets.get(self.sheet, pd.DataFrame(columns=self.keys)))
-            if ELIGIBLE in candidates:
-                ledger = self._history_decisions(candidates)
-                candidates = candidates.drop(columns=list(HISTORY_FIELDS))
-            else:
-                ledger = self._ledger(sheets, candidates)
+            if self.sheet in sheets and ELIGIBLE not in sheets[self.sheet]:
+                metadata, selected = self._scoped_meta(sheets)
+                self.migrate(sheets, metadata.loc[selected].iloc[0])
+            history = sheets.get(self.sheet, pd.DataFrame(columns=[*self.keys, *HISTORY_FIELDS]))
+            ledger = self._history_decisions(history)
+            # A physical part can have multiple inspection dates but only one editable Flag.
+            latest = history.sort_values(OBSERVED_DATE, kind='stable', na_position='first')
+            latest = latest.loc[~self._keys(latest).duplicated(keep='last')].copy()
+            latest[list(self.keys)] = self._keys(latest)
             revision = decision_revision(self.sheet, ledger, self.keys, controls=('Flag',))
             return workbook_bytes({
-                self.decisions: ledger, self.candidates: candidates,
+                self.decisions: latest,
                 VERSION_SHEET: pd.DataFrame({'revision': [revision]}),
             }), version
 
     def apply_upload(self, path: Path, payload: memoryview | bytes, version: str) -> int:
-        updates = self._validate(read_uploaded_excel_sheet(payload, sheet_name=self.decisions))
+        uploaded = read_uploaded_excel_sheet(payload, sheet_name=self.decisions)
+        updates = self._validate(uploaded.filter(items=[*self.keys, "Flag"]))
         revision = upload_revision(read_uploaded_excel_sheet(payload, sheet_name=VERSION_SHEET))
         with edit_alert_workbook(path, self.sheet, expected_digest=version, preserve_text=True) as sheets:
             if self.sheet not in sheets or '__meta__' not in sheets:
                 raise AlertDecisionInvalid('请先生成预警结果后再维护决定。')
-            candidates = sheets.get(self.candidates, sheets[self.sheet])
-            if ELIGIBLE in candidates:
-                self._apply_history_upload(sheets, candidates, updates, revision)
-                return len(updates)
-            ledger = self._ledger(sheets, candidates)
-            current = decision_revision(self.sheet, ledger, self.keys, controls=('Flag',))
-            if revision != current:
-                raise SnapshotChangedError('决定版本已变化或缺失，请重新下载最新台账。')
-            ledger = ledger.set_index(list(self.keys))
-            flags = updates.set_index(list(self.keys))['Flag']
-            if not flags.index.isin(ledger.index).all():
-                raise AlertDecisionInvalid('上传包含台账中不存在的业务记录，请下载最新台账。')
-            ledger['Flag'] = ledger['Flag'].astype(object)
-            ledger.loc[flags.index, 'Flag'] = flags
-            ledger = ledger.reset_index()
-            public = self.released(candidates, ledger)
-            sheets[self.candidates], sheets[self.decisions], sheets[self.sheet] = candidates, ledger, public
-            metadata = sheets['__meta__']
-            selected = metadata.region.eq(self.sheet) if 'region' in metadata else pd.Series(True, index=metadata.index)
-            if selected.sum() != 1:
-                raise AlertDecisionInvalid('请先生成本区域预警结果后再维护决定。')
-            metadata.loc[selected, ['alert_count', 'candidate_count']] = [len(public), len(candidates)]
+            if ELIGIBLE not in sheets[self.sheet]:
+                metadata, selected = self._scoped_meta(sheets)
+                self.migrate(sheets, metadata.loc[selected].iloc[0])
+            self._apply_history_upload(sheets, sheets[self.sheet], updates, revision)
         return len(updates)
 
     def _apply_history_upload(self, sheets: dict, history: pd.DataFrame, updates: pd.DataFrame, revision: str | None) -> None:

@@ -171,7 +171,7 @@ def test_service_returns_decorated_details_and_confirmed_qtime_alerts(
         initialize_decisions=initialize_decisions,
     )
 
-    assert bool(initialized) is initialize_decisions
+    assert not initialized  # Even legacy callers must not write from a report read.
     assert result.details.loc[0, "wait_time"] == 25.0
     assert result.details.loc[0, "wait_time_raw"] == 25.0
     assert result.alerts.loc[0, "wait_time"] == 25.0

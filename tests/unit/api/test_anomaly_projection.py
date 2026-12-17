@@ -8,12 +8,23 @@ import pytest
 
 from api.anomaly.schemas import AnomalyQuery, AnomalyRecord
 from api.anomaly.service import PublishedAnomalyService
+from src.shared_kernel.core.station import station_section
 from src.shared_kernel.infrastructure.api_alert_metadata import (
     STATION_COLUMNS,
     ApiAlertMetadata,
 )
 
 REFERENCE = date(2026, 11, 2)
+
+
+@pytest.mark.parametrize("step, expected", [
+    ("00000", "Clean"), ("00100", "CVD"), ("21200", "PVD"), ("113C0", "ELA"),
+    ("1A450", "PHT"), ("14500", "Dry ETCH"), ("13620", "Strip"), ("12700", "I/I (DOP)"),
+    ("19840", "OVEN (Cure)"), ("11900", "AT &Asher"), ("11A00", "Wet ETCH"),
+    (" 11c00 ", "PI coat"), ("12B00", None), ("12", None), (None, None),
+])
+def test_station_section_uses_third_character(step, expected):
+    assert station_section(step) == expected
 
 
 @pytest.fixture
@@ -73,7 +84,7 @@ def test_inline_public_fields_follow_each_source_and_event(
     before = metadata_path.read_bytes()
     result = service_for(metadata_path, [source]).read(query, ("ARRAY",), REFERENCE)
     assert result == [{
-        "分类": domain, "发生站点": "00100", "部门": "ARRAY", "层别": "PI2",
+        "分类": domain, "发生站点": "00100", "部门": "ARRAY", "科室": "CVD", "层别": "PI2",
         "监控参数": parameter, "异常事件": event, "对象类型": "sheet", "对象编号": "00000000101",
         "产品型号": "P1", "发生时间": "2026-10-28T09:30:00+08:00", "命中边界": boundary,
     }]
@@ -114,7 +125,7 @@ def test_qtime_uses_from_step_for_occurrence_station_and_layer(metadata_path: Pa
                lot_id="000000001", timekey="20261028093000123456", flag=False)
     result = service_for(metadata_path, [row]).read(AnomalyQuery(event_type="OOS", product="P1", sub_domain="Q-Time"), ("OLED",), REFERENCE)
     assert result == [{
-        "分类": "Q-Time", "发生站点": "00100", "部门": "OLED", "层别": "PI2", "监控参数": "FROM_TO",
+        "分类": "Q-Time", "发生站点": "00100", "部门": "OLED", "科室": "CVD", "层别": "PI2", "监控参数": "FROM_TO",
         "异常事件": "OOS", "对象类型": "lot", "对象编号": "000000001", "产品型号": "P1",
         "发生时间": "2026-10-28T09:30:00+08:00", "命中边界": "spec",
     }]
@@ -131,7 +142,7 @@ def test_yield_uses_published_factory_and_null_layer_without_metadata(metadata_p
         AnomalyQuery(event_type="OOS", product="P1", sub_domain="Yield"), ("ARRAY",), REFERENCE,
     )
     assert result == [{
-        "分类": "Yield", "发生站点": None, "部门": "ARRAY", "层别": None, "监控参数": "LINE",
+        "分类": "Yield", "发生站点": None, "部门": "ARRAY", "科室": None, "层别": None, "监控参数": "LINE",
         "异常事件": "OOS", "对象类型": "lot", "对象编号": "000000001", "产品型号": "P1",
         "发生时间": "2026-10-28", "命中边界": "spec",
     }]
@@ -141,6 +152,13 @@ def test_yield_missing_factory_is_unavailable_instead_of_dropping_rows(metadata_
     with pytest.raises(ValueError):
         service_for(metadata_path, [{**yield_row(), 'factory': None}]).read(
             AnomalyQuery(event_type="OOS", product="P1", sub_domain="Yield"), ("ARRAY",), REFERENCE)
+
+
+def test_yield_rejects_an_invented_section():
+    with pytest.raises(ValueError, match='Yield location'):
+        AnomalyRecord(sub_domain='Yield', product='P1', event_type='OOS', step_id=None, factory='ARRAY',
+                      layer=None, section='CVD', parameter_name='D1', entity_type='lot', entity_id='L1',
+                      occurred_at='2026-10-28')
 
 
 @pytest.mark.parametrize('domain', ['SPC', 'CTQ', 'AOI_TT', 'AOI_RS', 'Q-Time'])

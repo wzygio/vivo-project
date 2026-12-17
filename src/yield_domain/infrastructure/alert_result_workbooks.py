@@ -12,11 +12,14 @@ from src.shared_kernel.infrastructure.alert_input_cache import cached_workbook
 from src.shared_kernel.infrastructure.file_lock import publication_lock
 from src.shared_kernel.utils import excel_tools
 from src.shared_kernel.utils.excel_tools import replace_workbook_sheets
-from src.yield_domain.application.alert_results import RELEASE_KEYS, merge_release_controls
+from src.yield_domain.application.alert_results import RELEASE_KEYS, _release_keys, merge_release_controls
 from src.yield_domain.infrastructure.lot_alert_history import (
-    PUBLICATION_COLUMN, migrate_lot_sheet, pack_lot_sheet, unpack_lot_sheet, update_lot_sheet,
+    HISTORY_COLUMNS, PUBLICATION_COLUMN, format_lot_sheet, lot_history, pack_lot_sheet, unpack_lot_sheet,
+    update_lot_sheet,
 )
-from src.yield_domain.infrastructure.trend_alert_history import migrate_trend_history, update_trend_history
+from src.yield_domain.infrastructure.trend_alert_history import (
+    format_trend_sheet, migrate_trend_history, trend_sheet, update_trend_history,
+)
 from src.shared_kernel.core.decoration_flags import parse_decoration_flag
 from src.shared_kernel.core.decoration_revision import (
     VERSION_SHEET, decision_revision, upload_revision, validate_decision_update,
@@ -134,11 +137,14 @@ class YieldAlertWorkbookStore:
                     if name in sheets and PUBLICATION_COLUMN in sheets[name]:
                         continue
                     raise ValueError("Missing Yield publication for history migration")
-                updates[name] = migrate_lot_sheet(payload["records"], payload["decisions"], payload["metadata"])
+                history = lot_history(payload, default_flag=ConfigLoader.get_default_decoration_flag("yield_lot"))
+                updates[name] = pack_lot_sheet(*history)
                 removed.extend((self._meta_sheet(name), self._flags_sheet(name)))
             if not updates:
                 return False
-            result = replace_workbook_sheets(path, updates, remove_sheets=tuple(removed))
+            result = replace_workbook_sheets(
+                path, updates, remove_sheets=tuple(removed), format_sheet=format_lot_sheet,
+            )
             if not result.written:
                 raise OSError(result.error or "Yield Lot history migration failed")
             return True
@@ -166,12 +172,14 @@ class YieldAlertWorkbookStore:
                     continue
                 records, metadata = migrate_trend_history(previous["records"], previous["decisions"],
                                                            previous["metadata"])
-                updates[name] = records.astype(object).where(records.notna(), None)
+                updates[name] = trend_sheet(records)
                 updates[self._meta_sheet(name)] = pd.DataFrame([metadata])
                 removed.append(self._flags_sheet(name))
             if not updates:
                 return False
-            outcome = replace_workbook_sheets(path, updates, remove_sheets=tuple(removed))
+            outcome = replace_workbook_sheets(
+                path, updates, remove_sheets=tuple(removed), format_sheet=format_trend_sheet,
+            )
             if not outcome.written:
                 raise OSError(outcome.error or "Yield trend history migration failed")
             return True
@@ -184,17 +192,30 @@ class YieldAlertWorkbookStore:
         except FileNotFoundError:
             return f"{path}:missing"
 
+    @staticmethod
+    def _editable_history(payload: dict, kind: str) -> tuple[pd.DataFrame, dict]:
+        if kind == "lot":
+            return lot_history(payload, default_flag=ConfigLoader.get_default_decoration_flag("yield_lot"))
+        records, metadata = payload["records"], payload["metadata"]
+        if metadata.get("release_schema_version") == 2:
+            return records, metadata
+        return migrate_trend_history(records, payload["decisions"], metadata)
+
     def decision_workbook(self, product: str, kind: str) -> bytes:
         payload = self.read_product(product, kind)
         keys = RELEASE_KEYS[kind]
-        records = payload["records"] if payload else pd.DataFrame(columns=keys)
-        _, decisions = merge_release_controls(kind, records, payload["decisions"] if payload else None)
+        records = (self._editable_history(payload, kind)[0] if payload else
+                   pd.DataFrame(columns=HISTORY_COLUMNS if kind == "lot" else [*keys, "flag"]))
+        decisions = _release_keys(records, kind)[[*keys, "flag"]]
         stream = BytesIO()
         with pd.ExcelWriter(stream, engine="xlsxwriter", engine_kwargs={
             "options": {"strings_to_formulas": False, "strings_to_urls": False},
         }) as writer:
-            decisions.to_excel(writer, sheet_name=self._flags_sheet(product), index=False)
-            records.drop(columns="flag", errors="ignore").to_excel(writer, sheet_name="预警候选", index=False)
+            records.to_excel(writer, sheet_name=product, index=False)
+            sheet = writer.sheets[product]
+            sheet.freeze_panes(1, 0)
+            sheet.set_column(0, len(records.columns) - 1, 22)
+            sheet.autofilter(0, 0, len(records), len(records.columns) - 1)
             revision = decision_revision(f"yield/{product}/{kind}", decisions, keys)
             pd.DataFrame({"revision": [revision]}).to_excel(writer, sheet_name=VERSION_SHEET, index=False)
             writer.sheets[VERSION_SHEET].hide()
@@ -202,7 +223,11 @@ class YieldAlertWorkbookStore:
 
     def update_decisions(self, product: str, kind: str, data: bytes) -> None:
         sheet = self._flags_sheet(product)
-        edits = excel_tools.read_uploaded_excel_sheet(data, sheet_name=sheet)
+        edits = excel_tools.read_uploaded_excel_sheet(data, sheet_name=product)
+        if not len(edits.columns):
+            edits = excel_tools.read_uploaded_excel_sheet(data, sheet_name=sheet)
+        elif edits.columns.is_unique:
+            edits = edits.filter(items=[*RELEASE_KEYS[kind], "flag"])
         revision = upload_revision(excel_tools.read_uploaded_excel_sheet(data, sheet_name=VERSION_SHEET))
         keys = RELEASE_KEYS[kind]
         if set(edits) != {*keys, "flag"}:
@@ -213,11 +238,12 @@ class YieldAlertWorkbookStore:
             previous = self.read_product(product, kind)
             if previous is None:
                 raise ValueError("当前产品尚无发布结果。")
-            records = previous["records"]
-            _, ledger = merge_release_controls(kind, records, previous["decisions"])
+            records, metadata = self._editable_history(previous, kind)
+            ledger = _release_keys(records, kind)[[*keys, "flag"]]
             _, changes = merge_release_controls(kind, records.iloc[:0], edits)
             # A legacy publication may not yet have a persisted decisions sheet.
-            existing = ledger if previous["controls_initialized"] or revision else ledger.iloc[:0]
+            initialized = previous["controls_initialized"] or (kind == "lot" and previous["decisions"] is not None)
+            existing = ledger if initialized or revision else ledger.iloc[:0]
             validate_decision_update(f"yield/{product}/{kind}", existing, changes, keys, revision)
             decisions = ledger.set_index(keys)
             updates = changes.set_index(keys)
@@ -225,20 +251,17 @@ class YieldAlertWorkbookStore:
                 raise ValueError("上传表包含未知的预警业务键。")
             decisions["flag"] = decisions["flag"].astype(object)
             decisions.loc[updates.index, "flag"] = updates["flag"]
-            effective, saved = merge_release_controls(kind, records, decisions.reset_index())
-            if kind == "lot" and previous["metadata"].get("release_schema_version") == 2:
-                metadata = previous["metadata"]
-                frame = pack_lot_sheet(effective, metadata)
+            effective, _ = merge_release_controls(kind, records, decisions.reset_index())
+            if kind == "lot":
                 result = replace_workbook_sheets(
-                    path, {product: frame}, remove_sheets=(self._meta_sheet(product), sheet),
+                    path, {product: pack_lot_sheet(effective, metadata)},
+                    remove_sheets=(self._meta_sheet(product), sheet), format_sheet=format_lot_sheet,
                 )
-            elif kind == "trend" and previous["metadata"].get("release_schema_version") == 2:
-                result = replace_workbook_sheets(path, {product: effective.astype(object).where(effective.notna(), None)})
             else:
-                result = replace_workbook_sheets(path, {
-                    product: effective, sheet: saved,
-                    self._meta_sheet(product): pd.DataFrame([{**previous["metadata"], "release_schema_version": 1}]),
-                })
+                result = replace_workbook_sheets(
+                    path, {product: trend_sheet(effective), self._meta_sheet(product): pd.DataFrame([metadata])},
+                    remove_sheets=(sheet,), format_sheet=format_trend_sheet,
+                )
             if not result.written:
                 raise OSError("Yield decisions could not be saved")
 
@@ -268,57 +291,27 @@ class YieldAlertWorkbookStore:
                     default_flag=ConfigLoader.get_default_decoration_flag("yield_trend"),
                 )
                 result = replace_workbook_sheets(path, {
-                    product: combined.astype(object).where(combined.notna(), None),
+                    product: trend_sheet(combined),
                     meta_name: pd.DataFrame([combined_meta]),
-                }, remove_sheets=(self._flags_sheet(product),))
+                }, remove_sheets=(self._flags_sheet(product),), format_sheet=format_trend_sheet)
                 if not result.written:
                     raise OSError(result.error or "Yield trend history could not be published")
                 return True
-            history_layout = kind == "lot" and (
-                old.get("release_schema_version") == 2
-                or previous is None and not any(name.endswith("__meta") for name in self._sheets(kind))
-            )
-            if history_layout:
-                if old.get("release_schema_version") == 2 and old.get("fingerprint") == metadata["fingerprint"]:
-                    return False
-                history = None
-                if previous:
-                    history = previous["records"], old
-                frame = update_lot_sheet(
-                    records, metadata, history,
-                    default_flag=ConfigLoader.get_default_decoration_flag("yield_lot"),
-                )
-                result = replace_workbook_sheets(
-                    path, {product: frame}, remove_sheets=(meta_name, self._flags_sheet(product)),
-                )
-                if not result.written:
-                    raise OSError(result.error or "Yield Lot history could not be published")
-                return True
-            decisions = None
-            if records is not None:
-                previous_decisions = previous["decisions"] if previous else None
-                if previous is not None and not previous["controls_initialized"]:
-                    _, previous_decisions = merge_release_controls(kind, previous["records"], previous["decisions"])
-                records, decisions = merge_release_controls(
-                    kind, records, previous_decisions,
-                    default_flag=ConfigLoader.get_default_decoration_flag("yield_lot"),
-                )
-                metadata = {**metadata, "release_schema_version": 1}
-            same_records = records is None or (previous is not None
-                and list(previous["records"].columns) == list(records.columns)
-                and previous["records"].astype(object).where(previous["records"].notna(), None).to_dict("records")
-                    == records.astype(object).where(records.notna(), None).to_dict("records"))
-            controls_ready = records is None or (previous is not None and previous["controls_initialized"]
-                                                and old.get("release_schema_version") == 1)
-            if controls_ready and old.get("fingerprint") == metadata["fingerprint"] and same_records:
+            if kind != "lot":
+                raise ValueError("Unknown Yield publication kind")
+            if previous is None:
+                sheets = self._sheets(kind)
+                if self._flags_sheet(product) in sheets or (product in sheets and not sheets[product].empty):
+                    raise ValueError("Missing Yield publication metadata for existing Lot records")
+            if old.get("release_schema_version") == 2 and old.get("fingerprint") == metadata["fingerprint"]:
                 return False
-            merged = {**old, **metadata} if records is None else metadata
-            sheets = {meta_name: pd.DataFrame([merged])}
-            if records is not None:
-                sheets[product] = records
-            if decisions is not None:
-                sheets[self._flags_sheet(product)] = decisions
-            outcome = replace_workbook_sheets(path, sheets)
-            if not outcome.written:
-                raise OSError("Yield alert workbook could not be published")
+            default_flag = ConfigLoader.get_default_decoration_flag("yield_lot")
+            history = lot_history(previous, default_flag=default_flag) if previous else None
+            frame = update_lot_sheet(records, metadata, history, default_flag=default_flag)
+            result = replace_workbook_sheets(
+                path, {product: frame}, remove_sheets=(meta_name, self._flags_sheet(product)),
+                format_sheet=format_lot_sheet,
+            )
+            if not result.written:
+                raise OSError(result.error or "Yield Lot history could not be published")
             return True
