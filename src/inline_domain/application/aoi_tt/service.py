@@ -19,7 +19,7 @@ from src.inline_domain.application.shared.oos_history_service import OosHistoryS
 from src.inline_domain.application.aoi_tt.decoration_service import prepare_aoi_tt_decoration
 from src.inline_domain.core.shared.date_exclusion import InlineDateExclusion
 from src.inline_domain.core.shared.decoration_window import DecorationWindow
-from src.inline_domain.core.aoi_tt.aoi_tt_special_decoration import (
+from src.inline_domain.core.aoi_tt.special_decoration import (
     AOI_TT_DECORATION_POLICY_VERSION,
     DEFAULT_SHEET_SPEC_RATIOS,
 )
@@ -31,7 +31,7 @@ from src.inline_domain.core.shared.ooc_decoration import (
     AOI_TT_OOC_KEY_COLUMNS,
     build_aoi_tt_ooc_detail,
 )
-from src.inline_domain.core.aoi_tt.aoi_tt_calculator import (
+from src.inline_domain.core.aoi_tt.calculator import (
     build_generated_particle_size_details,
     build_particle_size_details,
     build_period_trend_df,

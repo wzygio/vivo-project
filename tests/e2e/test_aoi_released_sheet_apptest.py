@@ -9,7 +9,7 @@ from streamlit.testing.v1 import AppTest
 
 from src.shared_kernel.infrastructure import indicator_cache
 from app.sections.shared import alert_results
-from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+from src.inline_domain.application.monitor.service import MonitorAnalysisService
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.utils.excel_tools import read_workbook_sheets, replace_workbook_sheets
 

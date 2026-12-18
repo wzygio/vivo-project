@@ -125,9 +125,9 @@ margin = (0.05 + h × 0.10) × span
 
 ConfigLoader 解析为 `(central_fraction, start_date, resolved_end_date)` 的原生元组；Application 传给纯 Core 规则。该元组进入 SPC 报表、共享特征、Monitor SPC 计算及实时监控来源签名，避免比例、日期或 `today` 变化后复用旧数据。
 
-规则入口：[core/spc/spc_point_decoration.py](../../../../src/inline_domain/core/spc/spc_point_decoration.py) 拥有 `SpcPointDecorationPolicy`、`apply_spc_point_decoration()` 和专用中央区间阶段，明确先执行传统截回再执行专用规则。`core/shared/oos_decoration.py` 提供通用点位规格与决策关联、布尔规范化、双边/单边跨度和稳定截回能力，不包含 SPC 日期或中央区间规则。共享和 SPC 点位规则版本进入报表、共享特征与 Monitor 来源缓存签名；更新规则触发派生结果重算，不要求改写原始测量快照。
+规则入口：[core/spc/point_decoration.py](../../../../src/inline_domain/core/spc/point_decoration.py) 拥有 `SpcPointDecorationPolicy`、`apply_spc_point_decoration()` 和专用中央区间阶段，明确先执行传统截回再执行专用规则。`core/shared/oos_decoration.py` 提供通用点位规格与决策关联、布尔规范化、双边/单边跨度和稳定截回能力，不包含 SPC 日期或中央区间规则。共享和 SPC 点位规则版本进入报表、共享特征与 Monitor 来源缓存签名；更新规则触发派生结果重算，不要求改写原始测量快照。
 
-Application 入口仍为 `application/shared/oos_decoration_service.py`、`application/shared/decorated_data.py`、`application/spc/spc_service.py`，SPC/Monitor 共用同一规则入口；`core/spc/spc_calculator.py` 继续只计算传入的最终修饰样本，不读取修饰配置。
+Application 入口仍为 `application/shared/oos_decoration_service.py`、`application/shared/decorated_data.py`、`application/spc/service.py`，SPC/Monitor 共用同一规则入口；`core/spc/calculator.py` 继续只计算传入的最终修饰样本，不读取修饰配置。
 
 验证入口：`test_spc_point_band.py` 覆盖传统输出作为专用 margin 哈希输入的执行顺序、中央区间、日期首尾、False/旧 Delete、无效规格、单边缺列、100%目标保留传统输出、稳定性、源数据不变，以及 Sheet 特征与 CPK/CPM 使用相同点位；`test_spc_single_sided_decoration.py` 覆盖 `2120A` 的共享与 SPC 两阶段修饰、USL/LSL 单边方向、负规格限、零跨度、人工决策、无匹配规格及特征重算；`test_spc_point_policy_cache.py` 覆盖比例、日期和规则版本变化穿透两级报表缓存及 Monitor 来源签名。
 

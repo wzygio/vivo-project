@@ -2,7 +2,7 @@ import hashlib
 
 import numpy as np
 
-from yield_domain.core.mapping.layout import MappingLayout, resolve_mapping_layout
+from src.yield_domain.core.mapping.layout import MappingLayout, resolve_mapping_layout
 
 
 def _stable_panel_position_seed(panel_id: str, batch_no: str) -> int:

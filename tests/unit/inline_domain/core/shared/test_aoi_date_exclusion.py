@@ -3,7 +3,7 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from src.inline_domain.core.aoi_tt.aoi_tt_decoration import apply_aoi_tt_decoration
+from src.inline_domain.core.aoi_tt.decoration import apply_aoi_tt_decoration
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.core.shared.date_exclusion import (
     exclude_inline_period_records,

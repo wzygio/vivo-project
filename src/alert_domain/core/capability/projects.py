@@ -8,7 +8,7 @@ import json
 
 import pandas as pd
 
-from src.alert_domain.core.capability.capability_trend import (
+from src.alert_domain.core.capability.trend import (
     _replace_rows, _week_sunday, normalize_capability_history, week_owner_month,
 )
 from src.alert_domain.core.capability.latest import released_capability_mask

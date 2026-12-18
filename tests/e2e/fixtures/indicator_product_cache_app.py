@@ -19,7 +19,7 @@ from src.shared_kernel.infrastructure import indicator_cache
 from app.manager import compliance_manager
 from app.sections.alert_domain.matrix import alert_matrix, alert_matrix_cache, alert_matrix_detail
 from tests.helpers.alert_matrix_replay import ReplayMatrixContext
-from src.alert_domain.application.matrix.alert_matrix_service import MATRIX_ROWS
+from src.alert_domain.application.matrix.service import MATRIX_ROWS
 from src.inline_domain.infrastructure.monitor.cpk_latest_excel_store import CpkLatestExcelStore
 
 st.set_page_config(page_title="指标产品缓存隔离验收", layout="wide")

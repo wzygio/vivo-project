@@ -1,4 +1,3 @@
-# src/equipment_domain/core/parts_matcher.py
 """
 [核心业务逻辑] 关键备件规格与数据库记录的匹配算法。
 

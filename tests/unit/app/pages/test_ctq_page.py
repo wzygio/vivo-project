@@ -9,8 +9,8 @@ import pandas as pd
 from app.components import page_header
 from app.sections.inline_domain.ctq import ctq_dashboard
 from app.utils.app_setup import AppSetup
-from src.inline_domain.application.ctq.ctq_service import CtqReportService
-from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+from src.inline_domain.application.ctq.service import CtqReportService
+from src.inline_domain.application.monitor.service import MonitorAnalysisService
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure import db_handler

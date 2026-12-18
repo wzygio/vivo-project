@@ -15,7 +15,7 @@ from src.inline_domain.core.shared.oos_decoration import (
     OOS_KEY_COLUMNS,
     merge_detail_with_decoration_flags,
 )
-from src.inline_domain.core.spc.spc_point_decoration import (
+from src.inline_domain.core.spc.point_decoration import (
     SpcPointDecorationPolicy,
     apply_spc_point_decoration,
     normalize_spc_decisions,

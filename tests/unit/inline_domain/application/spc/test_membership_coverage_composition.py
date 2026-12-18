@@ -61,7 +61,7 @@ def test_membership_signature_is_stable_across_protected_workbook_views(tmp_path
 
 
 def test_z622_lot_and_analysis_changes_invalidate_only_z622_membership(tmp_path, monkeypatch):
-    from src.inline_domain.infrastructure.spc import spc_repository
+    from src.inline_domain.infrastructure.spc import repository as spc_repository
 
     rules = tmp_path / "spc_outlier_filters.xlsx"
     rules.write_bytes(b"workbook")

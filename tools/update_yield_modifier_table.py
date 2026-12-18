@@ -37,7 +37,7 @@ def main() -> int:
     from src.shared_kernel.config import ConfigLoader
     from src.shared_kernel.infrastructure.db_handler import DatabaseManager
     from src.yield_domain.application.yield_service import YieldAnalysisService
-    from yield_domain.core.mwd_trend.modifier_table import sync_modifier_table
+    from src.yield_domain.core.mwd_trend.modifier_table import sync_modifier_table
 
     config = ConfigLoader.load_config(args.product)
     product_dir = ConfigLoader.get_domain_resource_dir("yield_domain") / args.product

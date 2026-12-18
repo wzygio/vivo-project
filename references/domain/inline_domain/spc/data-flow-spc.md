@@ -1,6 +1,6 @@
 # SPC 数据链路
 
-本文以 `app/pages/SPC监控报表.py` 和 `src/inline_domain/application/spc/spc_service.py` 为入口，梳理 SPC 从后端取数到前端展示的数据链路。后端按当前代码的 DDD 层级 **infrastructure、core、application** 组织，前端单列 **app** 展示层。各步骤说明处理逻辑、输入输出及相互关系，不展开 SQL 或逐行代码。
+本文以 `app/pages/SPC监控报表.py` 和 `src/inline_domain/application/spc/service.py` 为入口，梳理 SPC 从后端取数到前端展示的数据链路。后端按当前代码的 DDD 层级 **infrastructure、core、application** 组织，前端单列 **app** 展示层。各步骤说明处理逻辑、输入输出及相互关系，不展开 SQL 或逐行代码。
 
 CPK/CPM 链路核对日期为 2026-11-23。清洗、异常点过滤和主制程追溯归 infrastructure，能力豁免和统计周选择归 application。
 
@@ -64,7 +64,7 @@ OOS/OOC 清单筛选、点位修饰与 CPK/CPM 不达标的关系已于 2026-10-
 
 ## 2. infrastructure：数据访问与持久化层
 
-本层获取测量、规格和履历，制备可用于分析的数据，并读写快照与人工修饰工作簿。`infrastructure/spc/spc_repository.py` 是 SPC 的薄入口，主要处理由 `infrastructure/shared/` 承担。
+本层获取测量、规格和履历，制备可用于分析的数据，并读写快照与人工修饰工作簿。`infrastructure/spc/repository.py` 是 SPC 的薄入口，主要处理由 `infrastructure/shared/` 承担。
 
 ### 2.1 获取三厂测量数据与共享快照
 
@@ -212,7 +212,7 @@ SPC 主服务严格检查能力工作簿读写结果：读取或保存失败时�
 | 旧文件中的 Delete | 兼容为 False，保留原点位；SPC 上传不再接受 Delete。其他报表的三态规则不变。 |
 | 没有决策或空值 | 默认按 True 处理。 |
 
-True 修饰需要有限正跨度：双边使用 USL−LSL，单边使用已有规格限到零的距离，缺失侧仍不设限。`core/spc/spc_point_decoration.py` 先按原规格执行传统修饰，再以其输出执行专用规则。`spc.point_decoration` 在显示日期 2026-10-05 至当天，按 `central_fraction` 派生双边中央区间或单边向内目标限；窗口外只执行传统阶段。每阶段越过目标边界的点移到该边界以内，距离为该阶段目标跨度的5%～15%，哈希使用该阶段输入值，相同输入结果稳定；目标范围内输入不变，原规格限不改写。当前比例、完整公式、配置与例子由 [SPC 专用点位修饰](rules-spc-point-decoration.md) 维护。
+True 修饰需要有限正跨度：双边使用 USL−LSL，单边使用已有规格限到零的距离，缺失侧仍不设限。`core/spc/point_decoration.py` 先按原规格执行传统修饰，再以其输出执行专用规则。`spc.point_decoration` 在显示日期 2026-10-05 至当天，按 `central_fraction` 派生双边中央区间或单边向内目标限；窗口外只执行传统阶段。每阶段越过目标边界的点移到该边界以内，距离为该阶段目标跨度的5%～15%，哈希使用该阶段输入值，相同输入结果稳定；目标范围内输入不变，原规格限不改写。当前比例、完整公式、配置与例子由 [SPC 专用点位修饰](rules-spc-point-decoration.md) 维护。
 
 这里的点位修饰条件与能力计算条件分别判断：能力计算额外排除 LSL 为 0 的情况，不能把这项限制直接套用于本步骤。
 
@@ -311,7 +311,7 @@ SPC 服务通过数据端口获取测量与规格，组合根 `composition.py` �
 
 完整覆盖上周且点位、规格和规则相同时，重复运行报表得到相同的上周能力值。本周复测计入本周点位。报表缓存键包含本周一的日期，跨到新 ISO 周时重新选择统计周。
 
-参数豁免与截止日选择目前直接位于 `spc_service.py`，因此按当前实现归入 application，不因它们包含业务判断就写成 core 的职责。
+参数豁免与截止日选择目前直接位于 `spc/service.py`，因此按当前实现归入 application，不因它们包含业务判断就写成 core 的职责。
 
 ### 4.5 编排周期能力计算与两项能力修饰
 
@@ -481,11 +481,11 @@ By 过货时间图的标签仅显示日期，不显示小时；点线模式的�
 | infrastructure | 2.8 | [alert_ledger_repository.py](../../../../src/inline_domain/infrastructure/shared/alert_ledger_repository.py) |
 | infrastructure | 2.9 | [capability_decoration_repository.py](../../../../src/inline_domain/infrastructure/spc/capability_decoration_repository.py)、[capability_workbook_writer.py](../../../../src/inline_domain/infrastructure/spc/capability_workbook_writer.py) |
 | core | 3.1 | [measurement_correction.py](../../../../src/inline_domain/core/shared/measurement_correction.py) |
-| core | 3.2 | [monitor_calculator.py](../../../../src/inline_domain/core/monitor/monitor_calculator.py) |
-| core | 3.3～3.4 | [spc_point_decoration.py](../../../../src/inline_domain/core/spc/spc_point_decoration.py)、[oos_decoration.py](../../../../src/inline_domain/core/shared/oos_decoration.py)、[ooc_decoration.py](../../../../src/inline_domain/core/shared/ooc_decoration.py) |
-| core | 3.5～3.6 | [spc_calculator.py](../../../../src/inline_domain/core/spc/spc_calculator.py) |
+| core | 3.2 | [monitor/calculator.py](../../../../src/inline_domain/core/monitor/calculator.py) |
+| core | 3.3～3.4 | [spc/point_decoration.py](../../../../src/inline_domain/core/spc/point_decoration.py)、[oos_decoration.py](../../../../src/inline_domain/core/shared/oos_decoration.py)、[ooc_decoration.py](../../../../src/inline_domain/core/shared/ooc_decoration.py) |
+| core | 3.5～3.6 | [spc/calculator.py](../../../../src/inline_domain/core/spc/calculator.py) |
 | core | 3.7～3.8 | [cpk_decoration.py](../../../../src/inline_domain/core/spc/cpk_decoration.py) |
-| application | 4.1、4.4～4.6 | [spc_service.py](../../../../src/inline_domain/application/spc/spc_service.py)、[capability_decoration_service.py](../../../../src/inline_domain/application/spc/capability_decoration_service.py) |
+| application | 4.1、4.4～4.6 | [spc/service.py](../../../../src/inline_domain/application/spc/service.py)、[capability_decoration_service.py](../../../../src/inline_domain/application/spc/capability_decoration_service.py) |
 | application | 4.2～4.3 | [decorated_features.py](../../../../src/inline_domain/application/shared/decorated_features.py)、[decorated_data.py](../../../../src/inline_domain/application/shared/decorated_data.py)、[oos_decoration_service.py](../../../../src/inline_domain/application/shared/oos_decoration_service.py) |
 | 组合与配置 | 依赖接入、资源路径和参数 | [composition.py](../../../../src/inline_domain/composition.py)、[spc.yaml](../../../../config/domain/inline_domain/spc.yaml) |
 | app | 5.1～5.2、5.4～5.6 | [SPC监控报表.py](../../../../app/pages/SPC监控报表.py)、[spc_dashboard.py](../../../../app/sections/inline_domain/spc/spc_dashboard.py) |

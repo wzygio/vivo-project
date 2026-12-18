@@ -2,7 +2,7 @@
 
 > **领域代码**: `inline_domain`  
 > **对应目录**: [`src/inline_domain/`](../../../../src/inline_domain/)
-> **最后更新**: 2026-09-16
+> **路径更新**: 2026-12-17
 
 ---
 
@@ -14,37 +14,17 @@ Inline 数据域负责面板制造过程中的在线量测监控。应用路径�
 
 ## 2. 分层架构
 
-```
-┌─────────────────────────────────────────────────┐
-│              Application Layer                   │
-│  monitor/monitor_service.py (测量分析)             │
-│  spc/spc_service.py         (SPC + CPM/CPK)       │
-│  ctq/ctq_service.py         (CTQ 分布，无能力指数)   │
-│  aoi_tt/aoi_tt_service.py   (TT 趋势)              │
-│  aoi_rs/aoi_rs_service.py   (RS 趋势，service 层修饰) │
-│  shared/decorated_features.py (共享修饰+特征缓存)    │
-│  shared/decorated_data.py    (统一修饰入口，scope 路由)│
-│  ports/measurement_snapshot.py (共享快照/元数据 Port) │
-├─────────────────────────────────────────────────┤
-│               Core Domain Layer                   │
-│  shared/oos_decoration.py (工作簿三态修饰引擎)  │
-│  shared/auto_decoration.py     (自动截断+三态应用)    │
-│  spc/spc_calculator.py         (周期 CPM/CPK)       │
-│  spc/cpk_decoration.py         (CPK 人工修饰单轨)     │
-│  ctq/indicator_chart.py        (UNI 图表类型标记)     │
-│  monitor/monitor_calculator.py (预警规则与特征降维)   │
-│  monitor/monitor_param_classifier.py (参数类型分类)   │
-│  aoi_tt/aoi_tt_calculator.py + aoi_tt_decoration.py  │
-│  aoi_rs/aoi_rs_calculator.py + aoi_rs_decoration.py  │
-├─────────────────────────────────────────────────┤
-│            Infrastructure Layer                   │
-│  shared/ (共享 DAO + 原始快照 + 制备管线 + 主制程追溯) │
-│  spc/ ctq/ aoi_tt/ monitor/ (平行薄投影/门面)       │
-│  aoi_rs/ (独立链路：产品级双 Parquet 快照)           │
-├─────────────────────────────────────────────────┤
-│  装配：src/inline_domain/composition.py（唯一组合根） │
-└─────────────────────────────────────────────────┘
-```
+[组合根](../../../../src/inline_domain/composition.py)负责装配。按[源码命名规范](../../../../ARCHITECTURE.md#source-and-test-naming)，先选业务子模块，再在对应层定位职责。下表列出各模块的主要入口。
+
+| 子模块 | Application | Core | Infrastructure |
+|---|---|---|---|
+| `monitor` | [测量分析](../../../../src/inline_domain/application/monitor/service.py) | [预警规则与特征降维](../../../../src/inline_domain/core/monitor/calculator.py) | [共享量测与报废记录](../../../../src/inline_domain/infrastructure/monitor/repository.py) |
+| `spc` | [SPC 报表](../../../../src/inline_domain/application/spc/service.py) | [周期 CPM/CPK](../../../../src/inline_domain/core/spc/calculator.py)、[CPK 修饰](../../../../src/inline_domain/core/spc/cpk_decoration.py) | [共享制备与 Z622 专用来源](../../../../src/inline_domain/infrastructure/spc/repository.py) |
+| `ctq` | [CTQ 分布](../../../../src/inline_domain/application/ctq/service.py) | [UNI 图表类型](../../../../src/inline_domain/core/ctq/indicator_chart.py) | [CTQ 投影](../../../../src/inline_domain/infrastructure/ctq/repository.py) |
+| `aoi_tt` | [TT 趋势](../../../../src/inline_domain/application/aoi_tt/service.py) | [计算](../../../../src/inline_domain/core/aoi_tt/calculator.py)、[修饰](../../../../src/inline_domain/core/aoi_tt/decoration.py) | [量测投影](../../../../src/inline_domain/infrastructure/aoi_tt/repository.py) |
+| `aoi_rs` | [RS 趋势与修饰编排](../../../../src/inline_domain/application/aoi_rs/service.py) | [计算](../../../../src/inline_domain/core/aoi_rs/calculator.py)、[修饰](../../../../src/inline_domain/core/aoi_rs/decoration.py) | [产品级双 Parquet 快照](../../../../src/inline_domain/infrastructure/aoi_rs/repository.py) |
+
+共享应用入口为 `application/shared/decorated_data.py` 和 `decorated_features.py`，分别负责修饰路由和特征缓存。`application/ports/measurement_snapshot.py` 定义快照与元数据端口。`core/shared/oos_decoration.py` 和 `auto_decoration.py` 处理三态修饰及自动截断。`infrastructure/shared/` 维护原始快照、制备管线与主制程追溯。
 
 > Infrastructure 详细规范见 [`architecture-inline-infrastructure.md`](architecture-inline-infrastructure.md)。
 
@@ -80,7 +60,7 @@ PNL 指标规格的版本/产品收严离线分析工具已于 2026-09-24 按维
 
 ## 4. 应用服务层 (Application)
 
-### 4.1 `monitor/monitor_service.py` — 测量分析入口
+### 4.1 `monitor/service.py` — 测量分析入口
 
 **角色**: 旧测量链的多厂别聚合 + 重叠时间桶
 
@@ -95,7 +75,7 @@ PNL 指标规格的版本/产品收严离线分析工具已于 2026-09-24 按维
 Inline 保留各产品的 OOS/OOC 与能力台账读取、人工决定、发布和最终测量点位计算。
 [预警域](../../alert_domain/shared/overview-alert.md)消费这些结果，统一提供自动预警矩阵、异常片历史、CPK/CPM 汇总与公开事件。AOI_RS 周期密度继续使用 Inline 的专用服务。
 
-### 4.2 `spc/spc_service.py` — SPC 能力报表
+### 4.2 `spc/service.py` — SPC 能力报表
 
 - 在服务边界强制 `data_type_filter = "SPC"`。
 - 生成 Sheet/点位分布、月/周/日 CPM/CPK、CPK 预警及 OOS/CPK 修饰结果。
@@ -108,7 +88,7 @@ Inline 保留各产品的 OOS/OOC 与能力台账读取、人工决定、发布�
 - 修饰表支持标准或企业加密 XLSX；已有文件双重读取失败时必须中止本次报表重建并保留原文件。直接编辑文件后按 ADR-0005 通过页头“刷新缓存”手动生效。
 - 缓存函数只返回原生 payload，ViewModel 在缓存外构造。
 
-### 4.3 `ctq/ctq_service.py` — CTQ 分布报表
+### 4.3 `ctq/service.py` — CTQ 分布报表
 
 - 在服务边界强制 `data_type_filter = "CTQ"`，前端不参与数据类型判断。
 - 返回 Sheet 特征、原始点位、指标元数据和 OOS 修饰结果；契约中不包含 CPM/CPK、CPK 预警或 CPK 修饰。
@@ -117,15 +97,15 @@ Inline 保留各产品的 OOS/OOC 与能力台账读取、人工决定、发布�
 - OOS/OOC 决策文件位于 `resources/inline_domain/ctq/`（一个文件、每产品一个 sheet），与 SPC 决策文件隔离、共用同一持久化引擎。
 - 页面缓存遵守 ADR-0001：只缓存 DataFrame/原生容器/标量，并在缓存外构造 `CtqReportViewModel`。
 
-### 4.4 `aoi_tt/aoi_tt_service.py` — AOI TT 趋势报表
+### 4.4 `aoi_tt/service.py` — AOI TT 趋势报表
 
 - 通过规格表（`param_type`）识别 TT 指标，趋势分母与规格口径遵循 ADR-0008。
 - service 层完成超规截断（`core/shared/auto_decoration.py`）与 TT 修饰工作簿
-  （`core/aoi_tt/aoi_tt_decoration.py`，键 `[prod_code, step_id, tt_name, sheet_id]`）三态应用。
+  （`core/aoi_tt/decoration.py`，键 `[prod_code, step_id, tt_name, sheet_id]`）三态应用。
 - Particle Size 默认按站点比例规格稳定生成 S/M/L/H，也可切换为 ARRAY/TP 缺陷明细实表计数；
   OLED 保持 Total-only，具体约束见 ADR-0025。
 
-### 4.5 `aoi_rs/aoi_rs_service.py` — AOI RS 趋势报表
+### 4.5 `aoi_rs/service.py` — AOI RS 趋势报表
 
 - 不复用共享 measurement：RS Code 明细与过货分母来自独立表/视图，由
   `infrastructure/aoi_rs/` 产品级双 Parquet 快照承载（ADR-0015）。
@@ -147,7 +127,7 @@ Inline 保留各产品的 OOS/OOC 与能力台账读取、人工决定、发布�
 
 ## 5. 核心领域层 (Core Domain)
 
-### 5.1 [`monitor_calculator.py`](../../../../src/inline_domain/core/monitor/monitor_calculator.py) — SPC 规则引擎
+### 5.1 [`monitor/calculator.py`](../../../../src/inline_domain/core/monitor/calculator.py) — SPC 规则引擎
 
 **三阶段处理流程**：
 
@@ -287,7 +267,7 @@ OOS 点位修饰可能间接改变均值，但这不等于另有 OOC 自动修�
 - OOC 台账记录 `tt_qty > UCL` 且未超过 USL 的原始明细，单独用于报警过滤。
   编辑 OOC flag 不会直接改变 TT 图表数值。
 
-实现：[aoi_tt_decoration.py](../../../../src/inline_domain/core/aoi_tt/aoi_tt_decoration.py)、
+实现：[aoi_tt/decoration.py](../../../../src/inline_domain/core/aoi_tt/decoration.py)、
 [decoration_service.py](../../../../src/inline_domain/application/aoi_tt/decoration_service.py)。
 Particle Size 的 S/M/L/H 按比例生成属于另一个数据生成步骤，见第 4.4 节，不能视作 OOC 截断规则。
 
@@ -314,8 +294,8 @@ Particle Size 的 S/M/L/H 按比例生成属于另一个数据生成步骤，见
 - 尚无真实 UCL/LCL 输入，`build_aoi_rs_ooc_detail()` 返回空表；
   不能因有 `aoi_rs_ooc_decoration.xlsx` 就认定已实现 OOC 数值修饰。
 
-实现：[aoi_rs_decoration.py](../../../../src/inline_domain/core/aoi_rs/aoi_rs_decoration.py)、
-[规格匹配与聚合](../../../../src/inline_domain/core/aoi_rs/aoi_rs_calculator.py)、
+实现：[aoi_rs/decoration.py](../../../../src/inline_domain/core/aoi_rs/decoration.py)、
+[规格匹配与聚合](../../../../src/inline_domain/core/aoi_rs/calculator.py)、
 [规格加载](../../../../src/inline_domain/infrastructure/aoi_rs/data_loader.py)。
 
 ### 7.6 monitor：报警过滤、汇总与矩阵显示
@@ -327,7 +307,7 @@ Particle Size 的 S/M/L/H 按比例生成属于另一个数据生成步骤，见
 ### 7.7 工作簿、共享职责与源校正边界
 
 资源位置由 [global.yaml](../../../../config/global.yaml) 的全局资源注册表注入，
-下表路径均相对 `resources/inline_domain/`。AOI 的 OOS/OOC 每产品只保留明细页，首次建键默认 `flag=True`，后续沿用人工决定。详见 [AOI 明细页与行内决定](rules-inline-alert-decoration.md#aoi-明细页与行内决定)。SPC 和 CTQ 的单片台账继续使用各自的决策页。
+下表路径均相对 `resources/inline_domain/`。AOI 的 OOS/OOC 每产品只保留明细页，首次建键默认 `flag=True`，后续沿用人工决定。详见 [AOI 明细页与行内决定](rules-inline-alert-decoration.md#inline-明细页与行内决定)。SPC 和 CTQ 的单片台账继续使用各自的决策页。
 
 | 用途 | 文件 |
 |---|---|
@@ -400,26 +380,24 @@ Application Service
        │
 shared/measurement_preparation.py               ← 筛选在此层消费
   │
-  ├─ ① catalog = metadata.get_parameter_catalog(prod_code)
-  │     └→ DAO: SELECT parmtername, data_type FROM IMP_SPC_TZBJX（裸查询）
+  ├─ ① _classify_measurements 按 PPA 与 AOI_TT 站点规则分流
+  │     └→ Core 提供 spc_ppa_mask 和 aoi_tt_station_mask
   │
-  ├─ ② 根据 data_type + ref_param_name 调用 classify_param_type，归类后去重
-  │     └→ Core: 按 §5.2 路由的参数分类规则执行（纯函数，无 I/O）
+  ├─ ② 其余量测由 _classify_catalog_measurements 匹配产品参数目录
+  │     └→ metadata.get_parameter_catalog(prod_code)
   │
-  ├─ ③ if filter != "ALL": catalog = catalog[... == filter]
-  │     └→ 制备层: 按 data_type_filter 内存筛选（不下沉到 DAO）
+  ├─ ③ 规范化目录类型并去重，按 data_type_filter 在内存筛选
   │
-  └─ ④ prepared.merge(catalog, on="param_name", how="inner")
-        └→ 白名单过滤 + data_type 标签注入到测量数据
+  └─ ④ 以 param_name_upper 与 ref_param_name 内连接，标注 data_type
 ```
 
 **分层职责：**
 
 | 层级 | 文件 | 职责 | 边界 |
 |------|------|------|------|
-| **DAO** | `shared/measurement_metadata_loader.py` | 裸 SQL 查询，返回原始列 | 不做分类映射、不做前端筛选 |
-| **Core** | `core/monitor/monitor_param_classifier.py` → `classify_param_type` | 纯函数映射 raw → 标准标签 | 不访问 DB、不感知前端 |
-| **制备层** | `shared/measurement_preparation.py` | 消费 DAO + Core，按 filter 筛选 + merge | 不写 SQL、不嵌入分类规则 |
+| **DAO** | [产品参数目录](../../../../src/inline_domain/infrastructure/shared/measurement_metadata_loader.py) | 提供参数名称与类型 | 不做前端筛选 |
+| **Core** | [PPA 与站点识别](../../../../src/inline_domain/core/aoi_tt/stations.py) | 生成参数和站点掩码 | 不访问数据库 |
+| **制备层** | [共享测量制备](../../../../src/inline_domain/infrastructure/shared/measurement_preparation.py) | 分流、筛选并连接目录 | 归属顺序见 [SPC 分类规则](../spc/data-flow-spc.md#23-匹配参数白名单与-spc-分类) |
 
 **设计决策：DAO 不做快照。** `IMP_SPC_TZBJX` 查询成本极低（单表 DISTINCT，百级数据），且变更频率极低（新产品上线才变），快照收益 < 一致性风险。测量数据（三厂时序表）仍走 Parquet 快照。
 

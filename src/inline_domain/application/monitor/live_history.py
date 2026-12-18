@@ -13,10 +13,10 @@ from src.inline_domain.core.shared.ooc_decoration import (
     OOC_KEY_COLUMNS, OOC_DETAIL_COLUMNS, AOI_TT_OOC_KEY_COLUMNS,
     AOI_TT_OOC_DETAIL_COLUMNS, build_aoi_rs_ooc_detail,
 )
-from src.inline_domain.core.aoi_tt.aoi_tt_decoration import (
+from src.inline_domain.core.aoi_tt.decoration import (
     AOI_TT_OOS_KEY_COLUMNS, AOI_TT_OOS_DETAIL_COLUMNS,
 )
-from src.inline_domain.core.aoi_rs.aoi_rs_decoration import (
+from src.inline_domain.core.aoi_rs.decoration import (
     AOI_RS_OOS_KEY_COLUMNS, AOI_RS_OOS_DETAIL_COLUMNS,
 )
 

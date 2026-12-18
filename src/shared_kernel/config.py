@@ -1,4 +1,3 @@
-# src\shared_kernel\config.py
 import yaml
 import logging
 import re

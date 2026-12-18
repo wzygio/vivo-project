@@ -3,7 +3,7 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from src.iqc_domain.application.eva_materials.evaporation import EvaporationReportService
+from src.iqc_domain.application.eva_materials.service import EvaporationReportService
 
 
 class MemorySource:
@@ -96,7 +96,7 @@ def test_measurement_decisions_match_original_sql_case_for_boundaries_and_nulls(
     from pathlib import Path
     import re
     import sqlite3
-    from src.iqc_domain.core.eva_materials.evaporation import measurement_results
+    from src.iqc_domain.core.eva_materials.report import measurement_results
 
     reference = (Path(__file__).resolve().parents[2] / 'docs/project_files/iqc_domain/eva_materials/蒸镀材料体系报表-sql语句.txt').read_text(encoding='utf-8')
     cases = re.findall(r'CASE\s+-- 下限违规.*?END AS (?:IQC|COA)_[1-5]_RESULT', reference, flags=re.DOTALL)

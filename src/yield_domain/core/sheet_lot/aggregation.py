@@ -1,4 +1,3 @@
-# src/vivo_project/core/sheet_lot/aggregation.py
 import logging
 from typing import Any, Dict
 

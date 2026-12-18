@@ -174,7 +174,7 @@ AOI_TT 从共享事实直接按 TT 规格中的“站点 + 参数”组合投影
 
 ### 5.3 三态修饰决策
 
-OOS 和 OOC 沿用各自的工作簿。决策键为产品、站点、TT 名称、`chart_kind` 和 `point_id`。旧台账按 `sheet_id` 还原单片身份，原有 `lot_id` 仅表示归属批次。行内 `flag` 仅在首次建键时按默认值初始化，当前默认为 `True`。此后从该产品明细页继承，计算结果变化不重置决定。见 [AOI 明细页与行内决定](../shared/rules-inline-alert-decoration.md#aoi-明细页与行内决定)。
+OOS 和 OOC 沿用各自的工作簿。决策键为产品、站点、TT 名称、`chart_kind` 和 `point_id`。旧台账按 `sheet_id` 还原单片身份，原有 `lot_id` 仅表示归属批次。行内 `flag` 仅在首次建键时按默认值初始化，当前默认为 `True`。此后从该产品明细页继承，计算结果变化不重置决定。见 [AOI 明细页与行内决定](../shared/rules-inline-alert-decoration.md#inline-明细页与行内决定)。
 
 Lot 的 `False` 释放该批预警，`True` 和 `Delete` 均不发布该批预警。批次决定不改变成员片的修饰或预警。报表曲线仍由修饰后单片生成，可能与预警记录中的原始均值不同。预警明细包含两类对象，报警片数只统计 Sheet。
 

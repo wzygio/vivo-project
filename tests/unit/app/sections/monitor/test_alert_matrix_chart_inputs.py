@@ -31,7 +31,7 @@ def test_selected_chart_uses_source_arguments_and_preserves_saved_rows(
         reads.append((row_key, product, day))
         return {"state": "alert", "alerts": saved}
 
-    module = import_module(f"src.inline_domain.application.{scope}.{scope}_service")
+    module = import_module(f"src.inline_domain.application.{scope}.service")
     service = getattr(module, service_name)
     method = f"get_{scope}_report_data"
     contract = signature(getattr(service, method))

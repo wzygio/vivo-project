@@ -15,8 +15,8 @@ from pathlib import Path
 import pandas as pd
 
 from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES, SCOPE_RESOURCE_KEYS
-from src.inline_domain.core.monitor.monitor_calculator import preprocess_sheet_features
-from src.inline_domain.core.spc.spc_point_decoration import SpcPointDecorationPolicy
+from src.inline_domain.core.monitor.calculator import preprocess_sheet_features
+from src.inline_domain.core.spc.point_decoration import SpcPointDecorationPolicy
 from src.inline_domain.application.shared.oos_decoration_service import (
     OosDecorationResult,
     prepare_oos_decoration,

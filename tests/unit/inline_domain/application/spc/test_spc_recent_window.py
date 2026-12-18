@@ -3,10 +3,10 @@ import pandas as pd
 import pytest
 
 from src.inline_domain.application.shared import decorated_data
-from src.inline_domain.core.monitor.monitor_calculator import preprocess_sheet_features
+from src.inline_domain.core.monitor.calculator import preprocess_sheet_features
 from src.inline_domain.core.shared import oos_decoration as rules
-from src.inline_domain.core.spc.spc_calculator import build_period_capability_report
-from src.inline_domain.core.spc.spc_point_decoration import apply_spc_point_decoration
+from src.inline_domain.core.spc.calculator import build_period_capability_report
+from src.inline_domain.core.spc.point_decoration import apply_spc_point_decoration
 from tests.unit.inline_domain.application.resource_fixtures import write_inline_resource_config
 
 
@@ -218,7 +218,7 @@ def test_recent_feature_coverage_does_not_claim_historical_days(monkeypatch, tmp
 def test_service_keeps_overview_for_historical_only_indicator(monkeypatch, tmp_path):
     from src.inline_domain.application.shared.decorated_features import InMemoryFeaturesSource, fetch_decorated_features
     from src.inline_domain.application.spc.dtos import SpcQueryConfig
-    from src.inline_domain.application.spc.spc_service import SpcReportService
+    from src.inline_domain.application.spc.service import SpcReportService
     from src.shared_kernel.config import ConfigLoader
 
     monkeypatch.setattr(ConfigLoader, "get_project_root", classmethod(lambda cls: tmp_path))
@@ -255,8 +255,8 @@ def test_spc_public_chart_rendering(state):
 from datetime import date
 import pandas as pd
 from app.sections.inline_domain.spc.spc_dashboard import render_spc_indicator_sections
-from src.inline_domain.core.monitor.monitor_calculator import preprocess_sheet_features
-from src.inline_domain.core.spc.spc_calculator import build_period_capability_report
+from src.inline_domain.core.monitor.calculator import preprocess_sheet_features
+from src.inline_domain.core.spc.calculator import build_period_capability_report
 points = pd.DataFrame([
     dict(prod_code="TEST", factory="ARRAY", step_id="100", param_name="THK",
          sheet_id=str(i), site_name="P1", sheet_start_time=pd.Timestamp(day),

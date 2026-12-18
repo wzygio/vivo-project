@@ -1,4 +1,3 @@
-# src/equipment_domain/application/parts_service.py
 """
 [应用服务层] 关键备件报表服务。
 

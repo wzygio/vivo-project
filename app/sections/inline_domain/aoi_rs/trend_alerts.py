@@ -20,7 +20,7 @@ from app.sections.inline_domain.shared.trend_alert_center import (
 )
 
 if TYPE_CHECKING:
-    from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportViewModel
+    from src.inline_domain.application.aoi_rs.service import AoiRsReportViewModel
 
 _INDICATOR_COLUMNS = {
     "factory": "厂别", "step_id": "站点", "rs_code": "RS Code",

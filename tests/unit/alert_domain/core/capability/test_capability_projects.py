@@ -3,10 +3,10 @@
 import pandas as pd
 import pytest
 
-from src.alert_domain.core.capability.capability_projects import (
+from src.alert_domain.core.capability.projects import (
     EXACT, ESTIMATE, MINIMUM, encode_projects, project_rollup,
 )
-from src.alert_domain.core.capability.capability_trend import normalize_capability_history
+from src.alert_domain.core.capability.trend import normalize_capability_history
 
 
 def weekly(populations):

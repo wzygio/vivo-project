@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import DailyMatrixSnapshot
+from src.alert_domain.infrastructure.matrix.snapshot import DailyMatrixSnapshot
 from api.inspection.matrix_warmup import main
 
 

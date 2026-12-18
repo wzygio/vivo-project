@@ -7,7 +7,7 @@ import pytest
 
 from src.yield_domain.infrastructure import warning_workbook_reader as reader
 from src.yield_domain.application.errors import YieldWarningSheetMissing
-from yield_domain.application.yield_service import YieldAnalysisService
+from src.yield_domain.application.yield_service import YieldAnalysisService
 
 
 def test_encrypted_warning_file_uses_readonly_values_with_original_header(monkeypatch, tmp_path):

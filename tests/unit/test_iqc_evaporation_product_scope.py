@@ -4,8 +4,8 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from src.iqc_domain.application.eva_materials.evaporation import EvaporationReportService
-from src.iqc_domain.core.eva_materials.evaporation import REPORT_COLUMNS
+from src.iqc_domain.application.eva_materials.service import EvaporationReportService
+from src.iqc_domain.core.eva_materials.report import REPORT_COLUMNS
 from tests.unit.test_iqc_evaporation import source_frame
 
 

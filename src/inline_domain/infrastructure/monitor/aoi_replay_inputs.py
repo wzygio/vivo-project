@@ -9,8 +9,8 @@ from pathlib import Path
 import pandas as pd
 from sqlalchemy import text
 
-from src.inline_domain.infrastructure.aoi_rs.snapshot_repository import AoiRsSnapshotRepository
-from src.inline_domain.infrastructure.aoi_tt.aoi_tt_repository import _tt_station_rows
+from src.inline_domain.infrastructure.aoi_rs.repository import AoiRsSnapshotRepository
+from src.inline_domain.infrastructure.aoi_tt.repository import _tt_station_rows
 from src.inline_domain.infrastructure.shared.measurement_snapshot_repository import (
     InlineMeasurementSnapshotRepository,
 )

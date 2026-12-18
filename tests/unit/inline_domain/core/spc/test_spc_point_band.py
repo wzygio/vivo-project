@@ -5,9 +5,9 @@ import pandas as pd
 import pytest
 
 from src.inline_domain.core.shared.oos_decoration import OOS_KEY_COLUMNS
-from src.inline_domain.core.spc.spc_point_decoration import apply_spc_point_decoration
+from src.inline_domain.core.spc.point_decoration import apply_spc_point_decoration
 from src.inline_domain.application.shared.decorated_data import prepare_decorated_data
-from src.inline_domain.core.spc.spc_calculator import build_period_capability_report
+from src.inline_domain.core.spc.calculator import build_period_capability_report
 
 
 POLICY = (.5, "2026-10-05", "2026-10-07")

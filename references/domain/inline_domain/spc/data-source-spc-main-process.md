@@ -133,7 +133,7 @@ eda.spc_tzbjx_oled.ppid
 
 ### 8.3 执行位置与缓存切换
 
-- 产品归属由共享测量 DAO [measurement_data_loader.py](../../../../src/inline_domain/infrastructure/shared/measurement_data_loader.py) 执行；[spc_repository.py](../../../../src/inline_domain/infrastructure/spc/spc_repository.py) 保持薄投影职责。
+- 产品归属由共享测量 DAO [measurement_data_loader.py](../../../../src/inline_domain/infrastructure/shared/measurement_data_loader.py) 执行；[spc/repository.py](../../../../src/inline_domain/infrastructure/spc/repository.py) 保持薄投影职责。
 - 工作簿通过 [outlier_filter_rules.py](../../../../src/inline_domain/infrastructure/shared/outlier_filter_rules.py) 加载，由共享测量制备管线应用。共享原始快照采用统一的产品归属；SPC、CTQ、Monitor 等消费该制备链路时使用一致的过滤规则，过滤本身不写回原始快照。
 - 共享原始量测快照策略升级为 `inline-measurement-raw-v5-2120a-ppid`，版本同时进入 SPC 输入缓存签名。旧版本不再作为有效输入，下一次实际加载完整重取原有滚动窗口，避免只回刷尾部而遗漏历史归属修正。
 - 成功发布新快照前保留旧文件；数据库读取失败时，不使用旧归属版本作为新规则的降级结果。

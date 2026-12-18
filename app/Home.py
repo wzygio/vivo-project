@@ -26,11 +26,11 @@ def _inject_project_roots():
     root_str = str(project_root)
     src_str = str(project_root / "src")
     
-    # 🚨 注入 1：项目根目录 (支撑 'from app.utils import...' 与 'from shared_kernel import...')
+    # 项目内统一通过 app.* 和 src.* 导入。
     if root_str not in sys.path:
         sys.path.insert(0, root_str)
         
-    # 🚨 注入 2：后端业务包目录 (支撑 'from yield_domain.core import...')
+    # 保留原有搜索路径，兼容独立启动环境。
     if src_str not in sys.path:
         sys.path.insert(0, src_str)
 

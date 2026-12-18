@@ -8,7 +8,7 @@ from streamlit.testing.v1 import AppTest
 
 from app.manager.session_manager import SessionManager
 from app.sections.alert_domain.matrix import alert_matrix
-from src.alert_domain.infrastructure.matrix import alert_matrix_snapshot
+from src.alert_domain.infrastructure.matrix import snapshot as alert_matrix_snapshot
 from app.sections.yield_domain import all_product_board
 from app.utils.app_setup import AppSetup
 from src.inline_domain import composition

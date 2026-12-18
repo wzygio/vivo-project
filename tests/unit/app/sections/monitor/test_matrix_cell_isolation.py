@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pandas as pd
 
 from app.sections.alert_domain.matrix import alert_matrix_cache as cache
-from src.alert_domain.application.matrix import alert_matrix_service as service
+from src.alert_domain.application.matrix import service
 from tests.helpers.alert_matrix_replay import ReplayMatrixContext
 from app.sections.alert_domain.matrix import alert_matrix_detail as detail, detail_inputs
 from src.inline_domain.infrastructure.monitor.cpk_latest_excel_store import CpkLatestExcelStore

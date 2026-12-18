@@ -17,7 +17,7 @@ import pytest
 
 from app.components import report_export
 from app.sections.inline_domain.aoi_rs import aoi_rs_export
-from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportViewModel
+from src.inline_domain.application.aoi_rs.service import AoiRsReportViewModel
 
 
 START = date(2026, 8, 1)

@@ -23,7 +23,7 @@ def publish_product(product: str, start: date, reference: date) -> dict:
     """Run an ordinary SPC report with finite database statement timeouts."""
     from sqlalchemy import event
     from src.inline_domain.application.spc.dtos import SpcQueryConfig
-    from src.inline_domain.application.spc.spc_service import SpcReportService
+    from src.inline_domain.application.spc.service import SpcReportService
     from src.inline_domain.composition import (
         build_spc_input_signature, build_spc_repository,
         build_spc_sheet_membership_policy_signature, build_spc_sheet_membership_store,
@@ -75,7 +75,7 @@ def publish_product(product: str, start: date, reference: date) -> dict:
 
 def main(argv: Sequence[str] | None = None, *, producer: Callable | None = None,
          today: date | None = None) -> int:
-    from src.inline_domain.core.spc.spc_calculator import get_period_window_start
+    from src.inline_domain.core.spc.calculator import get_period_window_start
     from src.shared_kernel.config import ConfigLoader
 
     parser = argparse.ArgumentParser(description=__doc__)

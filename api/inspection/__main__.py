@@ -13,7 +13,7 @@ import sys
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[2]
-# Existing domain imports include both src.foo and src-layout top-level packages.
+# Keep the existing launcher search paths. Domain imports use src.<domain>.
 for path in (ROOT, ROOT/'src'):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))

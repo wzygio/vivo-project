@@ -25,7 +25,7 @@ from src.inline_domain.infrastructure.shared.measurement_snapshot_repository imp
     measurement_snapshot_coverage,
 )
 from src.inline_domain.infrastructure.shared import rolling_snapshot
-from src.inline_domain.infrastructure.spc import spc_repository as module
+from src.inline_domain.infrastructure.spc import repository as module
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.data_forward import DataForwardPolicy
 

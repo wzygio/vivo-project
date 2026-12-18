@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from src.shared_kernel.core.decoration_flags import parse_decoration_flag
-from src.iqc_domain.core.lifetime.lifetime import (
+from src.iqc_domain.core.lifetime.report import (
     BATCH_COLUMN, FORECAST_ANCHOR_HOURS, GROUP_COLUMNS, normalize_batch_header, predict_lifetime_value,
 )
 

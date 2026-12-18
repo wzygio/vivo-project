@@ -119,9 +119,9 @@ AOI_RS 按日密度判定“当日超规”。每个 RS Code 在同一产品、�
 
 业务判定由 `src/inline_domain/core/shared/density_trend_alerts.py` 统一实现，RS 由 `core/aoi_rs/trend_alerts.py` 绑定指标键；TT 使用仅 Total 的三键适配器，分子、分母聚合各归原模块。共享策略版本 `density-previous-over-five-day-mean-v4` 同时使 RS/TT 原判定缓存失效。下方依次为共享判定和 RS 适配器的完整内容，不另建第二套运行逻辑；规则变更时同步此代码段。
 
-应用接入位于 `application/aoi_rs/aoi_rs_service.py`：以报表结束日减一天得到 T，将 `daily_start_date=T−HISTORY_LOOKBACK_DAYS`、`daily_end_date=T` 传给 `build_decorated_period_trend_df()`，再调用 `evaluate_aoi_rs_trends()`。`HISTORY_LOOKBACK_DAYS=max(7, 5+2−1)=7`，同时覆盖比较和均值所需日期。
+应用接入位于 `application/aoi_rs/service.py`：以报表结束日减一天得到 T，将 `daily_start_date=T−HISTORY_LOOKBACK_DAYS`、`daily_end_date=T` 传给 `build_decorated_period_trend_df()`，再调用 `evaluate_aoi_rs_trends()`。`HISTORY_LOOKBACK_DAYS=max(7, 5+2−1)=7`，同时覆盖比较和均值所需日期。
 
-聚合接入位于 `core/aoi_rs/aoi_rs_calculator.py:build_period_trend_df()` 与 `aoi_rs_special_decoration.py:build_decorated_period_trend_df()`。显式日轴与原月/周轴组合，保留现有分子、分母、专用厂别和月基准处理。展示接入位于 `app/sections/inline_domain/aoi_rs/trend_alerts.py`，仅映射业务列和输出实际比较日期。
+聚合接入位于 `core/aoi_rs/calculator.py:build_period_trend_df()` 与 `aoi_rs/special_decoration.py:build_decorated_period_trend_df()`。显式日轴与原月/周轴组合，保留现有分子、分母、专用厂别和月基准处理。展示接入位于 `app/sections/inline_domain/aoi_rs/trend_alerts.py`，仅映射业务列和输出实际比较日期。
 
 <!-- AOI_RS_TREND_IMPLEMENTATION_START -->
 

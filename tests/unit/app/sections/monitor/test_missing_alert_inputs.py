@@ -6,7 +6,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from app.sections.alert_domain.matrix import alert_matrix_cache as cache
-from src.alert_domain.application.matrix import alert_matrix_service as matrix
+from src.alert_domain.application.matrix import service as matrix
 from src.shared_kernel.config import ConfigLoader
 
 
@@ -21,7 +21,7 @@ def isolated_resources(tmp_path, monkeypatch):
     from src.yield_domain.application.yield_service import YieldAnalysisService
     from src.indicator_domain.application.ijp.service import IjpReportService
     from src.equipment_domain.application.parts_service import PartsReportService
-    from src.iqc_domain.application.eva_materials.evaporation import EvaporationReportService
+    from src.iqc_domain.application.eva_materials.service import EvaporationReportService
 
     monkeypatch.setattr(ConfigLoader, "get_domain_resource_path", resource)
     monkeypatch.setattr(pd, "read_sql", forbidden)

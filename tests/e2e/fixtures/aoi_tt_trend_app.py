@@ -8,8 +8,8 @@ from app.sections.inline_domain.aoi_tt.aoi_tt_dashboard import (
     render_aoi_tt_indicator_sections, render_aoi_tt_oos_alert_indicator_sections,
 )
 from app.sections.inline_domain.aoi_tt.trend_alerts import render_aoi_tt_trend_alerts
-from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportViewModel
-from src.inline_domain.core.aoi_tt.aoi_tt_calculator import build_period_trend_df
+from src.inline_domain.application.aoi_tt.service import AoiTtReportViewModel
+from src.inline_domain.core.aoi_tt.calculator import build_period_trend_df
 from src.inline_domain.core.aoi_tt.trend_alerts import INDICATOR_KEYS, HISTORY_LOOKBACK_DAYS, evaluate_aoi_tt_trends
 
 st.set_page_config(page_title="AOI TT 趋势验证", layout="wide")

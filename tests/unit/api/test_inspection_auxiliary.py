@@ -9,7 +9,7 @@ import pytest
 from api.inspection import producers_auxiliary as module
 from src.equipment_domain.core.parts_alerts import PARTS_PUBLIC_COLUMNS
 from src.equipment_domain.infrastructure.parts_alert_workbook import PartsAlertWorkbook
-from src.iqc_domain.core.eva_materials.evaporation import REPORT_COLUMNS
+from src.iqc_domain.core.eva_materials.report import REPORT_COLUMNS
 from src.iqc_domain.infrastructure.eva_materials.alert_workbook import EvaporationAlertWorkbook
 
 
@@ -151,7 +151,7 @@ def test_parts_workbook_readback_checks_real_record_count(tmp_path, monkeypatch)
 
 def test_iqc_service_reads_exact_previous_week_all_enabled_and_publishes(monkeypatch):
     from src.iqc_domain import composition
-    from src.iqc_domain.application.eva_materials import alerts
+    from src.iqc_domain.application.eva_materials import alert_publication as alerts
     calls = []
     class Service:
         def get_report(self, start, end, products):

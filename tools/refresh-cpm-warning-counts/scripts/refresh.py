@@ -21,8 +21,8 @@ sys.path.insert(0, str(ROOT))
 
 def plan_sheet(sheet, reader, metric, as_of):
     import pandas as pd
-    from src.alert_domain.core.capability.capability_projects import project_rollup
-    from src.alert_domain.core.capability.capability_trend import HISTORY_KEYS, normalize_capability_history
+    from src.alert_domain.core.capability.projects import project_rollup
+    from src.alert_domain.core.capability.trend import HISTORY_KEYS, normalize_capability_history
     from src.alert_domain.core.capability.cpk_summary import capability_summary_columns
 
     used = sheet.UsedRange

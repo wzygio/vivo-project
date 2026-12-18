@@ -39,7 +39,7 @@ from app.utils.app_setup import AppSetup
 from app.utils.step_labels import get_cached_step_description_map
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
-from src.inline_domain.application.spc import spc_service
+from src.inline_domain.application.spc import service as spc_service
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.inline_domain.application.shared.decorated_features import fetch_decorated_features
 from src.inline_domain.application.shared.decision_signature import get_scope_decision_signature

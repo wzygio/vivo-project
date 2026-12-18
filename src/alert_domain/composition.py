@@ -42,10 +42,10 @@ def query_alert_matrix(
     revision: Callable[[str, str], str] | None = None, cache: CellCache | None = None,
 ) -> dict:
     """Use the same generation and cell logic in a browser session and in a batch."""
-    from src.alert_domain.application.matrix.alert_matrix_service import (
+    from src.alert_domain.application.matrix.service import (
         AlertMatrixContext, AlertMatrixQuery, compute_cell,
     )
-    from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import DailyMatrixSnapshot
+    from src.alert_domain.infrastructure.matrix.snapshot import DailyMatrixSnapshot
     from src.shared_kernel.config import ConfigLoader
     from src.shared_kernel.infrastructure.indicator_cache import get_indicator_product_revision
 
@@ -128,7 +128,7 @@ def build_cpm_monitor_service(resource_dir: Path | None = None):
 
 def _build_capability_monitor_service(resource_dir: Path | None, *, metric: str):
     from src.alert_domain.application.capability.cpk_workbook_service import CpkWorkbookMonitorService
-    from src.alert_domain.infrastructure.capability.capability_summary_store import CapabilitySummaryStore
+    from src.alert_domain.infrastructure.capability.summary_store import CapabilitySummaryStore
     from src.inline_domain.composition import build_capability_latest_reader, build_capability_weekly_source
 
     workbook_path = capability_summary_workbook_path(metric, resource_dir)
@@ -144,7 +144,7 @@ def _build_capability_monitor_service(resource_dir: Path | None, *, metric: str)
 def build_live_cpk_monitor_service(source, store, *, product_resource_root: Path | None = None):
     """Explicit offline comparisons only. Historical dashboards always use saved inputs."""
     from src.alert_domain.application.capability.cpk_monitor_service import CpkMonitorService
-    from src.inline_domain.application.monitor.cpk_monitor_service import CurrentCpkInputs
+    from src.inline_domain.application.monitor.current_cpk_inputs import CurrentCpkInputs
     from src.inline_domain.core.spc.cpk_decoration import CAPABILITY_ALERT_THRESHOLD
     from src.shared_kernel.config import ConfigLoader
     from src.shared_kernel.infrastructure.alert_input_cache import AlertInputCache

@@ -9,7 +9,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from app.sections.alert_domain.matrix import alert_matrix_detail, detail_inputs
-from yield_domain.application.yield_service import YieldAnalysisService
+from src.yield_domain.application.yield_service import YieldAnalysisService
 from app.sections.shared import alert_results
 
 

@@ -2,11 +2,11 @@
 
 import pandas as pd
 
-from yield_domain.core.mwd_trend.data_preparation import prepare_code_raw_data
+from src.yield_domain.core.mwd_trend.data_preparation import prepare_code_raw_data
 
 
 def test_month_keys_match_strftime_for_repeated_dates_nulls_and_iso_year_boundary():
-    from yield_domain.core.mwd_trend.data_preparation import month_keys
+    from src.yield_domain.core.mwd_trend.data_preparation import month_keys
 
     dates = pd.Series(pd.to_datetime(['2026-12-28', '2027-01-03', None,
                                      '2026-12-28', '2024-02-29']))

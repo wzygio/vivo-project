@@ -7,7 +7,7 @@ from functools import lru_cache, partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from src.inline_domain.infrastructure.aoi_tt.aoi_tt_repository import AoiTtRepository
+from src.inline_domain.infrastructure.aoi_tt.repository import AoiTtRepository
 from src.inline_domain.infrastructure.aoi_tt.particle_size_loader import (
     load_particle_size_counts,
 )
@@ -15,8 +15,8 @@ from src.inline_domain.infrastructure.aoi_tt.particle_size_ratio_loader import (
     load_particle_size_ratios,
 )
 from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
-from src.inline_domain.infrastructure.aoi_rs.snapshot_repository import AoiRsSnapshotRepository
-from src.inline_domain.infrastructure.ctq.ctq_repository import CtqRepository
+from src.inline_domain.infrastructure.aoi_rs.repository import AoiRsSnapshotRepository
+from src.inline_domain.infrastructure.ctq.repository import CtqRepository
 from src.inline_domain.infrastructure.shared.measurement_snapshot_repository import (
     InlineMeasurementSnapshotRepository,
 )
@@ -29,12 +29,12 @@ from src.inline_domain.infrastructure.shared.main_process_history_repository imp
 from src.inline_domain.infrastructure.shared.measurement_preparation import (
     InlineMeasurementPreparationRepository,
 )
-from src.inline_domain.infrastructure.monitor.monitor_repository import InlineMonitorRepository
+from src.inline_domain.infrastructure.monitor.repository import InlineMonitorRepository
 from src.inline_domain.infrastructure.monitor.scrap_repository import InlineScrapRepository
 from src.inline_domain.core.shared.measurement_correction import (
     apply_spc_value_corrections,
 )
-from src.inline_domain.infrastructure.spc.spc_repository import SpcRepository
+from src.inline_domain.infrastructure.spc.repository import SpcRepository
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.snapshot_paths import (
@@ -267,7 +267,7 @@ def build_capability_alert_query(metric: str, *, workbook_reader=None):
 
 
 def build_spc_input_signature(prod_code: str) -> str:
-    from src.inline_domain.infrastructure.spc.spc_repository import spc_input_signature
+    from src.inline_domain.infrastructure.spc.repository import spc_input_signature
 
     return spc_input_signature(ConfigLoader.get_project_root(), prod_code)
 
@@ -286,7 +286,7 @@ def build_spc_sheet_membership_policy_signature(product: str | None = None) -> s
     import hashlib
     import json
     from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE
-    from src.inline_domain.core.spc.spc_calculator import SPC_WEEKLY_POINT_POLICY
+    from src.inline_domain.core.spc.calculator import SPC_WEEKLY_POINT_POLICY
     from src.inline_domain.application.spc.sheet_membership import MEMBERSHIP_POLICY
     from src.inline_domain.infrastructure.shared.outlier_filter_rules import OUTLIER_FILTER_POLICY
 
@@ -303,7 +303,7 @@ def build_spc_sheet_membership_policy_signature(product: str | None = None) -> s
         str(rules.resolve()), stat.st_mtime_ns,
     )
     if product == "Z622":
-        from src.inline_domain.infrastructure.spc.spc_repository import Z622_ANALYSIS_POLICY, Z622_SOURCE_POLICY
+        from src.inline_domain.infrastructure.spc.repository import Z622_ANALYSIS_POLICY, Z622_SOURCE_POLICY
 
         components += (Z622_SOURCE_POLICY, Z622_ANALYSIS_POLICY, ConfigLoader.get_z622_pds_lot_ids())
     return hashlib.sha256(json.dumps(components, ensure_ascii=False).encode("utf-8")).hexdigest()
@@ -335,7 +335,7 @@ def build_spc_sheet_membership_coverage(product: str):
         path = inline_measurement_directory(ConfigLoader.get_project_root() / "data") / (
             f"inline_measurements_{component}.parquet")
         if component == "Z622":
-            from src.inline_domain.infrastructure.spc.spc_repository import read_z622_snapshot_metadata
+            from src.inline_domain.infrastructure.spc.repository import read_z622_snapshot_metadata
 
             if read_z622_snapshot_metadata(path) is None:
                 raise ValueError("SPC source coverage unavailable")
@@ -352,7 +352,7 @@ def build_raw_measurement_repository(
     prod_code: str,
 ) -> InlineMeasurementSnapshotRepository:
     if prod_code == "Z622":
-        from src.inline_domain.infrastructure.spc.spc_repository import build_z622_measurement_repository
+        from src.inline_domain.infrastructure.spc.repository import build_z622_measurement_repository
 
         return build_z622_measurement_repository(db_manager)
     return InlineMeasurementSnapshotRepository(
@@ -366,7 +366,7 @@ def _build_measurement_metadata_repository(
     db_manager: DatabaseManager, prod_code: str,
 ) -> MeasurementMetadataPort:
     if prod_code == "Z622":
-        from src.inline_domain.infrastructure.spc.spc_repository import build_z622_metadata_repository
+        from src.inline_domain.infrastructure.spc.repository import build_z622_metadata_repository
 
         return build_z622_metadata_repository(db_manager)
     return InlineMeasurementMetadataRepository(db_manager)

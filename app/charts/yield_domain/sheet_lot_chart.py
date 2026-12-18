@@ -3,8 +3,8 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 
-from yield_domain.core.mapping.layout import MappingLayout, resolve_mapping_layout
-from yield_domain.core.mapping.panel_position import (
+from src.yield_domain.core.mapping.layout import MappingLayout, resolve_mapping_layout
+from src.yield_domain.core.mapping.panel_position import (
     parse_panel_id_to_coords as _parse_panel_id_to_coords,
 )
 

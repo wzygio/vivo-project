@@ -3,8 +3,8 @@
 import pandas as pd
 import pytest
 
-from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
-from src.iqc_domain.core.lifetime.lifetime import LifetimeDataInvalid, filter_report
+from src.iqc_domain.application.lifetime.service import LifetimeReportService
+from src.iqc_domain.core.lifetime.report import LifetimeDataInvalid, filter_report
 
 
 def source_frame():

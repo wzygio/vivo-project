@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from src.iqc_domain.core.lifetime.alerts import LIFETIME_THRESHOLD
-from src.iqc_domain.core.lifetime.lifetime import (
+from src.iqc_domain.core.lifetime.report import (
     FORECAST_ANCHOR_HOURS,
     FORECAST_TARGET_HOURS,
     predict_lifetime_value,

@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
-from src.inline_domain.infrastructure.aoi_rs.snapshot_repository import AoiRsSnapshotRepository
+from src.inline_domain.infrastructure.aoi_rs.repository import AoiRsSnapshotRepository
 from src.inline_domain.infrastructure.shared.measurement_snapshot_repository import (
     InlineMeasurementSnapshotRepository,
 )
@@ -152,7 +152,7 @@ def test_particle_sql_windows_cannot_aggregate_excluded_counts(policy):
 
 def test_tt_excluded_reinspection_cannot_replace_eligible_sheet(policy):
     from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
-    from src.inline_domain.infrastructure.aoi_tt.aoi_tt_repository import AoiTtRepository
+    from src.inline_domain.infrastructure.aoi_tt.repository import AoiTtRepository
 
     raw = source_rows().iloc[[0, 1]].copy()
     raw["start_time"] += pd.Timedelta(days=4)

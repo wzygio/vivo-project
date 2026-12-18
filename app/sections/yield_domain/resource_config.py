@@ -9,7 +9,7 @@ from src.shared_kernel.config_model import AppConfig
 from src.shared_kernel.config import ConfigLoader
 from app.components.code_selector import DEFAULT_MONTHLY_RATE_THRESHOLD
 from src.yield_domain.infrastructure.publication_inputs import config_with_mapping
-from yield_domain.application.yield_service import YieldAnalysisService
+from src.yield_domain.application.yield_service import YieldAnalysisService
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
 

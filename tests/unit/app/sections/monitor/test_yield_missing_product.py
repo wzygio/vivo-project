@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 import pandas as pd
 import pytest
 
-from src.alert_domain.application.matrix.alert_matrix_service import AlertMatrixContext, MATRIX_ROW_MAP
+from src.alert_domain.application.matrix.service import AlertMatrixContext, MATRIX_ROW_MAP
 from app.sections.shared.alert_results import alert_result_signature, read_alert_result
 from src.yield_domain.application.alert_results import YieldAlertResults
 from src.yield_domain.infrastructure.alert_result_workbooks import YieldAlertWorkbookStore

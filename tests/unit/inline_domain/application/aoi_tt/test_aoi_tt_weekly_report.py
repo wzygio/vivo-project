@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportViewModel, AoiTtReportService
+from src.inline_domain.application.aoi_tt.service import AoiTtReportViewModel, AoiTtReportService
 from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
 from src.inline_domain.application.aoi_tt.weekly_report import build_weekly_tt_tables
 

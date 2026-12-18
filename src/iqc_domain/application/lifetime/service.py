@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 import pandas as pd
 
-from src.iqc_domain.core.lifetime.lifetime import project_report
+from src.iqc_domain.core.lifetime.report import project_report
 
 
 class LifetimeSourceUnavailable(RuntimeError):

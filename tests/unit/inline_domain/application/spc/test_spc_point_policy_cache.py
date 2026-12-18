@@ -1,7 +1,7 @@
 import pandas as pd
 
 from src.inline_domain.application.shared.decorated_features import fetch_decorated_features
-from src.inline_domain.application.spc.spc_service import SpcReportService
+from src.inline_domain.application.spc.service import SpcReportService
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.inline_domain.application.monitor.live_source import LiveMonitorSource
 from src.shared_kernel.config import ConfigLoader
@@ -9,7 +9,7 @@ from tests.unit.inline_domain.application.resource_fixtures import write_inline_
 
 
 def test_alert_span_config_change_invalidates_report_cache(tmp_path, monkeypatch):
-    from src.inline_domain.application.spc import spc_service
+    from src.inline_domain.application.spc import service as spc_service
 
     write_inline_resource_config(tmp_path)
     monkeypatch.setattr(ConfigLoader, "get_project_root", lambda: tmp_path)
@@ -92,7 +92,7 @@ def test_monitor_signature_includes_point_policy(monkeypatch):
 
 
 def test_single_sided_rule_version_invalidates_spc_payload_and_shared_features(tmp_path, monkeypatch):
-    from src.inline_domain.application.spc import spc_service
+    from src.inline_domain.application.spc import service as spc_service
 
     write_inline_resource_config(tmp_path)
     monkeypatch.setattr(ConfigLoader, "get_project_root", lambda: tmp_path)

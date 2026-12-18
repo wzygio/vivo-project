@@ -55,7 +55,7 @@ def install_captured_case(monkeypatch, directory: Path, source: Path, *, mode="n
     """Use production policies and monitored pairs without touching their files."""
     from src.shared_kernel.config import ConfigLoader
     from src.inline_domain.infrastructure.shared.measurement_data_loader import RAW_MEASUREMENT_COLUMNS
-    from src.inline_domain.infrastructure.spc.spc_repository import build_z622_metadata_repository
+    from src.inline_domain.infrastructure.spc.repository import build_z622_metadata_repository
 
     directory.mkdir(parents=True, exist_ok=True)
     config = yaml.safe_load((ROOT / "config/global.yaml").read_text(encoding="utf-8"))
@@ -82,7 +82,7 @@ def install_captured_case(monkeypatch, directory: Path, source: Path, *, mode="n
     original = captured_facts(source)
     # Use the production reader, including enterprise workbook normalization.
     # No direct pandas Excel read may bypass the captured root/decryption policy.
-    from src.inline_domain.infrastructure.spc.spc_repository import _z622_monitoring
+    from src.inline_domain.infrastructure.spc.repository import _z622_monitoring
     monitoring = _z622_monitoring()
     pairs = monitoring.loc[monitoring.factory.eq("ARRAY"), ["step_id", "param_name"]]
     calls = []
@@ -136,9 +136,9 @@ def install_captured_case(monkeypatch, directory: Path, source: Path, *, mode="n
 def build_captured_report(monkeypatch, directory: Path, source: Path, *, mode="normal"):
     from src.shared_kernel.report_cutoff import ReportCutoffPolicy
     from src.inline_domain.application.spc.dtos import SpcQueryConfig
-    from src.inline_domain.application.spc.spc_service import SpcReportService
+    from src.inline_domain.application.spc.service import SpcReportService
     from src.inline_domain.infrastructure.shared.measurement_preparation import InlineMeasurementPreparationRepository
-    from src.inline_domain.infrastructure.spc.spc_repository import (
+    from src.inline_domain.infrastructure.spc.repository import (
         SpcRepository, build_z622_measurement_repository, build_z622_metadata_repository,
     )
     from src.shared_kernel.config import ConfigLoader

@@ -6,7 +6,7 @@ from src.inline_domain.application.spc.sheet_membership import (
     SpcSheetMembershipQuery,
     SpcSheetMembershipUnavailable,
 )
-from src.inline_domain.core.monitor.cpk_summary import CPK_THRESHOLD
+from src.inline_domain.core.monitor.current_cpk_detail import CPK_THRESHOLD
 
 
 class WeeklyMembers:

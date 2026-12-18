@@ -31,7 +31,7 @@ def add_memberships(frame: pd.DataFrame, periods: set[str], lots: dict) -> tuple
 
 
 def backfill(products: list[str], monday: date, weeks: int, *, apply: bool = False) -> list[dict]:
-    from yield_domain.application.yield_service import YieldAnalysisService as analysis
+    from src.yield_domain.application.yield_service import YieldAnalysisService as analysis
 
     if monday.weekday() != 0 or not 1 <= weeks <= 12:
         raise ValueError('Expected a Monday and 1 to 12 complete ISO weeks')

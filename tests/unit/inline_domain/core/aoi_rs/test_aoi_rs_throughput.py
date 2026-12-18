@@ -4,7 +4,7 @@ from datetime import date
 
 import pandas as pd
 
-from src.inline_domain.core.aoi_rs.aoi_rs_calculator import build_period_throughput_df
+from src.inline_domain.core.aoi_rs.calculator import build_period_throughput_df
 
 END_DATE = date(2026, 8, 10)
 

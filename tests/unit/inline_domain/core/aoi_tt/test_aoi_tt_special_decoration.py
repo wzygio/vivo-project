@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.inline_domain.core.aoi_tt.aoi_tt_decoration import apply_aoi_tt_decoration
+from src.inline_domain.core.aoi_tt.decoration import apply_aoi_tt_decoration
 
 
 WINDOW = ("2026-09-21", "2026-09-23")

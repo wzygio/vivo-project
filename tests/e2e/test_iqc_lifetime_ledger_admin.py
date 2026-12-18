@@ -8,7 +8,7 @@ from streamlit.testing.v1 import AppTest
 from api.inspection.producers_auxiliary import _produce_lifetime, _verify_saved
 from app.sections.shared.alert_results import read_alert_result
 from src.iqc_domain import composition
-from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
+from src.iqc_domain.application.lifetime.service import LifetimeReportService
 from src.iqc_domain.core.lifetime.alerts import LIFETIME_ALERT_COLUMNS, LifetimeLedgerInvalid
 from src.shared_kernel.infrastructure.alert_workbook import SnapshotChangedError
 from src.iqc_domain.infrastructure.lifetime.workbooks import LifetimeAlertWorkbook

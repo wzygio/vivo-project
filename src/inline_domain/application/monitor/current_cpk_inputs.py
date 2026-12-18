@@ -10,8 +10,8 @@ import pandas as pd
 
 from src.inline_domain.application.shared.decorated_data import resolve_product_resource_dir
 from src.inline_domain.application.spc.capability_decoration_service import prepare_capability_decoration
-from src.inline_domain.core.spc.spc_calculator import exclude_cpm_cpk_parameters
-from src.inline_domain.core.monitor.cpk_summary import CPK_DETAIL_COLUMNS, CPK_THRESHOLD, build_current_cpk_detail
+from src.inline_domain.core.spc.calculator import exclude_cpm_cpk_parameters
+from src.inline_domain.core.monitor.current_cpk_detail import CPK_DETAIL_COLUMNS, CPK_THRESHOLD, build_current_cpk_detail
 from src.shared_kernel.core.report_periods import current_period_windows
 from src.shared_kernel.config import ConfigLoader
 

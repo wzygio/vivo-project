@@ -17,8 +17,8 @@ import pandas as pd
 from src.inline_domain.application.shared.decorated_data import prepare_decorated_data
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE
-from src.inline_domain.core.spc.spc_calculator import build_period_capability_report, exclude_cpm_cpk_parameters
-from src.inline_domain.core.spc.spc_point_decoration import SPC_POINT_DECORATION_SIGNATURE
+from src.inline_domain.core.spc.calculator import build_period_capability_report, exclude_cpm_cpk_parameters
+from src.inline_domain.core.spc.point_decoration import SPC_POINT_DECORATION_SIGNATURE
 from src.inline_domain.infrastructure.shared.date_exclusion import apply_inline_date_exclusion
 from src.inline_domain.infrastructure.shared.main_process_history_repository import HISTORY_OUTPUT_COLUMNS
 from src.inline_domain.infrastructure.shared.measurement_preparation import InlineMeasurementPreparationRepository
@@ -153,7 +153,7 @@ class SnapshotCapabilitySource:
             except FileNotFoundError:
                 signatures.append((str(path.resolve()), "missing"))
         if product == "Z622":
-            from src.inline_domain.infrastructure.spc.spc_repository import spc_input_signature
+            from src.inline_domain.infrastructure.spc.repository import spc_input_signature
 
             signatures.append(spc_input_signature(root, product))
         return (
@@ -186,7 +186,7 @@ class SnapshotCapabilitySource:
                        for name in ("catalog", "specs"))):
             raise SnapshotCapabilityInputError("Capability metadata requires catalog and specs")
         if product == "Z622":
-            from src.inline_domain.infrastructure.spc.spc_repository import build_z622_metadata_repository
+            from src.inline_domain.infrastructure.spc.repository import build_z622_metadata_repository
 
             # A captured catalog may predate the current three-factory snapshot.
             # Its specifications are still the offline source; the catalog
@@ -238,7 +238,7 @@ class SnapshotCapabilitySource:
         with snapshot_process_lock(path):
             metadata = read_metadata(path, InlineMeasurementSnapshotRepository.SNAPSHOT_POLICY_VERSION, policy_file=True)
             if product == "Z622" and metadata is not None:
-                from src.inline_domain.infrastructure.spc.spc_repository import read_z622_snapshot_metadata
+                from src.inline_domain.infrastructure.spc.repository import read_z622_snapshot_metadata
 
                 if read_z622_snapshot_metadata(path) != metadata:
                     raise SnapshotCapabilityInputError("Z622 raw snapshot does not match the current sources")

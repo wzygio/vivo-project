@@ -30,7 +30,7 @@ def test_saved_alerts_remain_visible_when_producer_fails(
     from app.utils.app_setup import AppSetup
     from app.utils import step_labels
     from src.inline_domain import composition
-    from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+    from src.inline_domain.application.monitor.service import MonitorAnalysisService
     from src.inline_domain.application.shared import decision_signature
     from src.shared_kernel.infrastructure import db_handler
     import streamlit as st
@@ -84,10 +84,10 @@ def test_saved_alerts_remain_visible_when_producer_fails(
     monkeypatch.setattr(ReportCutoffPolicy, "boundary", lambda self, now=None: pd.Timestamp("2026-10-27 12:00"))
     monkeypatch.setattr(decision_signature, "get_scope_decision_signature", lambda *a: "test")
     monkeypatch.setattr(composition, f"build_{scope}_repository", lambda *a: object())
-    service_module = importlib.import_module(f"src.inline_domain.application.{scope}.{scope}_service")
+    service_module = importlib.import_module(f"src.inline_domain.application.{scope}.service")
     monkeypatch.setattr(getattr(service_module, service), method, staticmethod(fail))
     package = importlib.import_module(f"src.inline_domain.application.{scope}")
-    monkeypatch.setattr(package, f"{scope}_service", service_module)
+    monkeypatch.setattr(package, "service", service_module)
     for module_name, function in {
         "spc.spc_export": "render_spc_export",
         "aoi_rs.aoi_rs_export": "render_aoi_rs_export",

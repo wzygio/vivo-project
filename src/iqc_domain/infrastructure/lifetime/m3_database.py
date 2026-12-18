@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine, URL
 from sqlalchemy.engine import Engine
 
-from src.iqc_domain.application.lifetime.lifetime import LifetimeSourceUnavailable
+from src.iqc_domain.application.lifetime.service import LifetimeSourceUnavailable
 
 
 @lru_cache(maxsize=1)

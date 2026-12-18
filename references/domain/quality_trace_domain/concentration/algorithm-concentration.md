@@ -18,7 +18,7 @@
 
 按需求正文与绘图横轴采用周度能力。日度不计算 CPK、CPM。以最终点位的 `sheet_start_time` 归周。上游已在周内按 Sheet 和 site 选择最新量测。同一片不同周可分别出现。按 `main_eqp_type=CHAMBER` 且有明确 `main_process_unit_id` 的点位划分腔室，排除空值、UNKNOWN 和整机回退。腔室未知的点仍参与周度统计；同一载体若实际经过多个腔室，按各自点位分别计入各腔。
 
-对组内每个载体先求点位均值，再对载体均值等权求 μ。标准差 σ 服从 SPC 的 `period_sigma_source`，当前为组内全部选中点位的样本标准差，`sheet_mean` 则使用载体均值的样本标准差。均取 ddof=1。复用 [SPC 能力函数](../../../../src/inline_domain/core/spc/spc_calculator.py)和已有规格有效性判定。
+对组内每个载体先求点位均值，再对载体均值等权求 μ。标准差 σ 服从 SPC 的 `period_sigma_source`，当前为组内全部选中点位的样本标准差，`sheet_mean` 则使用载体均值的样本标准差。均取 ddof=1。复用 [SPC 能力函数](../../../../src/inline_domain/core/spc/calculator.py)和已有规格有效性判定。
 
 - CPK = min(USL − μ, μ − LSL) / (3σ)。
 - Cp = (USL − LSL) / (6σ)，Ca = |μ − (USL + LSL) / 2| / ((USL − LSL) / 2)，CPM = Cp / (1 + Ca)。

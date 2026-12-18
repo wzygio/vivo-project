@@ -8,8 +8,8 @@ from pptx import Presentation
 
 from app.sections.inline_domain.aoi_rs.aoi_rs_weekly_export import build_aoi_rs_weekly_ppt
 from app.sections.inline_domain.aoi_tt.aoi_tt_weekly_export import build_aoi_tt_weekly_ppt
-from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportViewModel
-from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportViewModel
+from src.inline_domain.application.aoi_rs.service import AoiRsReportViewModel
+from src.inline_domain.application.aoi_tt.service import AoiTtReportViewModel
 from src.shared_kernel.config import ConfigLoader
 from tests.unit.app.sections.shared.weekly_ppt_fixtures import template
 

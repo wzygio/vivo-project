@@ -1,4 +1,3 @@
-# src/vivo_project/services/pdf_service.py
 import os
 import logging
 import shutil

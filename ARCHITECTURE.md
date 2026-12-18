@@ -87,7 +87,7 @@ independent API notification job reads `config/domain/api/notification.yaml`.
 
 Yield also keeps common Panel-data loading, defect processing, batch statistics, anomaly/alert handling, modifier persistence and exports outside its three named business packages. The three submodules use these common inputs and report coordination; `repositories` is a data-access grouping rather than another business capability.
 
-The annual period board belongs to Yield `mwd_trend`: the application owns monthly Source/Store protocols, composition injects bounded database and maintained-workbook readers plus one atomic Excel history store, and pure core functions project weighted half-year/quarter/month rates. The Streamlit section filters public projections and exports one sheet per product; Code filters only detail rows. See [period history rules](references/domain/yield_domain/mwd_trend/rules-period-trend-history.md).
+Yield `mwd_trend` owns the annual period board. The application owns monthly Source/Store protocols. Composition injects bounded database and maintained-workbook readers plus an atomic Excel history store. Pure core functions project weighted half-year, quarter and month rates. The Streamlit section filters public projections and exports one sheet per product. Code filters apply only to detail rows. See [period history rules](references/domain/alert_domain/history/rules-period-trend-history.md).
 
 Inline limit alerts use [limit_alerts.py](src/inline_domain/core/shared/limit_alerts.py) and [limit_alert_query.py](src/inline_domain/application/monitor/limit_alert_query.py) to select released OOS and OOC rows. SPC/CTQ share Sheet calculations. AOI_TT and AOI_RS identify Sheet or Lot by `chart_kind` and `point_id`. The [TT alert points](src/inline_domain/core/aoi_tt/alert_points.py) use raw Total measurements and the By Lot mean per tested Sheet. The [ledger adapter](src/inline_domain/infrastructure/shared/alert_ledger_repository.py) accepts each module's keys. [AOI reconciliation](src/inline_domain/core/shared/aoi_ledger.py) preserves decisions on product detail rows and tracks which rows are current. [AOI refresh receipts](src/inline_domain/infrastructure/shared/aoi_refresh.py) keep inspection metadata beside each workbook. [Ledger names](src/inline_domain/core/shared/alert_ledger_names.py) map each scope to separate `<scope>_oos_decoration` and `<scope>_ooc_decoration` entries in [global.yaml](config/global.yaml). See [Inline alert and decoration rules](references/domain/inline_domain/shared/rules-inline-alert-decoration.md).
 
@@ -144,6 +144,26 @@ Data already uses lifecycle groups: Inline `aoi_rs`, `aoi_tt`, `ctq`, `spc`, `sh
 ### Responsibility Map
 
 The [Domain Submodule Architecture](#domain-submodule-architecture) owns the capability inventory and relationships. Select a capability there, then search its scoped paths above. `shared_kernel` supplies cross-domain configuration, time, health, cache/path/snapshot contracts, database connectivity and Excel/CSV helpers; domain-local shared work remains with its domain.
+
+## Source and Test Naming
+
+Choose the domain, layer and business submodule from the [inventory](#current-business-submodules) before naming a file. The package identifies the subject. The filename describes the role within that subject. This extends the local naming convention in [ADR-0021](docs/ADR/0021-indicator-domain-peer-submodules.md).
+
+| Responsibility inside a named submodule | Filename | Example |
+|---|---|---|
+| Main report or query orchestration | `service.py` | [SPC report](src/inline_domain/application/spc/service.py), [alert matrix](src/alert_domain/application/matrix/service.py) |
+| Primary data adapter | `repository.py` | [AOI RS](src/inline_domain/infrastructure/aoi_rs/repository.py) |
+| Pure calculations or a report projection | `calculator.py` or `report.py` | [SPC calculations](src/inline_domain/core/spc/calculator.py), [IQC lifetime report](src/iqc_domain/core/lifetime/report.py) |
+| Yield transformation pipeline | `processor.py` | [Sheet/Lot](src/yield_domain/core/sheet_lot/processor.py), [month/week/day trend](src/yield_domain/core/mwd_trend/processor.py) |
+| A separate use case, rule, or stored artifact | Name its specific responsibility | [IQC alert publication](src/iqc_domain/application/eva_materials/alert_publication.py), [SPC point decoration](src/inline_domain/core/spc/point_decoration.py), [daily matrix snapshot](src/alert_domain/infrastructure/matrix/snapshot.py) |
+
+- Use lower snake case for Python modules and packages, including acronyms such as `aoi_tt` and `iqc_domain`. Keep Python entry names such as `__init__.py`. In a business package, omit the repeated submodule or domain/submodule prefix. Keep distinct names for additional adapters, use cases and artifacts that share the package.
+- Keep subject names in flat layers and in shared or technical packages such as `shared`, `ports`, `adapters` and `repositories`. For example, [Yield report orchestration](src/yield_domain/application/yield_service.py) and [Yield alert calculation](src/yield_domain/application/alert_service.py) share a layer. Keep `composition.py` at its domain root.
+- Use descriptive PascalCase classes and verb-led snake_case functions. Preserve established public names such as `SpcReportService` and `build_current_cpk_detail`. Inline assembles [current CPK inputs](src/inline_domain/application/monitor/current_cpk_inputs.py) and calculates [current detail](src/inline_domain/core/monitor/current_cpk_detail.py). Alert owns the separate monitoring and summary workflows.
+- Use `from src.<domain>...` for absolute imports, including runtime import strings and test patch targets. Package-relative imports are valid within a package. A bare domain import can load a second copy of its classes and caches. Resolve local name collisions with explicit imports or aliases, for example `from src.inline_domain.application.spc import service as spc_service`.
+- Give new tests a searchable subject and behavior, for example `test_<subject>_<behavior>.py`. Keep existing scenario names and test locations when a source file moves. Update the callers, patch targets, source inspections and live documentation links in the same change. A Python rename leaves configuration keys, resource filenames, workbook columns and external data contracts intact.
+
+Run [the naming checks](tests/architecture/test_source_naming.py) with `python -m pytest -q tests/architecture/test_source_naming.py`. They check module spelling, redundant prefixes, report entry locations and runtime import roots. Review the choice of business responsibility and exercise consumers separately.
 
 ## Dependency Direction and Composition
 
@@ -209,7 +229,7 @@ On Windows, [the user-session API host](api/anomaly/anomaly_api_service.py) inje
 
 Reusable figure builders, chart options and figure styles belong in `app/charts/`. Domain and submodule adapters reuse shared builders there. Sections own report selection, render payload coordination and Streamlit display.
 
-The `api.inspection` command calls [matrix warmup](api/inspection/matrix_warmup.py) after production. The [publication use case](src/alert_domain/application/matrix/warmup.py) queries current published inputs, reconciles missing display decisions and atomically publishes the daily [JSON snapshot](src/alert_domain/infrastructure/matrix/alert_matrix_snapshot.py) under `output/cache/alert_matrix/`. The page checks the reference date, cutoff, TTL and each cell's source and revision before reuse. The former `tools/warm_alert_matrix.py` remains a compatibility entry. There is no independent warmup schedule.
+The `api.inspection` command calls [matrix warmup](api/inspection/matrix_warmup.py) after production. The [publication use case](src/alert_domain/application/matrix/warmup.py) queries current published inputs, reconciles missing display decisions and atomically publishes the daily [JSON snapshot](src/alert_domain/infrastructure/matrix/snapshot.py) under `output/cache/alert_matrix/`. The page checks the reference date, cutoff, TTL and each cell's source and revision before reuse. The former `tools/warm_alert_matrix.py` remains a compatibility entry. There is no independent warmup schedule.
 
 The independent `api.inspection` production job covers all dashboard indicators:
 Inline SPC/CTQ/AOI OOS/OOC, SPC CPK/CPM with Sheet membership, AOI TT/RS trends,
@@ -228,7 +248,7 @@ Configuration, maintained resources, runtime data, and output lifecycle are owne
 ## Task-Directed Code Lookup
 
 1. Select the domain and business submodule from the Domain Submodule Architecture. Start a cross-indicator task at the presentation aggregator, then trace each contributing domain.
-2. Select the layer: calculations/invariants in Core; use-case steps, health propagation, and cache contracts in Application; SQL/files/source snapshots in Infrastructure; dependency choices in Composition; interaction/rendering in `app/`.
+2. Select the layer and use the [naming guide](#source-and-test-naming) to locate the role. Look for calculations and invariants in Core, use cases and cache contracts in Application, SQL and file adapters in Infrastructure, dependency choices in Composition, and presentation in `app/`.
 3. When the project CodeGraph is available, use it first to find symbols, callers, call paths, and likely impact. Check for pending sync after recent edits and confirm key results in the current source. For broad edits, corroborate the graph with scoped ast-grep CLI matches when available. When the graph is unavailable or stale, list the scoped directory with `rg --files` and use `rg -n` to find definitions and references.
 4. Trace one use case through its entry point, consumer port, composition binding, and adapter; enter Core when the rule is relevant. Stop unrelated scanning once inputs, outputs, ownership, consumers, and applicable tests are identified.
 5. Consult relevant domain documents/ADRs when business semantics or established boundaries matter. Verify stale paths against actual code; no mirrored test directory does not mean no tests exist.

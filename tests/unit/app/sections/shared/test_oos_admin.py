@@ -29,7 +29,7 @@ from src.inline_domain.application.shared.decorated_features import (
     InMemoryFeaturesSource,
     fetch_decorated_features,
 )
-from src.inline_domain.application.spc.spc_service import SpcReportService
+from src.inline_domain.application.spc.service import SpcReportService
 from src.shared_kernel.config import ConfigLoader
 from tests.helpers.inline_resources import write_inline_resource_registry
 from src.inline_domain.infrastructure.shared import alert_decisions

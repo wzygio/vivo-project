@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from src.inline_domain.application.aoi_tt import aoi_tt_service
+from src.inline_domain.application.aoi_tt import service as aoi_tt_service
 from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
-from src.inline_domain.application.aoi_tt.aoi_tt_service import (
+from src.inline_domain.application.aoi_tt.service import (
     AoiTtReportBuildError,
     AoiTtReportService,
 )

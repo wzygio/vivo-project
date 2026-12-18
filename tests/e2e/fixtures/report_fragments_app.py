@@ -158,7 +158,7 @@ increment('fixture_page_runs')
 st.button('Fixture full page reload', key='fixture_full_reload')
 if mode == 'lifetime':
     from app.sections.iqc_domain.lifetime.lifetime_dashboard import render_lifetime_dashboard
-    from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
+    from src.iqc_domain.application.lifetime.service import LifetimeReportService
 
     from tests.e2e.fixtures.lifetime_forecast import fixture_alert_result
     render_lifetime_dashboard(LifetimeReportService(LifetimeSource()),

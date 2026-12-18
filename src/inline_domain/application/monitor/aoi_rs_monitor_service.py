@@ -9,7 +9,7 @@ from typing import Protocol
 import pandas as pd
 
 from src.inline_domain.core.monitor.aoi_rs_periods import build_monitor_period_axis
-from src.inline_domain.core.aoi_rs.aoi_rs_special_decoration import build_decorated_period_trend_df
+from src.inline_domain.core.aoi_rs.special_decoration import build_decorated_period_trend_df
 
 HISTORY_COLUMNS = [
     "prod_code", "factory", "step_id", "rs_code", "code_desc", "period_type",

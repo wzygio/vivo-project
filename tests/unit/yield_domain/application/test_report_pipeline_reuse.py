@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from yield_domain.application import yield_service as module
+from src.yield_domain.application import yield_service as module
 from src.shared_kernel.data_health import attach_data_health, make_data_health
 from src.yield_domain.application.alert_publication import generate_yield_alert_publications
 from src.yield_domain.application.report_cache import report_cache_scope

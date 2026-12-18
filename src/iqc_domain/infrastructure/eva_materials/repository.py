@@ -6,7 +6,7 @@ from datetime import date
 import pandas as pd
 from sqlalchemy import text
 
-from src.iqc_domain.application.eva_materials.evaporation import IqcSourceUnavailable, validate_dates
+from src.iqc_domain.application.eva_materials.service import IqcSourceUnavailable, validate_dates
 from src.iqc_domain.infrastructure.eva_materials.product_scope import (
     material_product_statement, project_material_scope,
 )

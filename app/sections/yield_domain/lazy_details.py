@@ -10,7 +10,7 @@ import streamlit as st
 
 from src.shared_kernel.config import ConfigLoader
 from src.yield_domain.application.report_cache import report_operation, YieldSourceGenerationChanged
-from yield_domain.application.yield_service import YieldAnalysisService
+from src.yield_domain.application.yield_service import YieldAnalysisService
 from app.sections.yield_domain.chart_data import prepare_lot_chart_index
 
 

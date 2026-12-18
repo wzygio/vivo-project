@@ -158,7 +158,7 @@ class InlineProductionSession:
 
     def __init__(self, manager: object, product: str, reference_date: date, *,
                  sheet_membership_weeks: int = 2, concentration=None):
-        from src.inline_domain.core.spc.spc_calculator import get_period_window_start
+        from src.inline_domain.core.spc.calculator import get_period_window_start
 
         self.manager, self.product, self.reference = manager, product, reference_date
         self.start = get_period_window_start(reference_date)
@@ -223,10 +223,10 @@ class InlineProductionSession:
 
     def produce(self, scope: str) -> dict:
         from src.inline_domain import composition as inline
-        from src.inline_domain.application.spc.spc_service import SpcReportService
-        from src.inline_domain.application.ctq.ctq_service import CtqReportService
-        from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportService
-        from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportService
+        from src.inline_domain.application.spc.service import SpcReportService
+        from src.inline_domain.application.ctq.service import CtqReportService
+        from src.inline_domain.application.aoi_tt.service import AoiTtReportService
+        from src.inline_domain.application.aoi_rs.service import AoiRsReportService
 
         self.phase = "REPORT"
         builders = {"spc": inline.build_spc_repository, "ctq": inline.build_ctq_repository,
@@ -389,7 +389,7 @@ class InlineProductionSession:
         from src.shared_kernel.config import ConfigLoader
         from src.inline_domain.infrastructure.shared.outlier_filter_rules import load_outlier_filter_rules
         from src.inline_domain.core.aoi_tt.stations import PARAM_CLASSIFICATION_SIGNATURE
-        from src.inline_domain.core.spc.spc_calculator import SPC_WEEKLY_POINT_POLICY
+        from src.inline_domain.core.spc.calculator import SPC_WEEKLY_POINT_POLICY
 
         path = ConfigLoader.get_domain_resource_path("inline_domain", "spc_outlier_filters")
         rules = load_outlier_filter_rules(path, ConfigLoader.get_project_root() / "output/decrypted_files")
@@ -430,7 +430,7 @@ class InlineProductionSession:
     def _finalize_membership_policy(self, report: object) -> None:
         """Republish current prepared points only for a proven physical-view shift."""
         from src.inline_domain import composition as inline
-        from src.inline_domain.application.spc.spc_service import _verified_membership_window
+        from src.inline_domain.application.spc.service import _verified_membership_window
         from src.inline_domain.application.spc.sheet_membership import publish_spc_sheet_memberships
 
         if self._spc_logical_policy is None:

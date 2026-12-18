@@ -19,7 +19,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from src.inline_domain.core.aoi_rs.aoi_rs_decoration import AOI_RS_OOS_KEY_COLUMNS
+from src.inline_domain.core.aoi_rs.decoration import AOI_RS_OOS_KEY_COLUMNS
 from src.inline_domain.core.aoi_tt.alert_points import TT_POINT_KEYS
 from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
 from src.inline_domain.application.shared.decorated_data import resolve_scope_decoration_path

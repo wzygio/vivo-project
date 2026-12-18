@@ -4,7 +4,7 @@ from __future__ import annotations
 import pandas as pd
 import plotly.graph_objects as go
 
-from src.inline_domain.core.monitor.cpk_summary import CPK_THRESHOLD
+from src.inline_domain.core.monitor.current_cpk_detail import CPK_THRESHOLD
 
 
 def build_cpk_ledger_figure(records: pd.DataFrame) -> go.Figure:

@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
-from src.inline_domain.infrastructure.monitor.monitor_repository import (
+from src.inline_domain.infrastructure.monitor.repository import (
     InlineMonitorRepository,
 )
 

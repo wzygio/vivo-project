@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from src.inline_domain.core.monitor.cpk_latest import released_capability_mask
-from src.alert_domain.application.capability.capability_history_rebuild import (
+from src.alert_domain.application.capability.history_rebuild import (
     closed_week_labels,
     compute_weekly_records,
 )

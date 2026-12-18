@@ -14,7 +14,7 @@ from src.shared_kernel.infrastructure.matrix_decisions import update_matrix_deci
 def render_matrix_decision_admin() -> None:
     if not is_admin_mode(st.query_params):
         return
-    from src.alert_domain.application.matrix.alert_matrix_service import MATRIX_ROWS
+    from src.alert_domain.application.matrix.service import MATRIX_ROWS
 
     with st.expander("预警中心 · 矩阵显示台账", expanded=False):
         if st.session_state.pop("matrix_decision_saved", False):

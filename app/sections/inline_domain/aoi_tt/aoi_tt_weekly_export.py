@@ -15,10 +15,10 @@ from src.shared_kernel.infrastructure.indicator_cache import (
 )
 from app.components.product_labels import get_product_label_formatter
 from app.sections.inline_domain.shared.constants import INLINE_FACTORY_OPTIONS
-from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportService, AoiTtReportViewModel
+from src.inline_domain.application.aoi_tt.service import AoiTtReportService, AoiTtReportViewModel
 from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
 from src.inline_domain.application.aoi_tt.weekly_report import ARRAY_TT_LAYERS, build_weekly_tt_tables
-from src.inline_domain.core.aoi_tt.aoi_tt_calculator import PARTICLE_SIZE_OPTIONS
+from src.inline_domain.core.aoi_tt.calculator import PARTICLE_SIZE_OPTIONS
 from src.inline_domain.application.shared.decision_signature import get_scope_decision_signature
 from src.inline_domain.composition import build_aoi_tt_repository
 from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range

@@ -12,7 +12,7 @@ project_root = Path(__file__).resolve().parent.parent.parent
 env_path = project_root / ".env"
 load_dotenv(dotenv_path=env_path)
 
-from shared_kernel.infrastructure.db_handler import DatabaseManager
+from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
 def test_spc_database_queries():
     """

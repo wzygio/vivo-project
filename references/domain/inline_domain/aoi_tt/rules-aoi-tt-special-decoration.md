@@ -33,7 +33,7 @@ aoi_tt:
 
 批均值按产品、厂别、站点、TT 名称和 Lot 分组计算，分母取 TT 测量明细中的去重 Sheet/Glass，包含零缺陷片。缺少有效 Lot ID 的单片仍可独立预警。两类对象使用同一产品、站点和 TT 名称的 USL/UCL，直接比较未取整的数值。
 
-- [OOS 超规](../../../../src/inline_domain/core/aoi_tt/aoi_tt_decoration.py)要求数值严格大于 USL。缺少 USL 时不生成 OOS。
+- [OOS 超规](../../../../src/inline_domain/core/aoi_tt/decoration.py)要求数值严格大于 USL。缺少 USL 时不生成 OOS。
 - [OOC 超控](../../../../src/inline_domain/core/shared/ooc_decoration.py)要求数值严格大于 UCL，并排除同一对象已超 USL 的情况。缺少 USL 时只比较 UCL，缺少 UCL 时不生成 OOC。
 
 例如，同批两片的 TT 数量为 4 和 6，USL 为 5，UCL 为 3。两片分别进入 OOC 和 OOS。该批均值恰好为 5，进入 Lot OOC。单片超规不会自动使整批超规。
@@ -42,7 +42,7 @@ aoi_tt:
 
 [全局资源配置](../../../../config/global.yaml)中的 `aoi_tt_oos_decoration` 和 `aoi_tt_ooc_decoration` 分别指向 `aoi_tt_oos_decoration.xlsx` 和 `aoi_tt_ooc_decoration.xlsx`。每本工作簿内 Sheet 与 Lot 共用产品明细页，直接在对应行维护 `flag`。业务键为 `prod_code + step_id + tt_name + chart_kind + point_id`。
 
-旧表缺少 `chart_kind` 和 `point_id` 时，按 `sheet_id` 还原 Sheet 身份。即使记录附带所属批次，也不生成 Lot 决策。下次刷新从原始测量计算批次点，沿用旧单片决定。仅首次建键时初始化，当前默认 `True`。重算和重新命中均保留行内决定。暂未命中的键保留在明细页，退出当期预警。详见 [AOI 明细页与行内决定](../shared/rules-inline-alert-decoration.md#aoi-明细页与行内决定)。
+旧表缺少 `chart_kind` 和 `point_id` 时，按 `sheet_id` 还原 Sheet 身份。即使记录附带所属批次，也不生成 Lot 决策。下次刷新从原始测量计算批次点，沿用旧单片决定。仅首次建键时初始化，当前默认 `True`。重算和重新命中均保留行内决定。暂未命中的键保留在明细页，退出当期预警。详见 [AOI 明细页与行内决定](../shared/rules-inline-alert-decoration.md#inline-明细页与行内决定)。
 
 Lot 的 `False` 允许发布该批记录，`True` 和 `Delete` 均不发布。三者都不改变批内单片的数值或决定。单片 OOS 的修饰见下节。TT 沿用自己的检测片分母和 UCL 修饰规则，未引入 [AOI_RS 的 Lot 归零](../aoi_rs/rules-aoi-rs-special-decoration.md)。
 
@@ -60,7 +60,7 @@ Lot 的 `False` 允许发布该批记录，`True` 和 `Delete` 均不发布。�
 
 ## 4. 调用与缓存
 
-纯 Core 入口为 `aoi_tt_decoration.apply_aoi_tt_decoration()`，专用数值规则位于 `aoi_tt_special_decoration.py`，无数据库或配置读取。`prepare_aoi_tt_decoration()` 负责决策编排，`AoiTtReportService.get_aoi_tt_report_data()` 读取独立配置并传入缓存函数。
+纯 Core 入口为 `aoi_tt.decoration.apply_aoi_tt_decoration()`，专用数值规则位于 `aoi_tt/special_decoration.py`，无数据库或配置读取。`prepare_aoi_tt_decoration()` 负责决策编排，`AoiTtReportService.get_aoi_tt_report_data()` 读取独立配置并传入缓存函数。
 
 报表缓存键包含预警口径版本 `TT_ALERT_POLICY_VERSION`、修饰规则版本、生效厂别、解析后的日期元组和比例元组。配置变更或 `today` 跨天后无需等待 TTL 重建。缓存只存原生 DataFrame payload，ViewModel 在缓存外构建。页面继续通过现有应用服务入口加载，不在页面重复执行修饰或暴露内部配置。
 

@@ -1,7 +1,7 @@
 from app.components.page_header import extract_cached_funcs
 from src.equipment_domain.application.parts_service import PartsReportService
-from src.inline_domain.application.ctq.ctq_service import CtqReportService
-from src.inline_domain.application.spc.spc_service import SpcReportService
+from src.inline_domain.application.ctq.service import CtqReportService
+from src.inline_domain.application.spc.service import SpcReportService
 
 
 def test_report_services_expose_reload_safe_payload_caches_to_page_refresh() -> None:

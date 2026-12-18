@@ -8,7 +8,7 @@ import pytest
 def yield_runtime(monkeypatch, tmp_path):
     from api.inspection.yield_publication import publish_product
     from src.shared_kernel.config import ConfigLoader
-    from yield_domain.application.yield_service import YieldAnalysisService
+    from src.yield_domain.application.yield_service import YieldAnalysisService
     from src.shared_kernel.infrastructure import db_handler
     from src.yield_domain import composition
     from src.yield_domain.application import alert_publication

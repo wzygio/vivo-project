@@ -43,9 +43,9 @@
 ## 实现与验证路由
 
 - 业务规则与运维入口：[CPK/CPM 周度汇总规则](../../references/domain/alert_domain/capability/rules-cpk-summary-workbook.md)。
-- 纯历史维护：[`capability_trend.py`](../../src/alert_domain/core/capability/capability_trend.py)。
+- 纯历史维护：[`capability/trend.py`](../../src/alert_domain/core/capability/trend.py)。
 - 离线分母：[`capability_snapshot_source.py`](../../src/inline_domain/infrastructure/monitor/capability_snapshot_source.py)；显式元数据捕获：[`refresh_capability_metadata.py`](../../tools/refresh_capability_metadata.py)。
-- 独立存储：[`capability_summary_store.py`](../../src/alert_domain/infrastructure/capability/capability_summary_store.py)；页面查询编排：[`cpk_workbook_service.py`](../../src/alert_domain/application/capability/cpk_workbook_service.py)。
+- 独立存储：[`capability/summary_store.py`](../../src/alert_domain/infrastructure/capability/summary_store.py)；页面查询编排：[`cpk_workbook_service.py`](../../src/alert_domain/application/capability/cpk_workbook_service.py)。
 - 批量维护：[`rebuild_capability_summaries.py`](../../tools/rebuild_capability_summaries.py)。
 - 页面与图表：[历史预警看板](../../app/pages/历史预警看板.py)、[`capability_trend_chart.py`](../../app/charts/alert_domain/capability_trend_chart.py)。
 - 隔离浏览器验收：[`capability_trends_browser.py`](../../tests/e2e/capability_trends_browser.py)；执行证据位于 `output/test-results/capability-trends/`。

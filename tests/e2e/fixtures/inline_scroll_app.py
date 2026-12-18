@@ -74,7 +74,7 @@ elif kind == "aoi_rs":
     from app.sections.inline_domain.aoi_rs.aoi_rs_dashboard import (
         render_aoi_rs_indicator_sections, render_aoi_rs_oos_alert_indicator_sections,
     )
-    from src.inline_domain.core.aoi_rs.aoi_rs_calculator import build_lot_point_df, build_sheet_point_df
+    from src.inline_domain.core.aoi_rs.calculator import build_lot_point_df, build_sheet_point_df
     points = aoi_points("rs_code", "code_qty")
     throughput = points[["factory", "step_id", "sheet_id", "lot_id", "start_time"]].drop_duplicates()
     indicators = points[["factory", "step_id", "rs_code"]].drop_duplicates()

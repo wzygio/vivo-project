@@ -23,7 +23,7 @@ import pandas as pd
 from unittest.mock import patch
 from src.shared_kernel.config import ConfigLoader
 from tests.unit.test_iqc_lifetime import MemorySource, source_frame
-from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
+from src.iqc_domain.application.lifetime.service import LifetimeReportService
 from app.sections.iqc_domain.lifetime.lifetime_dashboard import render_lifetime_dashboard
 class Source(MemorySource):
     def read_report(self):
@@ -278,7 +278,7 @@ import pandas as pd
 from unittest.mock import patch
 from tests.unit.test_iqc_lifetime import source_frame
 from src.iqc_domain import composition
-from src.iqc_domain.infrastructure.lifetime.lifetime_repository import LifetimeRepository
+from src.iqc_domain.infrastructure.lifetime.repository import LifetimeRepository
 from src.shared_kernel.config import ConfigLoader
 from app.sections.iqc_domain.lifetime.lifetime_dashboard import render_lifetime_dashboard
 raw = source_frame()

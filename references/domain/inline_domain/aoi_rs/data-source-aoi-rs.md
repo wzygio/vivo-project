@@ -16,7 +16,7 @@ AOI_RS 报表与 SPC 监控报表同构，差异在于：
 | 规格线 | `dwd_imp_dv_param_spec` | `mdw.dwd_imp_rs_code_xishu_fo_tzsbjx` |
 | 时间范围 | 页面给定（上月1日~当前） | 固定：上一自然月 1 日 ~ 当前日期（含当天），无时间筛选框 |
 | 筛选框 | 厂别、站点、参数名 | 厂别、站点、Code 名称（rs_code + code_desc） |
-| 月周天切分 | `build_available_period_axis`（跳过空值向前补全，最近 2 月/3 周/7 天，`src/inline_domain/core/spc/spc_calculator.py:142-197`） | 复用同一逻辑 |
+| 月周天切分 | `build_available_period_axis`（跳过空值向前补全，最近 2 月/3 周/7 天，`src/inline_domain/core/spc/calculator.py::build_available_period_axis`） | 复用同一逻辑 |
 
 图表清单：
 1. By 月周天趋势图（两月、三周、七天，跳过空值向前补全）：分母=该 period 过货 sheet/glass 数（distinct），分子=平均每 sheet/glass 的 RS 个数（按 RS Code 分线），叠加规格线（type_flag=`MWD_RATIO`）。

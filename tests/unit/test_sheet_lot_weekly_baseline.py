@@ -1,9 +1,9 @@
 import pandas as pd
 
-from yield_domain.core.sheet_lot.overrides import (
+from src.yield_domain.core.sheet_lot.overrides import (
     _calculate_lot_override_rate_heuristic,
 )
-from yield_domain.core.sheet_lot.simulation import _simulate_concentration
+from src.yield_domain.core.sheet_lot.simulation import _simulate_concentration
 
 
 def _lot_raw_results() -> dict:

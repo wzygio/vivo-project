@@ -36,7 +36,7 @@ from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.inline_domain.application.spc.ports import SpcDataPort
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.core.shared.date_exclusion import InlineDateExclusion
-from src.inline_domain.core.spc.spc_point_decoration import SpcPointDecorationPolicy
+from src.inline_domain.core.spc.point_decoration import SpcPointDecorationPolicy
 
 logger = logging.getLogger(__name__)
 

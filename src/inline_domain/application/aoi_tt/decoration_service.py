@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.inline_domain.core.aoi_tt.aoi_tt_decoration import (
+from src.inline_domain.core.aoi_tt.decoration import (
     AOI_TT_OOS_DECORATION_FILE_NAME,
     AOI_TT_OOS_KEY_COLUMNS,
     apply_aoi_tt_decoration,
@@ -25,7 +25,7 @@ from src.inline_domain.application.shared.decoration_defaults import (
     persist_alert_ledger_outcome,
 )
 from src.inline_domain.application.shared.decoration_ports import AlertLedgerPort
-from src.inline_domain.core.aoi_tt.aoi_tt_special_decoration import DEFAULT_SHEET_SPEC_RATIOS
+from src.inline_domain.core.aoi_tt.special_decoration import DEFAULT_SHEET_SPEC_RATIOS
 from src.inline_domain.core.shared.decoration_window import DecorationWindow
 from src.shared_kernel.config import ConfigLoader
 

@@ -27,9 +27,9 @@
 │  file_manager_service.py (文件管理)               │
 ├─────────────────────────────────────────────────┤
 │               Core Domain Layer                   │
-│  sheet_lot_processor.py  (Lot→Sheet 不良率散布)    │
-│  mapping_processor.py    (Mapping 集中性分析)      │
-│  mwd_trend_processor.py  (目标日度与月/周聚合)     │
+│  sheet_lot/processor.py  (Lot→Sheet 不良率散布)    │
+│  mapping/processor.py    (Mapping 集中性分析)      │
+│  mwd_trend/processor.py  (目标日度与月/周聚合)     │
 │  batch_statistics.py     (批次统计)                │
 │  abnormal_detector.py    (异常检测)               │
 │  defect_modifier.py      (缺陷倍数修饰)            │
@@ -80,7 +80,7 @@
 
 ## 4. 核心领域层 (Core Domain)
 
-### 4.1 [`sheet_lot_processor.py`](../../../../src/yield_domain/core/sheet_lot/sheet_lot_processor.py) — Sheet/Lot 不良率
+### 4.1 [`sheet_lot/processor.py`](../../../../src/yield_domain/core/sheet_lot/processor.py) — Sheet/Lot 不良率
 
 **核心算法**：泊松散布 + 多项式分配 + 软熔断
 
@@ -96,7 +96,7 @@
 - 输出：Lot 级 / Sheet 级不良率
 - **红线**：禁止静态重构 `_simulate_concentration` 和 `_distribute_sheet_from_lot`
 
-### 4.2 [`mapping_processor.py`](../../../../src/yield_domain/core/mapping/mapping_processor.py) — Mapping 集中性
+### 4.2 [`mapping/processor.py`](../../../../src/yield_domain/core/mapping/processor.py) — Mapping 集中性
 
 **核心算法**：级联衰减 + 热点修饰脚本
 
@@ -107,7 +107,7 @@
 - 输出：Mapping 热力图数据
 - **红线**：禁止静态重构级联衰减逻辑
 
-### 4.3 [`mwd_trend_processor.py`](../../../../src/yield_domain/core/mwd_trend/mwd_trend_processor.py) — MWD 趋势
+### 4.3 [`mwd_trend/processor.py`](../../../../src/yield_domain/core/mwd_trend/processor.py) — MWD 趋势
 
 **核心算法**：指定月度目标驱动日度整数生成，再聚合月／ISO 周
 
@@ -183,9 +183,9 @@ PanelRepository  (原始 Parquet 快照 / L1)
     ▼
 yield_service.py  (L2: @st.cache_data)
     │
-    ├──→ sheet_lot_processor.py  (不良率散布)
-    ├──→ mapping_processor.py    (集中性分析)
-    ├──→ mwd_trend_processor.py  (趋势聚合)
+    ├──→ sheet_lot/processor.py  (不良率散布)
+    ├──→ mapping/processor.py    (集中性分析)
+    ├──→ mwd_trend/processor.py  (趋势聚合)
     └──→ ... (其他核心模块)
     │
     ▼
@@ -194,4 +194,4 @@ Streamlit Pages  (可视化呈现)
 
 ---
 
-> **相关文件**: [`ARCHITECTURE.md`](../../../../ARCHITECTURE.md) · [`overview-inline.md`](../../inline_domain/shared/overview-inline.md) · [`overview-shared-kernel.md`](../../../design/shared_kernel/shared/overview-shared-kernel.md)
+> **相关文件**: [`ARCHITECTURE.md`](../../../../ARCHITECTURE.md) · [`overview-inline.md`](../../inline_domain/shared/overview-inline.md) · [`overview-shared-kernel.md`](../../../design/shared_kernel/overview-shared-kernel.md)

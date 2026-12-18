@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.inline_domain.application.ctq import ctq_service
+from src.inline_domain.application.ctq import service as ctq_service
 from src.inline_domain.application.shared import decorated_data
-from src.inline_domain.application.ctq.ctq_service import CtqReportService
+from src.inline_domain.application.ctq.service import CtqReportService
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from tests.helpers.inline_resources import write_inline_resource_registry
 

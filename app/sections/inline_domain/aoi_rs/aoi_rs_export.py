@@ -26,7 +26,7 @@ from src.shared_kernel.infrastructure.indicator_cache import (
 )
 from app.sections.inline_domain.shared.constants import INLINE_FACTORY_OPTIONS
 from app.utils.step_labels import format_step_label, get_cached_step_description_map
-from src.inline_domain.application.aoi_rs.aoi_rs_service import (
+from src.inline_domain.application.aoi_rs.service import (
     AoiRsReportService,
     AoiRsReportViewModel,
 )

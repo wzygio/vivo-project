@@ -51,7 +51,7 @@ import pandas as pd
 from src.yield_domain.application.alert_results import YieldAlertResults
 from src.yield_domain.infrastructure.alert_result_workbooks import YieldAlertWorkbookStore
 from tests.helpers.alert_matrix_replay import ReplayMatrixContext
-from src.alert_domain.application.matrix.alert_matrix_service import MATRIX_ROW_MAP
+from src.alert_domain.application.matrix.service import MATRIX_ROW_MAP
 def fail(*args, **kwargs): raise AssertionError("SQL must not run")
 pd.read_sql=fail
 root=Path(sys.argv[1])
@@ -68,8 +68,8 @@ print(json.dumps([MATRIX_ROW_MAP[key].evaluator(product,ctx)["state"]
 
 def test_warmup_publishes_file_only_yield_statuses(tmp_path, monkeypatch):
     from app.sections.alert_domain.matrix import alert_matrix_cache as cache
-    from src.alert_domain.application.matrix import alert_matrix_service as matrix
-    from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import DailyMatrixSnapshot
+    from src.alert_domain.application.matrix import service as matrix
+    from src.alert_domain.infrastructure.matrix.snapshot import DailyMatrixSnapshot
     from src.yield_domain import composition
     from tools.warm_alert_matrix import main
     service = YieldAlertResults(YieldAlertWorkbookStore({"lot":tmp_path/"lots.xlsx", "trend":tmp_path/"trends.xlsx"}),

@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from app.sections.alert_domain.matrix import alert_matrix_cache as cache
-from src.alert_domain.application.matrix import alert_matrix_service as matrix
+from src.alert_domain.application.matrix import service as matrix
 from src.shared_kernel.config import ConfigLoader
 
 

@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.inline_domain.core.aoi_rs.aoi_rs_decoration import (
+from src.inline_domain.core.aoi_rs.decoration import (
     AOI_RS_OOS_DECORATION_FILE_NAME,
     AOI_RS_OOS_KEY_COLUMNS,
     build_aoi_rs_oos_detail,
 )
-from src.inline_domain.core.aoi_rs.aoi_rs_special_decoration import (
+from src.inline_domain.core.aoi_rs.special_decoration import (
     apply_factory_scoped_decoration,
     build_decorated_period_trend_df,
 )

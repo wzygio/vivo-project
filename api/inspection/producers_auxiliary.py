@@ -194,7 +194,7 @@ def _produce_parts(products: tuple[str, ...], reference: date) -> int:
 
 
 def _produce_iqc(products: tuple[str, ...], reference: date) -> int:
-    from src.iqc_domain.application.eva_materials.alerts import publish_evaporation_alerts
+    from src.iqc_domain.application.eva_materials.alert_publication import publish_evaporation_alerts
     from src.iqc_domain.composition import build_evaporation_alert_store, build_evaporation_service
     start, end = _week(reference)
     report = build_evaporation_service(enabled_products=products).get_report(start, end, products)
@@ -203,7 +203,7 @@ def _produce_iqc(products: tuple[str, ...], reference: date) -> int:
 
 
 def _produce_lifetime(products: tuple[str, ...], reference: date) -> int:
-    from src.iqc_domain.application.lifetime.alerts import publish_lifetime_alerts
+    from src.iqc_domain.application.lifetime.alert_publication import publish_lifetime_alerts
     from src.iqc_domain.composition import build_lifetime_alert_store, build_lifetime_service, load_lifetime_specs
 
     specs = load_lifetime_specs()

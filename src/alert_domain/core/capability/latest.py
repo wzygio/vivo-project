@@ -6,7 +6,7 @@ from collections.abc import Iterable
 
 import pandas as pd
 
-from src.alert_domain.core.capability.capability_trend import week_owner_month
+from src.alert_domain.core.capability.trend import week_owner_month
 from src.alert_domain.core.capability.cpk_summary import capability_summary_columns
 from src.shared_kernel.core.capability_facts import CPK_KEY_COLUMNS
 from src.shared_kernel.core.report_periods import PeriodExclusion, exclude_period_records, period_windows

@@ -10,13 +10,13 @@ from app.components.product_labels import get_product_label_formatter
 from app.charts.iqc_domain.evaporation import (
     build_evaporation_figure, prepare_evaporation_points,
 )
-from src.iqc_domain.application.eva_materials.evaporation import EvaporationReportService
-from src.iqc_domain.application.eva_materials.alerts import (
+from src.iqc_domain.application.eva_materials.service import EvaporationReportService
+from src.iqc_domain.application.eva_materials.alert_publication import (
     EvaporationAlertStore, publish_evaporation_alerts,
 )
 from src.iqc_domain.composition import build_evaporation_service, build_evaporation_alert_store
 from src.iqc_domain.core.eva_materials.alerts import previous_week_window
-from src.iqc_domain.core.eva_materials.evaporation import (
+from src.iqc_domain.core.eva_materials.report import (
     DECORATION_RULE_VERSION, PRODUCT_SCOPE_RULE_VERSION, REPORT_COLUMNS, RESULT_RULE_VERSION,
 )
 from src.shared_kernel.config import ConfigLoader

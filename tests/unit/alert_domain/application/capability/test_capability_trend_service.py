@@ -4,8 +4,8 @@ import pandas as pd
 import pytest
 
 from src.alert_domain.application.capability.cpk_workbook_service import CpkWorkbookMonitorService
-from src.alert_domain.core.capability.capability_trend import normalize_capability_history
-from src.alert_domain.infrastructure.capability.capability_summary_store import CapabilitySummaryStore
+from src.alert_domain.core.capability.trend import normalize_capability_history
+from src.alert_domain.infrastructure.capability.summary_store import CapabilitySummaryStore
 
 
 class WeeklySource:

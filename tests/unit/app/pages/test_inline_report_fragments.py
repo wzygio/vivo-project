@@ -16,12 +16,12 @@ def install_inline_page_fakes(scope, monkeypatch):
     from app.utils import step_labels
     from app.utils.app_setup import AppSetup
     from src.inline_domain import composition
-    from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+    from src.inline_domain.application.monitor.service import MonitorAnalysisService
     from src.inline_domain.application.shared import decision_signature
     from src.shared_kernel.infrastructure import db_handler
 
     dashboard = importlib.import_module(f"app.sections.inline_domain.{scope}.{scope}_dashboard")
-    services = importlib.import_module(f"src.inline_domain.application.{scope}.{scope}_service")
+    services = importlib.import_module(f"src.inline_domain.application.{scope}.service")
     service = getattr(services, {"ctq": "CtqReportService", "aoi_rs": "AoiRsReportService", "aoi_tt": "AoiTtReportService"}[scope])
     column = {"ctq": "param_name", "aoi_rs": "rs_code", "aoi_tt": "tt_name"}[scope]
     frame = pd.DataFrame([

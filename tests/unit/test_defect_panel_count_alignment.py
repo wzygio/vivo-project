@@ -4,9 +4,9 @@ import pandas as pd
 import pytest
 
 from src.shared_kernel.config_model import AppConfig
-from yield_domain.core.mwd_trend import mwd_trend_processor as trend_module
-from yield_domain.core.mwd_trend.mwd_trend_processor import MWDTrendProcessor
-from yield_domain.core.mwd_trend.modifier_table import (
+from src.yield_domain.core.mwd_trend import processor as trend_module
+from src.yield_domain.core.mwd_trend.processor import MWDTrendProcessor
+from src.yield_domain.core.mwd_trend.modifier_table import (
     COL_DEFECT,
     COL_MONTH,
     COL_RAW_LOSS,

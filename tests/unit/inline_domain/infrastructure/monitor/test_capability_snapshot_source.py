@@ -121,7 +121,7 @@ def test_missing_metadata_does_not_become_an_authoritative_zero(tmp_path, polici
 
 
 def test_z622_validates_source_and_uses_current_catalog_with_captured_specs(tmp_path, policies, monkeypatch):
-    from src.inline_domain.infrastructure.spc import spc_repository
+    from src.inline_domain.infrastructure.spc import repository as spc_repository
 
     facts, metadata = _frames()
     facts["prod_code"] = "Z622"

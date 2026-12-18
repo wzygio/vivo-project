@@ -49,7 +49,7 @@ def test_shared_measurements_cut_both_read_and_refresh_but_keep_raw_snapshot(tmp
 def test_rs_snapshot_keeps_afternoon_for_tomorrow(tmp_path, report_clock):
     from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
     from src.inline_domain.infrastructure.aoi_rs.data_loader import RS_DETAIL_COLUMNS
-    from src.inline_domain.infrastructure.aoi_rs.snapshot_repository import AoiRsSnapshotRepository
+    from src.inline_domain.infrastructure.aoi_rs.repository import AoiRsSnapshotRepository
 
     source = pd.DataFrame({"start_time": source_times(), "code_qty": [1, 2, 3]}).reindex(columns=RS_DETAIL_COLUMNS)
     repo = AoiRsSnapshotRepository(tmp_path, object(), details_loader=lambda *args: source.copy())

@@ -137,7 +137,7 @@ class PeriodTrendDatabaseSource:
         catalog = self.catalog.loc[self.catalog.defect_group.isin(params['groups'])]
         counts = catalog.merge(counts, on=['defect_group', 'defect_desc'], how='left')
         counts['defect_panel_count'] = pd.to_numeric(counts.defect_panel_count, errors='raise').fillna(0)
-        from src.yield_domain.core.mwd_trend.mwd_trend_processor import MWDTrendProcessor
+        from src.yield_domain.core.mwd_trend.processor import MWDTrendProcessor
         return MWDTrendProcessor.create_period_monthly_rates(counts, total, month,
             ConfigLoader.load_config(product).processing.get('defect_multipliers'))
 

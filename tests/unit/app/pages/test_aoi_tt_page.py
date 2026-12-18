@@ -16,9 +16,9 @@ from app.sections.inline_domain.aoi_tt import aoi_tt_export
 from app.sections.inline_domain.aoi_tt import aoi_tt_weekly_export
 from app.sections.inline_domain.aoi_tt import trend_alerts as trend_alert_section
 from app.utils.app_setup import AppSetup
-from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportService
+from src.inline_domain.application.aoi_tt.service import AoiTtReportService
 from src.inline_domain.application.shared import decision_signature
-from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+from src.inline_domain.application.monitor.service import MonitorAnalysisService
 from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
 from src.shared_kernel.infrastructure import db_handler
 

@@ -11,7 +11,7 @@ from app.sections.inline_domain.spc.spc_dashboard import (
 from src.inline_domain.application.spc.capability_decoration_service import prepare_capability_decoration
 from src.inline_domain.core.monitor.cpk_latest import normalize_latest_cpk
 from src.inline_domain.core.spc.cpk_decoration import build_capability_anomaly_detail
-from src.inline_domain.core.spc.spc_calculator import build_period_capability_report
+from src.inline_domain.core.spc.calculator import build_period_capability_report
 from src.inline_domain.infrastructure.monitor.cpk_latest_excel_store import CpkLatestExcelStore
 from src.inline_domain.infrastructure.monitor.cpm_latest_excel_store import CpmLatestExcelStore
 from src.shared_kernel.config import ConfigLoader

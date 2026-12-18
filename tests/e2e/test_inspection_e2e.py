@@ -147,7 +147,7 @@ def acquired_publications(capability_files, tmp_path, monkeypatch):
                 pd.DataFrame(columns=PARTS_PUBLIC_COLUMNS), as_of_date=str(NOW.date()), last_update=NOW.isoformat())
             row_key = 'parts_oos'
         elif module == 'iqc_evaporation':
-            from src.iqc_domain.core.eva_materials.evaporation import REPORT_COLUMNS
+            from src.iqc_domain.core.eva_materials.report import REPORT_COLUMNS
             from datetime import timedelta
             monday = NOW.date() - timedelta(days=NOW.weekday())
             iqc.EvaporationAlertWorkbook(files.paths[('iqc_domain', 'evaporation_alerts')]).save(
@@ -158,7 +158,7 @@ def acquired_publications(capability_files, tmp_path, monkeypatch):
             from api.inspection.producers_auxiliary import _produce_lifetime
             from src.iqc_domain import composition
             from src.quality_trace_domain import composition as trace_composition
-            from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
+            from src.iqc_domain.application.lifetime.service import LifetimeReportService
             from tests.unit.test_iqc_lifetime import MemorySource, source_frame
 
             sample = source_frame().iloc[[0]].assign(product_group='P1', bu='W', lumi_decay=1.)

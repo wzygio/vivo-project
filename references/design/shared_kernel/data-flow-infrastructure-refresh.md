@@ -231,7 +231,7 @@ Inline 的成组临时文件发布机制。
 
 实现：[共享测量仓储](../../../src/inline_domain/infrastructure/shared/measurement_snapshot_repository.py)、
 [增量与发布公共逻辑](../../../src/inline_domain/infrastructure/shared/rolling_snapshot.py)、
-[AOI_RS 仓储](../../../src/inline_domain/infrastructure/aoi_rs/snapshot_repository.py)。
+[AOI_RS 仓储](../../../src/inline_domain/infrastructure/aoi_rs/repository.py)。
 
 原始快照从请求结束日第三个前序自然月的月初开始。此原始宽窗口独立于日期前推；
 仓储读出后才平移、截断，再由相应报表链路筛选显示窗口。SPC、CTQ、AOI_TT 和

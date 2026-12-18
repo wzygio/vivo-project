@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from yield_domain.core.mapping.mapping_processor import prepare_mapping_data
+from src.yield_domain.core.mapping.processor import prepare_mapping_data
 
 
 def _panel_rows(batch_no: str, code: str | None, count: int, start: int = 0):

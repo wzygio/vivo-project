@@ -1,4 +1,3 @@
-# src/vivo_project/core/sheet_lot/capping.py
 import logging
 from typing import Any, Dict, Optional
 

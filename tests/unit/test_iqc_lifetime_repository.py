@@ -5,8 +5,8 @@ from contextlib import nullcontext
 import pandas as pd
 import pytest
 
-from src.iqc_domain.application.lifetime.lifetime import LifetimeSourceUnavailable
-from src.iqc_domain.infrastructure.lifetime.lifetime_repository import LifetimeRepository
+from src.iqc_domain.application.lifetime.service import LifetimeSourceUnavailable
+from src.iqc_domain.infrastructure.lifetime.repository import LifetimeRepository
 
 
 @pytest.mark.parametrize('product', [None, '', ' \t ', 'DISABLED'])
@@ -129,7 +129,7 @@ def test_m3_engine_only_uses_m3_configuration(monkeypatch):
 
 def test_cache_contains_only_public_frame_and_failure_does_not_poison_retry(monkeypatch):
     from app.sections.iqc_domain.lifetime import lifetime_dashboard as dashboard
-    from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
+    from src.iqc_domain.application.lifetime.service import LifetimeReportService
     from tests.unit.test_iqc_lifetime import MemorySource, source_frame
     calls = []
 
@@ -161,7 +161,7 @@ def test_cache_fill_survives_service_module_reload(monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
 
-    import src.iqc_domain.application.lifetime.lifetime as application
+    import src.iqc_domain.application.lifetime.service as application
     from app.sections.iqc_domain.lifetime import lifetime_dashboard as dashboard
     from tests.unit.test_iqc_lifetime import MemorySource, source_frame
 
@@ -195,7 +195,7 @@ def test_cache_fill_survives_service_module_reload(monkeypatch):
 
 def test_public_cache_changes_with_enabled_product_scope(monkeypatch):
     from app.sections.iqc_domain.lifetime import lifetime_dashboard as dashboard
-    from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
+    from src.iqc_domain.application.lifetime.service import LifetimeReportService
     from tests.unit.test_iqc_lifetime import MemorySource, source_frame
 
     raw = source_frame()
@@ -223,7 +223,7 @@ def test_public_cache_changes_with_enabled_product_scope(monkeypatch):
 
 def test_public_cache_uses_inspection_numbering_revision(monkeypatch, tmp_path):
     from app.sections.iqc_domain.lifetime import lifetime_dashboard as dashboard
-    from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
+    from src.iqc_domain.application.lifetime.service import LifetimeReportService
     from src.iqc_domain.infrastructure.lifetime.workbooks import LifetimeAlertWorkbook
     from tests.unit.test_iqc_lifetime import MemorySource, source_frame
 

@@ -5,7 +5,7 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportViewModel
+from src.inline_domain.application.aoi_rs.service import AoiRsReportViewModel
 from src.inline_domain.application.aoi_rs.weekly_report import build_weekly_rs_tables
 from src.shared_kernel.config import ConfigLoader
 
@@ -207,7 +207,7 @@ def test_nonfinite_trend_without_throughput_is_no_throughput(load_report):
 
 def test_zero_rs_through_real_service_keeps_throughput_and_spec_projects(load_report):
     from types import SimpleNamespace
-    from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportService
+    from src.inline_domain.application.aoi_rs.service import AoiRsReportService
     from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
 
     passes = pd.DataFrame([_detail()]).drop(columns=["rs_code", "code_qty"])

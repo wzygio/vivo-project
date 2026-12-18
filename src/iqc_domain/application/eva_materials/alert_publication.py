@@ -5,7 +5,7 @@ from typing import Protocol
 
 import pandas as pd
 
-from src.iqc_domain.application.eva_materials.evaporation import validate_dates
+from src.iqc_domain.application.eva_materials.service import validate_dates
 from src.iqc_domain.core.eva_materials.alerts import build_evaporation_alerts
 
 

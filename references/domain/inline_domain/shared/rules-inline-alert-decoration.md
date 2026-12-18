@@ -75,7 +75,7 @@ Sheet OOS 修饰不是对源数据库或 Inline Parquet 快照的回写，而是
 SPC 页面 / CTQ 页面 / 自动预警
         │
         ▼
-应用服务（spc_service / ctq_service / monitor_service）
+应用服务（spc/service.py、ctq/service.py、monitor/service.py）
         │
         ▼
 fetch_decorated_features                 Streamlit L2 缓存
@@ -327,8 +327,8 @@ False, 0, no, n, 否, 不修饰, 不截断
 - `src/inline_domain/infrastructure/shared/alert_ledger_repository.py`
 - `src/inline_domain/application/shared/decorated_data.py`
 - `src/inline_domain/application/shared/decorated_features.py`
-- `src/inline_domain/application/spc/spc_service.py`
-- `src/inline_domain/application/monitor/monitor_service.py`
+- `src/inline_domain/application/spc/service.py`
+- `src/inline_domain/application/monitor/service.py`
 - `src/shared_kernel/utils/excel_tools.py`
 - `app/sections/inline_domain/spc/spc_dashboard.py`
 - `app/components/page_header.py`

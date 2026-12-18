@@ -31,7 +31,7 @@ from app.sections.yield_domain import yield_dashboard
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "alert_matrix_app.py"
 
 PRODUCTS = ["M678", "Z571"]
-from src.alert_domain.application.matrix.alert_matrix_service import MATRIX_ROWS
+from src.alert_domain.application.matrix.service import MATRIX_ROWS
 ROW_COUNT = len(MATRIX_ROWS)
 
 
@@ -427,7 +427,7 @@ def test_click_ok_cell_shows_explanation_without_loading(
 def test_no_data_display_and_detail_are_ok_without_mutating_backend(monkeypatch):
     from copy import deepcopy
     from app.sections.alert_domain.matrix.alert_matrix import _cell_help, _effective_cell_state
-    from src.alert_domain.application.matrix.alert_matrix_service import CELL_STATE_NO_DATA, CELL_STATE_OK
+    from src.alert_domain.application.matrix.service import CELL_STATE_NO_DATA, CELL_STATE_OK
 
     cell = {"state": CELL_STATE_NO_DATA, "message": "修饰工作簿不存在"}
     original = deepcopy(cell)

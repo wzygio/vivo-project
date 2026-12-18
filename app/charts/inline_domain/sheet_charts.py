@@ -30,7 +30,7 @@ from app.charts.inline_domain.spec_lines import (
     resolve_measurement_y_range,
 )
 from app.charts.inline_domain.sheet_axis import build_sheet_time_axis_labels
-from src.inline_domain.core.spc.spc_calculator import (
+from src.inline_domain.core.spc.calculator import (
     build_available_period_axis,
     build_period_axis,
 )

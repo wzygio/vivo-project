@@ -8,7 +8,7 @@ from app.sections.shared import published_alert_snapshots as saved
 from src.shared_kernel.config import ConfigLoader
 from src.indicator_domain.core.ijp.alerts import ALERT_COLUMNS
 from src.equipment_domain.core.parts_alerts import PARTS_PUBLIC_COLUMNS
-from src.iqc_domain.core.eva_materials.evaporation import REPORT_COLUMNS
+from src.iqc_domain.core.eva_materials.report import REPORT_COLUMNS
 from src.iqc_domain.core.lifetime.alerts import LIFETIME_ALERT_COLUMNS
 
 
@@ -166,8 +166,8 @@ def test_lifetime_inspection_warmup_persists_product_cells_and_invalidates_on_re
 ):
     from api.inspection.matrix_warmup import main
     from app.sections.alert_domain.matrix import alert_matrix_cache as cache
-    from src.alert_domain.application.matrix import alert_matrix_service as matrix
-    from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import DailyMatrixSnapshot
+    from src.alert_domain.application.matrix import service as matrix
+    from src.alert_domain.infrastructure.matrix.snapshot import DailyMatrixSnapshot
 
     write_snapshots(snapshots)
     row = 'iqc_lifetime_oos'
@@ -244,12 +244,12 @@ def test_file_version_invalidates_parse_cache_and_signature(snapshots, monkeypat
 
 def test_new_matrix_rows_and_details_never_run_report_applications(snapshots, monkeypatch):
     from app.sections.alert_domain.matrix import alert_matrix_cache as cache
-    from src.alert_domain.application.matrix import alert_matrix_service as matrix
+    from src.alert_domain.application.matrix import service as matrix
     from src.indicator_domain.application.ijp.service import IjpReportService
     from src.indicator_domain.application.ijp_hole.service import IjpHoleReportService
     from src.equipment_domain.application.parts_service import PartsReportService
-    from src.iqc_domain.application.eva_materials.evaporation import EvaporationReportService
-    from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
+    from src.iqc_domain.application.eva_materials.service import EvaporationReportService
+    from src.iqc_domain.application.lifetime.service import LifetimeReportService
     write_snapshots(snapshots)
     def forbidden(*args, **kwargs):
         pytest.fail('snapshot consumer ran application or SQL')
@@ -274,7 +274,7 @@ def test_new_matrix_rows_and_details_never_run_report_applications(snapshots, mo
 def test_matrix_filters_and_real_detail_clicks_are_file_only(snapshots, monkeypatch):
     from streamlit.testing.v1 import AppTest
     from app.sections.alert_domain.matrix import alert_matrix_cache as cache, alert_matrix_detail as detail
-    from src.alert_domain.application.matrix import alert_matrix_service as matrix
+    from src.alert_domain.application.matrix import service as matrix
     write_snapshots(snapshots)
     # Keep the fixture XLSX bytes readable across UI reruns on managed Windows
     # hosts that asynchronously wrap temporary workbooks with Office protection.
@@ -421,7 +421,7 @@ def test_publishing_one_ijp_region_keeps_other_initialized_region_no_data(snapsh
 def test_empty_template_cells_are_green_and_clicks_show_no_records(snapshots, monkeypatch):
     from streamlit.testing.v1 import AppTest
     from app.sections.alert_domain.matrix import alert_matrix_cache as cache
-    from src.alert_domain.application.matrix import alert_matrix_service as matrix
+    from src.alert_domain.application.matrix import service as matrix
     write_empty_templates(snapshots)
     monkeypatch.setattr(matrix, 'MATRIX_ROWS', tuple(matrix.MATRIX_ROW_MAP[key] for key in saved.PUBLISHED_ALERT_ROWS))
     def forbidden(*args, **kwargs):

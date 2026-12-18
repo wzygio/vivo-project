@@ -14,7 +14,7 @@ import pytest
 
 from src.shared_kernel.config import ConfigLoader
 from tests.helpers.alert_matrix_replay import ReplayMatrixContext
-from src.alert_domain.application.matrix.alert_matrix_service import (
+from src.alert_domain.application.matrix.service import (
     CELL_STATE_ALERT,
     CELL_STATE_ERROR,
     CELL_STATE_NO_DATA,
@@ -116,7 +116,7 @@ def test_default_products_come_from_enabled_products(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 # sheet OOS 行（aoi_rs / aoi_tt / spc / ctq）
 # ---------------------------------------------------------------------------
-from src.alert_domain.application.matrix.alert_matrix_service import MATRIX_ROW_MAP
+from src.alert_domain.application.matrix.service import MATRIX_ROW_MAP
 from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
 from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
     AlertLedgerReadError,
@@ -672,7 +672,7 @@ def test_qtime_loader_failure_degrades_all_qtime_cells_only() -> None:
 # ---------------------------------------------------------------------------
 # 缓存签名（ADR-0001：键全部为原生可哈希类型）
 # ---------------------------------------------------------------------------
-from src.alert_domain.application.matrix.alert_matrix_service import (
+from src.alert_domain.application.matrix.service import (
     build_alert_matrix_signature,
 )
 

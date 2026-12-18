@@ -262,11 +262,11 @@ def load_product(manager, product: str, start: date, end: date, *,
     from src.inline_domain.application.spc.dtos import SpcQueryConfig
     from src.inline_domain.composition import build_measurement_preparation_repository
     from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
-    from src.inline_domain.core.spc.spc_calculator import get_period_window_start
+    from src.inline_domain.core.spc.calculator import get_period_window_start
     from src.inline_domain.infrastructure.shared.main_process_history_repository import InlineMainProcessHistoryRepository
     from src.inline_domain.infrastructure.shared.measurement_preparation import InlineMeasurementPreparationRepository
     from src.inline_domain.infrastructure.shared.outlier_filter_rules import apply_outlier_filter_rules
-    from src.inline_domain.infrastructure.spc.spc_repository import SpcRepository, Z622_PRODUCT
+    from src.inline_domain.infrastructure.spc.repository import SpcRepository, Z622_PRODUCT
 
     class ReadOnlyPreparation(InlineMeasurementPreparationRepository):
         def _apply_outlier_filters(self, frame: pd.DataFrame, prod_code: str) -> pd.DataFrame:

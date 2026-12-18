@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from src.inline_domain.core.shared.oos_decoration import OOS_KEY_COLUMNS, apply_oos_decoration
-from src.inline_domain.core.spc.spc_point_decoration import apply_spc_point_decoration
+from src.inline_domain.core.spc.point_decoration import apply_spc_point_decoration
 from src.inline_domain.application.shared.decorated_data import prepare_decorated_data
 
 

@@ -16,7 +16,7 @@ from app.sections.iqc_domain.lifetime.lifetime_dashboard import (
     fetch_report_payload, render_lifetime_dashboard,
 )
 from app.utils.app_setup import AppSetup
-from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
+from src.iqc_domain.application.lifetime.service import LifetimeReportService
 from tests.unit.test_iqc_lifetime import source_frame
 from tests.e2e.fixtures.lifetime_forecast import fixture_alert_result, forecast_source
 

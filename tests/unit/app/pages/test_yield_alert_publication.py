@@ -19,7 +19,7 @@ from src.yield_domain.infrastructure.alert_result_workbooks import YieldAlertWor
 
 
 def test_page_publishes_results_and_defers_sheet_failure_until_details_requested(monkeypatch, tmp_path):
-    analysis_module = importlib.import_module("yield_domain.application.yield_service")
+    analysis_module = importlib.import_module("src.yield_domain.application.yield_service")
     analysis = analysis_module.YieldAnalysisService
     today = datetime.now().astimezone()
     day = today.date()

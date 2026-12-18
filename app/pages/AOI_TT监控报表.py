@@ -40,7 +40,7 @@ from app.sections.inline_domain.aoi_tt.aoi_tt_export import render_aoi_tt_pdf_ex
 from app.sections.inline_domain.aoi_tt.aoi_tt_weekly_export import render_aoi_tt_weekly_export_interaction as render_aoi_tt_weekly_export
 from app.utils.app_setup import AppSetup
 from app.utils.step_labels import get_cached_step_description_map
-from src.inline_domain.application.aoi_tt.aoi_tt_service import (
+from src.inline_domain.application.aoi_tt.service import (
     AoiTtReportBuildError,
     AoiTtReportService,
     AoiTtReportViewModel,
@@ -48,7 +48,7 @@ from src.inline_domain.application.aoi_tt.aoi_tt_service import (
 from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
 from src.inline_domain.application.shared.decision_signature import get_scope_decision_signature
 from src.inline_domain.composition import build_aoi_tt_repository, refresh_raw_measurements
-from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+from src.inline_domain.application.monitor.service import MonitorAnalysisService
 from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
     AlertLedgerReadError,
 )

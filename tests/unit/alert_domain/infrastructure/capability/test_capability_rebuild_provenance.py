@@ -6,7 +6,7 @@ from decimal import Decimal
 import pandas as pd
 import pytest
 
-from src.alert_domain.infrastructure.capability.capability_rebuild_provenance import (
+from src.alert_domain.infrastructure.capability.rebuild_provenance import (
     RebuildProvenanceError,
     validate_rebuild_manifest,
     write_rebuild_manifest,
@@ -94,7 +94,7 @@ def test_rejects_invalid_manifest_inputs_before_publishing(inputs, change):
 
 
 def test_atomic_publish_failure_keeps_previous_manifest_and_removes_temp(inputs, monkeypatch):
-    from src.alert_domain.infrastructure.capability import capability_rebuild_provenance as module
+    from src.alert_domain.infrastructure.capability import rebuild_provenance as module
 
     directory, kwargs = inputs
     write_rebuild_manifest(directory, **kwargs)

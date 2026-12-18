@@ -6,7 +6,7 @@ from collections.abc import Iterable
 
 import pandas as pd
 
-from src.inline_domain.core.aoi_tt.aoi_tt_calculator import build_lot_point_df
+from src.inline_domain.core.aoi_tt.calculator import build_lot_point_df
 
 TT_ALERT_POLICY_VERSION = "tt-sheet-lot-mean-v1"
 

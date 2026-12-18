@@ -1,8 +1,12 @@
-#%%
-import sys
-import os
+"""Standalone workbook conversion helpers for user-supplied files."""
 
-# 获取项目根目录的更可靠方式
+import os
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+
 def get_project_root():
     """获取项目根目录"""
     # 从当前文件开始向上查找，直到找到包含特定标记的目录
@@ -18,15 +22,6 @@ def get_project_root():
             return parent_path
         current_path = parent_path
 
-# 将项目根目录添加到 sys.path
-project_root = get_project_root()
-if project_root not in sys.path:
-    sys.path.insert(0, project_root)
-
-import pandas as pd
-import os
-from pathlib import Path
-from src.config import load_config
 
 def convert_xlsx_to_csv(input_path, output_path):
     # 1. 检查文件是否存在
@@ -148,18 +143,14 @@ def batch_convert_folder(folder_path):
 
     print("\n所有任务完成！")
 
+
 if __name__ == "__main__":
-    config = load_config()
+    project_root = get_project_root()
+    if project_root not in sys.path:
+        sys.path.insert(0, project_root)
+    from src.shared_kernel.output_paths import OutputLayout
 
-    # === 在这里修改您的文件名 ===
-    source_file = "target-file.xlsx"   # 您的 Excel 文件名
-    target_file = "target-file.csv"    # 您想要生成的 CSV 文件名
-    resources_dir = config.paths.resources_dir
-    output_dir = config.paths.output_dir
-
-    convert_xlsx_to_csv(resources_dir/source_file, output_dir/'xlsx_to_csv_sheet')
-    # split_csv_by_rows(Path(output_dir / target_file), Path(output_dir / 'xlsx_to_csv_split'), 20)
-
-    # target_folder = '.' 
-    # batch_convert_folder(target_folder)
-# %%
+    # 示例输入由调用者指定，转换结果统一放在 output/reports/。
+    source_file = Path("target-file.xlsx")
+    output_dir = OutputLayout.from_project_root(project_root).reports
+    convert_xlsx_to_csv(source_file, output_dir / "xlsx_to_csv_sheet")

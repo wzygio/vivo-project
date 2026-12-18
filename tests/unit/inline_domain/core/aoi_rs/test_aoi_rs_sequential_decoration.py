@@ -3,11 +3,11 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from src.inline_domain.core.aoi_rs.aoi_rs_calculator import (
+from src.inline_domain.core.aoi_rs.calculator import (
     build_lot_point_df,
     build_sheet_point_df,
 )
-from src.inline_domain.core.aoi_rs import aoi_rs_special_decoration as rules
+from src.inline_domain.core.aoi_rs import special_decoration as rules
 
 
 def _details() -> pd.DataFrame:

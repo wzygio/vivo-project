@@ -16,7 +16,7 @@ import pytest
 
 from app.components.alert_center import compute_lot_oos_records
 from tests.helpers.alert_matrix_replay import ReplayMatrixContext
-from src.alert_domain.application.matrix.alert_matrix_service import (
+from src.alert_domain.application.matrix.service import (
     MATRIX_ROW_MAP,
     build_alert_matrix_payload,
 )
@@ -30,8 +30,8 @@ from src.inline_domain.core.shared.limit_alerts import (
 from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
     load_alert_ledger,
 )
-from yield_domain.application.alert_service import AlertService
-from shared_kernel.data_health import attach_data_health, make_data_health
+from src.yield_domain.application.alert_service import AlertService
+from src.shared_kernel.data_health import attach_data_health, make_data_health
 
 REFERENCE_DATE = date(2026, 9, 2)  # 上一 ISO 周 = [2026-08-24, 2026-08-31)
 PRODUCTS = ["M678", "Z571"]

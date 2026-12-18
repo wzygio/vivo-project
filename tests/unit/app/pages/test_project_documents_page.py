@@ -42,7 +42,7 @@ def document_dirs(tmp_path, monkeypatch):
     header = ModuleType("app.components.page_header")
     header.perform_hard_reset = lambda: None
     monkeypatch.setitem(sys.modules, header.__name__, header)
-    excel = ModuleType("yield_domain.application.excel_service")
+    excel = ModuleType("src.yield_domain.application.excel_service")
     excel.ExcelService = SimpleNamespace(
         load_and_clean_data=lambda *args, **kwargs: pd.DataFrame(
             {"No.": [1], "Issue描述": ["测试台账"], "状态": ["Open"]}
@@ -50,7 +50,7 @@ def document_dirs(tmp_path, monkeypatch):
         get_file_timestamp=lambda path: Path(path).stat().st_mtime,
     )
     monkeypatch.setitem(sys.modules, excel.__name__, excel)
-    ppt = ModuleType("yield_domain.application.ppt_service")
+    ppt = ModuleType("src.yield_domain.application.ppt_service")
     ppt.PPTService = object
     monkeypatch.setitem(sys.modules, ppt.__name__, ppt)
     return directories

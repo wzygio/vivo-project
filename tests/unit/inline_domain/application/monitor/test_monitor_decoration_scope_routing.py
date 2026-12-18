@@ -12,11 +12,11 @@ from datetime import datetime
 import pandas as pd
 import pytest
 
-from src.inline_domain.application.monitor import monitor_service
-from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+from src.inline_domain.application.monitor import service as monitor_service
+from src.inline_domain.application.monitor.service import MonitorAnalysisService
 from src.inline_domain.application.shared.decorated_features import fetch_decorated_features
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
-from src.inline_domain.core.monitor.monitor_calculator import preprocess_sheet_features
+from src.inline_domain.core.monitor.calculator import preprocess_sheet_features
 
 PROD = "M999"
 

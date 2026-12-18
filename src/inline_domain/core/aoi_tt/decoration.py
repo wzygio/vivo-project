@@ -11,7 +11,7 @@
 - 截断算法与 flag 机制均来自 core/shared（单一算法来源）。
 - 可配置的厂别日期排除先于三态修饰执行，不受 False 或参数豁免影响。
 - 专用厂别/显示日期窗口内，以可配置的 UCL 比例触发并生成区间内稳定整数哈希值；
-  窗口外及其他厂别沿用上述常规 UCL 修饰，专用规则见 aoi_tt_special_decoration。
+  窗口外及其他厂别沿用上述常规 UCL 修饰，专用规则见 special_decoration。
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from src.inline_domain.core.shared.aoi_ledger import current_aoi_detail
 
 from src.inline_domain.core.shared.auto_decoration import apply_tri_state_decoration
 from src.inline_domain.core.shared.decoration_window import DecorationWindow, decoration_window_mask
-from src.inline_domain.core.aoi_tt.aoi_tt_special_decoration import (
+from src.inline_domain.core.aoi_tt.special_decoration import (
     DEFAULT_SHEET_SPEC_RATIOS,
     apply_aoi_tt_special_decoration,
 )

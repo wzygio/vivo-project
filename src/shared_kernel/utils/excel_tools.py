@@ -1,4 +1,3 @@
-# src/vivo_project/utils/utils.py
 import logging
 import os
 import shutil

@@ -5,7 +5,7 @@ import pytest
 
 from src.iqc_domain.infrastructure.eva_materials.alert_workbook import EvaporationAlertWorkbook
 from src.iqc_domain.core.eva_materials.alerts import build_evaporation_alerts
-from src.iqc_domain.core.eva_materials.evaporation import REPORT_COLUMNS
+from src.iqc_domain.core.eva_materials.report import REPORT_COLUMNS
 from src.shared_kernel.infrastructure.alert_decision_sheet import HISTORY_FIELDS
 
 

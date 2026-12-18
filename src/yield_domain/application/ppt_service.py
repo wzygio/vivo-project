@@ -1,4 +1,3 @@
-# src/vivo_project/services/ppt_service.py
 import os, logging
 import shutil
 import comtypes.client

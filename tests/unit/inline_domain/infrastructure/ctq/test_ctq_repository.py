@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
-from src.inline_domain.infrastructure.ctq.ctq_repository import CtqRepository
+from src.inline_domain.infrastructure.ctq.repository import CtqRepository
 
 
 class FakeSpcDataPort:

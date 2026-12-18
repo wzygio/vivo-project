@@ -4,7 +4,7 @@ from datetime import date
 
 import pandas as pd
 
-from src.inline_domain.core.aoi_rs.aoi_rs_calculator import (
+from src.inline_domain.core.aoi_rs.calculator import (
     attach_spec_values,
     build_lot_point_df,
     build_period_trend_df,

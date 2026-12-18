@@ -52,7 +52,7 @@ from app.sections.inline_domain.monitor import (
 from app.sections.alert_domain.history import oos_monitor_dashboard
 from app.utils import step_labels
 from app.utils.app_setup import AppSetup
-from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+from src.inline_domain.application.monitor.service import MonitorAnalysisService
 from src.alert_domain.application.history.oos_monitor_service import OosMonitorService
 from src.inline_domain.application.shared.oos_history_service import OosHistoryService
 from src.inline_domain.application.shared import decision_signature
@@ -91,7 +91,7 @@ def _stub_page_dependencies(monkeypatch, clicked_keys: frozenset = frozenset()) 
     # fragment bodies directly; browser tests cover actual rerun isolation.
     monkeypatch.setattr(st, "fragment", lambda func: func)
     st.cache_data.clear()
-    from src.alert_domain.infrastructure.matrix import alert_matrix_snapshot
+    from src.alert_domain.infrastructure.matrix import snapshot as alert_matrix_snapshot
     monkeypatch.setattr(alert_matrix_snapshot, "has_daily_matrix_snapshot", lambda: False)
     trackers = {
         "header_kwargs": {},

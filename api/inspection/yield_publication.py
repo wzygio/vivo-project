@@ -27,7 +27,7 @@ def publish_product(product: str, *, analysis_start_date: str = "", analysis_end
     from src.shared_kernel.infrastructure.db_handler import DatabaseManager
     from src.yield_domain.application.alert_publication import generate_yield_alert_publications
     from src.yield_domain.composition import build_yield_alert_results
-    from yield_domain.application.yield_service import YieldAnalysisService
+    from src.yield_domain.application.yield_service import YieldAnalysisService
 
     trend_signature = build_indicator_product_cache_signature(
         YIELD_SNAPSHOT_SIGNATURE_BASE, product, ("yield_trend_fluctuation",))

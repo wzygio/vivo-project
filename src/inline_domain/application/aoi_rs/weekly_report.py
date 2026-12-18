@@ -14,7 +14,7 @@ from datetime import date
 
 import pandas as pd
 
-from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportViewModel
+from src.inline_domain.application.aoi_rs.service import AoiRsReportViewModel
 from src.inline_domain.application.aoi_rs.decoration_service import build_aoi_rs_period_trend
 from src.inline_domain.core.shared.limit_alerts import previous_iso_week_range
 from src.inline_domain.application.shared.weekly_summary import (
@@ -23,7 +23,7 @@ from src.inline_domain.application.shared.weekly_summary import (
     format_weekly_average,
     judge_weekly_density,
 )
-from src.inline_domain.core.aoi_rs.aoi_rs_calculator import attach_spec_values
+from src.inline_domain.core.aoi_rs.calculator import attach_spec_values
 
 _KEY_COLUMNS = ("factory", "step_id", "rs_code")
 _ARRAY_LAYERS = {

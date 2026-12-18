@@ -1,4 +1,3 @@
-# src/vivo_project/config_model.py
 from typing import Annotated, Dict, Any, List, Optional
 from pydantic import BaseModel, Field, ConfigDict, StringConstraints
 

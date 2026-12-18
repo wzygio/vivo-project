@@ -49,7 +49,7 @@
 - 规格取自相同检验明细的“规格上限／规格下限”，比较符分别为“规格样式1／规格样式2”。整组规格恒定且完整时绘制带数值标注的红色水平虚线；发生变化或部分缺失时按检验位置绘制阶梯虚线，缺失处断开，孤立规格用小标记显示。未提供规格时提示，不推断边界或沿用其他记录规格。纵轴自动包含规格和测点，不裁掉超规值。
 - 图表只接收公开字段投影，产品与时间范围沿用手动查询结果；不额外取数、不改变测点 CASE 或整体结果。自动预警表与完整明细的原生 CSV 契约继续保留。
 
-实现：Core `src/iqc_domain/core/eva_materials/evaporation.py` 的 `TREND_CHARACTERISTICS` 维护固定项目清单；`app/charts/iqc_domain/evaporation.py` 与既有 `evaporation_dashboard.py` 消费统一报表投影。验证：`tests/unit/app/charts/iqc_domain/test_evaporation.py` 覆盖固定清单、时间排序、重复时间、单侧缺测、零值、变化／缺失规格及超规点；`tests/e2e/test_iqc_evaporation_apptest.py` 覆盖空物料排在首位时仍立即展示 DSC-Tg中点、空物料不生成展开区、按需加载、缺规格提示和正常／空／失败状态。
+实现：Core `src/iqc_domain/core/eva_materials/report.py` 的 `TREND_CHARACTERISTICS` 维护固定项目清单；`app/charts/iqc_domain/evaporation.py` 与既有 `evaporation_dashboard.py` 消费统一报表投影。验证：`tests/unit/app/charts/iqc_domain/test_evaporation.py` 覆盖固定清单、时间排序、重复时间、单侧缺测、零值、变化／缺失规格及超规点；`tests/e2e/test_iqc_evaporation_apptest.py` 覆盖空物料排在首位时仍立即展示 DSC-Tg中点、空物料不生成展开区、按需加载、缺规格提示和正常／空／失败状态。
 
 ## 测点显示修饰
 

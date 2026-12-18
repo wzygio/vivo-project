@@ -5,7 +5,7 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
-from src.inline_domain.core.monitor.monitor_calculator import preprocess_sheet_features
+from src.inline_domain.core.monitor.calculator import preprocess_sheet_features
 
 logger = logging.getLogger(__name__)
 

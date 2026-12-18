@@ -41,7 +41,7 @@ from app.sections.inline_domain.shared.alert_center import (
     render_oos_alert_center,
 )
 from app.utils.step_labels import format_step_label
-from src.inline_domain.core.aoi_rs.aoi_rs_decoration import (
+from src.inline_domain.core.aoi_rs.decoration import (
     AOI_RS_OOS_DECORATION_FILE_NAME,
     AOI_RS_OOS_KEY_COLUMNS,
 )
@@ -49,7 +49,7 @@ from src.inline_domain.core.shared.limit_alerts import build_limit_alerts
 from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
     load_alert_ledger,
 )
-from src.inline_domain.core.spc.spc_calculator import get_period_window_start
+from src.inline_domain.core.spc.calculator import get_period_window_start
 
 logger = logging.getLogger(__name__)
 

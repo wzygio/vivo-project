@@ -2,7 +2,7 @@ import pandas as pd
 
 from src.shared_kernel.config_model import AppConfig
 from src.yield_domain.application.yield_service import YieldAnalysisService
-from src.yield_domain.core.mapping import mapping_processor as mapping_module
+from src.yield_domain.core.mapping import processor as mapping_module
 
 
 def test_mapping_service_forwards_original_config_before_position_shift(

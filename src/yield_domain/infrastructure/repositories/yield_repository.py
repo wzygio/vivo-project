@@ -1,4 +1,3 @@
-# src/vivo_project/infrastructure/repositories/panel_repository.py
 import pandas as pd
 import numpy as np
 import logging

@@ -96,7 +96,7 @@ def test_invalid_scope_rejected_before_any_runtime(scopes):
 
 def test_report_query_is_full_product_and_empty_generation_is_published(monkeypatch):
     from src.inline_domain import composition
-    from src.inline_domain.application.ctq.ctq_service import CtqReportService
+    from src.inline_domain.application.ctq.service import CtqReportService
 
     from api.inspection import inline_alert_rows
     monkeypatch.setattr(inline_alert_rows, "publish_scope", lambda *args: {"OOS": 0, "OOC": 0})
@@ -121,7 +121,7 @@ def test_report_query_is_full_product_and_empty_generation_is_published(monkeypa
 
 def test_missing_specs_cannot_be_converted_to_successful_empty(monkeypatch):
     from src.inline_domain import composition
-    from src.inline_domain.application.ctq.ctq_service import CtqReportService
+    from src.inline_domain.application.ctq.service import CtqReportService
 
     port = SimpleNamespace(get_spc_spec_limits=lambda product: pd.DataFrame())
     monkeypatch.setattr(composition, 'build_ctq_repository', lambda *args: port)
@@ -177,8 +177,8 @@ def test_old_empty_ledger_is_not_production_proof(tmp_path, monkeypatch):
 @pytest.mark.parametrize('scope', ['aoi_tt', 'aoi_rs'])
 def test_aoi_report_evaluation_is_explicitly_published_then_read_back(monkeypatch, scope):
     from src.inline_domain import composition
-    from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportService
-    from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportService
+    from src.inline_domain.application.aoi_tt.service import AoiTtReportService
+    from src.inline_domain.application.aoi_rs.service import AoiRsReportService
 
     facts = pd.DataFrame({'sample': [1]})
     evaluation = pd.DataFrame({'prod_code': ['DEMO'], 'is_alert': [True]})
@@ -300,7 +300,7 @@ def test_capability_readback_accepts_released_projects_without_matching_members(
 def test_physical_view_change_still_rejects_a_different_raw_generation(monkeypatch):
     from src.inline_domain import composition
     from src.inline_domain.application.spc import sheet_membership
-    from src.inline_domain.application.spc.spc_service import SpcReportBuildError
+    from src.inline_domain.application.spc.service import SpcReportBuildError
 
     session = InlineProductionSession(object(), 'DEMO', DAY)
     session._spc_logical_policy, session._spc_policy = 'same-rules', 'protected-view-hash'

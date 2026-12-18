@@ -7,7 +7,7 @@ from streamlit.testing.v1 import AppTest
 
 from app.sections.iqc_domain.eva_materials import evaporation_dashboard as dashboard
 from src.shared_kernel.config import ConfigLoader
-from src.iqc_domain.core.eva_materials.evaporation import REPORT_COLUMNS
+from src.iqc_domain.core.eva_materials.report import REPORT_COLUMNS
 
 
 @pytest.fixture(autouse=True)
@@ -25,7 +25,7 @@ APP = '''
 import streamlit as st
 import pandas as pd
 from tests.unit.test_iqc_evaporation import MemorySource, source_frame
-from src.iqc_domain.application.eva_materials.evaporation import EvaporationReportService, IqcSourceUnavailable
+from src.iqc_domain.application.eva_materials.service import EvaporationReportService, IqcSourceUnavailable
 from app.sections.iqc_domain.eva_materials.evaporation_dashboard import render_evaporation_dashboard
 
 class Source(MemorySource):

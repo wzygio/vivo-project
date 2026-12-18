@@ -25,8 +25,8 @@ from app.charts.yield_domain.sheet_lot_chart import (
     parse_panel_id_to_coords,
     create_sheet_stack_chart
 )
-from yield_domain.core.mapping.layout import resolve_mapping_layout
-from yield_domain.core.mapping.mapping_processor import apply_hotspot_modification_to_matrix
+from src.yield_domain.core.mapping.layout import resolve_mapping_layout
+from src.yield_domain.core.mapping.processor import apply_hotspot_modification_to_matrix
 
 # ==============================================================================
 #  1. 宏观分析区 (Group Level)

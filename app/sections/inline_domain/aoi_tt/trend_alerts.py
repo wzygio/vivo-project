@@ -15,7 +15,7 @@ from app.sections.inline_domain.shared.alert_center import filter_report_by_aler
 from app.sections.inline_domain.shared.trend_alert_center import render_density_trend_alert_center
 
 if TYPE_CHECKING:
-    from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportViewModel
+    from src.inline_domain.application.aoi_tt.service import AoiTtReportViewModel
 
 _INDICATOR_COLUMNS = {
     "factory": "厂别", "step_id": "站点", "tt_name": "TT名称",

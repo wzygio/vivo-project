@@ -30,7 +30,7 @@ from app.sections.alert_domain.matrix.alert_matrix_detail import (
 )
 from app.sections.alert_domain.matrix import alert_matrix_detail
 from app.sections.shared import alert_results
-from src.alert_domain.application.matrix.alert_matrix_service import (
+from src.alert_domain.application.matrix.service import (
     AlertMatrixContext, build_alert_matrix_payload,
 )
 from src.alert_domain.core.shared.results import (

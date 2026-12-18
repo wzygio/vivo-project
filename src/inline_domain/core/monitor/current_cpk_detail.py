@@ -4,7 +4,7 @@ from __future__ import annotations
 import pandas as pd
 
 from src.inline_domain.core.spc.cpk_decoration import CAPABILITY_ALERT_THRESHOLD as CPK_THRESHOLD
-from src.inline_domain.core.spc.spc_calculator import calculate_cpk
+from src.inline_domain.core.spc.calculator import calculate_cpk
 from src.shared_kernel.core.capability_facts import CPK_DETAIL_COLUMNS
 from src.shared_kernel.core.report_periods import current_period_windows
 

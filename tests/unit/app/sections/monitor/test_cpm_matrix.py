@@ -9,7 +9,7 @@ from streamlit.testing.v1 import AppTest
 
 from app.sections.alert_domain.matrix import alert_matrix_cache as cache
 from app.sections.alert_domain.matrix import detail_inputs as detail
-from src.alert_domain.application.matrix import alert_matrix_service as service
+from src.alert_domain.application.matrix import service
 from tests.helpers.alert_matrix_replay import ReplayMatrixContext, build_latest_capability_alerts
 from app.sections.shared import alert_results
 from src.inline_domain.infrastructure.monitor import excel_alarm_store
@@ -145,7 +145,7 @@ def test_detail_reuses_application_payload_primed_with_spc_page_arguments(monkey
     )
     from src.inline_domain import composition
     from src.inline_domain.application.shared import decision_signature
-    from src.inline_domain.application.spc import spc_service
+    from src.inline_domain.application.spc import service as spc_service
     from src.inline_domain.application.spc.dtos import SpcQueryConfig
 
     calls = []

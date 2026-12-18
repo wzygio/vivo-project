@@ -17,7 +17,7 @@ from app.sections.yield_domain.yield_dashboard import (
     _state_key_fragment,
 )
 from src.yield_domain.application.report_cache import YieldSourceGenerationChanged
-from yield_domain.core.mapping.layout import MappingLayout, resolve_mapping_layout
+from src.yield_domain.core.mapping.layout import MappingLayout, resolve_mapping_layout
 
 YIELD_PAYLOAD_EXPORT_KEY = "yield_report_payload"
 _XLSX_MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

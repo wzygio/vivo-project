@@ -6,8 +6,8 @@ import pandas as pd
 import pytest
 
 from app.charts.iqc_domain.evaporation import build_evaporation_figure
-from src.iqc_domain.application.eva_materials.evaporation import EvaporationReportService
-from src.iqc_domain.core.eva_materials.evaporation import decorate_measurements
+from src.iqc_domain.application.eva_materials.service import EvaporationReportService
+from src.iqc_domain.core.eva_materials.report import decorate_measurements
 from tests.unit.test_iqc_evaporation import MemorySource, source_frame
 
 

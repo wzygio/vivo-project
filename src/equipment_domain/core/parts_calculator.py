@@ -1,4 +1,3 @@
-# src/equipment_domain/core/parts_calculator.py
 """
 [核心业务逻辑] 关键备件使用进度与预警状态计算。
 

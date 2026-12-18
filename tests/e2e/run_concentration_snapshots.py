@@ -18,8 +18,8 @@ from src.inline_domain.application.aoi_tt.decoration_service import prepare_aoi_
 from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
 from src.inline_domain.application.shared.decorated_data import prepare_decorated_data, resolve_scope_decoration_path
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
-from src.inline_domain.core.spc.spc_calculator import get_period_window_start
-from src.inline_domain.infrastructure.aoi_tt.aoi_tt_repository import AoiTtRepository
+from src.inline_domain.core.spc.calculator import get_period_window_start
+from src.inline_domain.infrastructure.aoi_tt.repository import AoiTtRepository
 from src.inline_domain.infrastructure.monitor.aoi_replay_inputs import ReplayInputs
 from src.inline_domain.infrastructure.monitor.capability_metadata_snapshot import CapabilityMetadataSnapshot
 from src.inline_domain.infrastructure.monitor.capability_snapshot_source import (

@@ -1,12 +1,12 @@
 """Bind the IQC use case to the shared database lifecycle."""
 
-from src.iqc_domain.application.eva_materials.evaporation import EvaporationReportService
-from src.iqc_domain.infrastructure.eva_materials.evaporation_repository import EvaporationRepository
+from src.iqc_domain.application.eva_materials.service import EvaporationReportService
+from src.iqc_domain.infrastructure.eva_materials.repository import EvaporationRepository
 from src.iqc_domain.infrastructure.eva_materials.alert_workbook import EvaporationAlertWorkbook
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
-from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
-from src.iqc_domain.infrastructure.lifetime.lifetime_repository import LifetimeRepository
+from src.iqc_domain.application.lifetime.service import LifetimeReportService
+from src.iqc_domain.infrastructure.lifetime.repository import LifetimeRepository
 from src.iqc_domain.infrastructure.lifetime.m3_database import get_m3_engine
 from src.iqc_domain.infrastructure.lifetime.workbooks import LifetimeAlertWorkbook, read_lifetime_specs
 

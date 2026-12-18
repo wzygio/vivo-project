@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from src.inline_domain.application.aoi_rs import aoi_rs_service, decoration_service as rs_decoration
+from src.inline_domain.application.aoi_rs import service as aoi_rs_service, decoration_service as rs_decoration
 from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
-from src.inline_domain.application.aoi_tt import aoi_tt_service, decoration_service as tt_decoration
+from src.inline_domain.application.aoi_tt import service as aoi_tt_service, decoration_service as tt_decoration
 from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
 from src.inline_domain.core.shared.oos_decoration import merge_detail_with_decoration_flags
 from src.shared_kernel.config import ConfigLoader

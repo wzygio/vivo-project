@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+from src.inline_domain.application.monitor.service import MonitorAnalysisService
 
 
 def test_spc_product_discovery_excludes_non_product_data_dirs(tmp_path: Path) -> None:

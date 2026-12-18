@@ -47,7 +47,7 @@ from app.sections.inline_domain.shared.alert_center import (
     render_oos_alert_center,
 )
 from app.utils.step_labels import format_step_label
-from src.inline_domain.core.aoi_tt.aoi_tt_calculator import (
+from src.inline_domain.core.aoi_tt.calculator import (
     PARTICLE_SIZE_OPTIONS,
     attach_spec_values,
     build_lot_point_df,
@@ -56,7 +56,7 @@ from src.inline_domain.core.aoi_tt.aoi_tt_calculator import (
     build_sheet_point_df,
 )
 from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_identity
-from src.inline_domain.core.aoi_tt.aoi_tt_decoration import (
+from src.inline_domain.core.aoi_tt.decoration import (
     AOI_TT_OOS_DECORATION_FILE_NAME,
     AOI_TT_OOS_KEY_COLUMNS,
 )
@@ -69,7 +69,7 @@ from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
     AlertLedgerReadError,
     load_alert_ledger,
 )
-from src.inline_domain.core.spc.spc_calculator import get_period_window_start
+from src.inline_domain.core.spc.calculator import get_period_window_start
 
 logger = logging.getLogger(__name__)
 

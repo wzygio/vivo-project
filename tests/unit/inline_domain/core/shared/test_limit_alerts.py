@@ -6,7 +6,7 @@ from datetime import date
 
 import pandas as pd
 
-from inline_domain.core.shared.limit_alerts import (
+from src.inline_domain.core.shared.limit_alerts import (
     build_limit_alerts,
     previous_iso_week_range,
 )

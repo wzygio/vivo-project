@@ -4,13 +4,13 @@ import importlib
 import pandas as pd
 import pytest
 
-from src.iqc_domain.application.eva_materials.evaporation import EvaporationReportService
+from src.iqc_domain.application.eva_materials.service import EvaporationReportService
 from tests.unit.test_iqc_evaporation import MemorySource, source_frame
 
 
 def test_cache_native_payload_survives_module_reload_and_separates_policy(monkeypatch):
     from app.sections.iqc_domain.eva_materials import evaporation_dashboard as dashboard
-    import src.iqc_domain.application.eva_materials.evaporation as application
+    import src.iqc_domain.application.eva_materials.service as application
 
     calls = []
 

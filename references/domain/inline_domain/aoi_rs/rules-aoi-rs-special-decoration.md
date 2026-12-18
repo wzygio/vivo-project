@@ -28,16 +28,16 @@ aoi_rs:
 
 ## 2. Sheet 与 Lot 如何进入预警台账
 
-[应用服务](../../../../src/inline_domain/application/aoi_rs/decoration_service.py)先用原始 Sheet、Lot 图点生成 [OOS 明细](../../../../src/inline_domain/core/aoi_rs/aoi_rs_decoration.py)，再执行第 3 节的报表修饰。每类图点只有在规格有效且 `value > spec` 时才进入超规清单。**专用 Sheet 触发比例和 Lot 归零结果都不参与 OOS 判定。**
+[应用服务](../../../../src/inline_domain/application/aoi_rs/decoration_service.py)先用原始 Sheet、Lot 图点生成 [OOS 明细](../../../../src/inline_domain/core/aoi_rs/decoration.py)，再执行第 3 节的报表修饰。每类图点只有在规格有效且 `value > spec` 时才进入超规清单。**专用 Sheet 触发比例和 Lot 归零结果都不参与 OOS 判定。**
 
 | 对象 | `chart_kind` | `point_id` 来源 | 原始判定值 `value` | 规格来源 |
 |---|---|---|---|---|
 | By Sheet | `sheet` | `sheet_id` | 该片在本站点、该 RS Code 下的缺陷数合计 | `SHEET_ID` 或 `GLASS_ID` |
 | By Lot | `lot` | `lot_id` | 该批该 RS Code 缺陷数合计 ÷ 同厂别、站点、批次的去重过货片数 | `LOT_RATIO` |
 
-[Lot 计算](../../../../src/inline_domain/core/aoi_rs/aoi_rs_calculator.py)使用过货明细作为分母。分母缺失或为零时，批均值不可用，不能据此判超规。[AOI_TT](../aoi_tt/rules-aoi-tt-special-decoration.md)也按两类对象记录预警，其分母来自 TT 检测明细，两类对象共用 USL/UCL。
+[Lot 计算](../../../../src/inline_domain/core/aoi_rs/calculator.py)使用过货明细作为分母。分母缺失或为零时，批均值不可用，不能据此判超规。[AOI_TT](../aoi_tt/rules-aoi-tt-special-decoration.md)也按两类对象记录预警，其分母来自 TT 检测明细，两类对象共用 USL/UCL。
 
-[全局资源配置](../../../../config/global.yaml)分别注册 `aoi_rs_oos_decoration` 和 `aoi_rs_ooc_decoration`。每个产品只有一个明细页。首次创建记录时默认 `flag=True`，后续重算只更新计算字段和当前状态。手工修改直接写在对应明细行，历史键再次命中时沿用原决定。详见 [AOI 明细页与行内决定](../shared/rules-inline-alert-decoration.md#aoi-明细页与行内决定)。
+[全局资源配置](../../../../config/global.yaml)分别注册 `aoi_rs_oos_decoration` 和 `aoi_rs_ooc_decoration`。每个产品只有一个明细页。首次创建记录时默认 `flag=True`，后续重算只更新计算字段和当前状态。手工修改直接写在对应明细行，历史键再次命中时沿用原决定。详见 [AOI 明细页与行内决定](../shared/rules-inline-alert-decoration.md#inline-明细页与行内决定)。
 
 - `aoi_rs_oos_decoration.xlsx` 的业务键为 `prod_code + factory + step_id + rs_code + chart_kind + point_id`。先读 `chart_kind` 即可确定 `point_id` 表示片号还是批号，无需另设两列 ID。两类图点都把首次事件时间 `first_start_time` 写入 `sheet_start_time`。
 - `aoi_rs_ooc_decoration.xlsx` 保留空表。当前没有独立控制限来源，[OOC 构造函数](../../../../src/inline_domain/core/shared/ooc_decoration.py)不会用 RS 规格线生成超控记录。
@@ -69,6 +69,6 @@ aoi_rs:
 
 ConfigLoader 按查询产品解析生效厂别、日期窗口和规格比例。`AoiRsReportService` 将这些值和规则版本放入该产品的报表缓存键，并传给 `prepare_aoi_rs_decoration()` 和 Core。产品的生效厂别、比例、窗口或解析后的结束日变化时，按新的缓存键计算。页面、PDF 和周报共用 `build_aoi_rs_period_trend()`，趋势预警也使用对应产品的专用明细投影和限幅。AOI_RS 周期监控按产品记录生效厂别及其他规则参数。仅改变产品清单且该产品的生效厂别不变时，其历史策略签名保持一致。
 
-主要实现：`core/aoi_rs/aoi_rs_special_decoration.py`、`application/aoi_rs/decoration_service.py`、`application/aoi_rs/aoi_rs_service.py`。
+主要实现：`core/aoi_rs/special_decoration.py`、`application/aoi_rs/decoration_service.py`、`application/aoi_rs/service.py`。
 
 `test_aoi_rs_config.py` 验证产品清单、旧式厂别列表、比例默认值和非法配置。`test_aoi_rs_sequential_decoration.py` 与 `test_aoi_rs_special_window.py` 分别验证顺序处理和日期边界。应用服务测试验证同一厂别内的产品隔离、趋势限幅及缓存重建。周期监控测试验证产品清单变化仅影响相关产品的历史策略签名。

@@ -26,10 +26,10 @@ def test_spc_page_renders_filters_below_header_and_before_auto_warning(monkeypat
     signature_module = importlib.import_module("src.inline_domain.application.shared.decision_signature")
     monkeypatch.setattr(signature_module, "get_scope_decision_signature", lambda *_args: "test-decisions")
     current_spc_service = importlib.import_module(
-        "src.inline_domain.application.spc.spc_service"
+        "src.inline_domain.application.spc.service"
     )
     current_spc_package = importlib.import_module("src.inline_domain.application.spc")
-    monkeypatch.setattr(current_spc_package, "spc_service", current_spc_service)
+    monkeypatch.setattr(current_spc_package, "service", current_spc_service)
     monkeypatch.delattr(current_spc_service, "SpcDecorationFileError")
     events: list[str] = []
     load_count = 0

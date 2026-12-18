@@ -1,4 +1,3 @@
-# src/vivo_project/infrastructure/data_loader.py
 import logging
 import pandas as pd
 from sqlalchemy import bindparam, text

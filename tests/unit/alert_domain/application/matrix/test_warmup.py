@@ -7,11 +7,11 @@ import pytest
 
 from api.inspection import matrix_warmup
 from src.alert_domain import composition
-from src.alert_domain.application.matrix.alert_matrix_service import AlertMatrixContext
+from src.alert_domain.application.matrix.service import AlertMatrixContext
 from src.alert_domain.application.matrix.warmup import publish_matrix_snapshot
 from src.alert_domain.core.matrix.registry import MATRIX_ROWS
 from src.alert_domain.core.shared.results import UNAVAILABLE
-from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import DailyMatrixSnapshot
+from src.alert_domain.infrastructure.matrix.snapshot import DailyMatrixSnapshot
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure import indicator_cache
 

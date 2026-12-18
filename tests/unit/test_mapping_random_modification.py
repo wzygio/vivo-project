@@ -2,8 +2,8 @@ import pandas as pd
 import numpy as np
 import pytest
 
-from yield_domain.core.mapping import mapping_processor as mapping_module
-from yield_domain.core.mapping.mapping_processor import apply_hotspot_modification_to_matrix
+from src.yield_domain.core.mapping import processor as mapping_module
+from src.yield_domain.core.mapping.processor import apply_hotspot_modification_to_matrix
 
 
 def _concentrated_matrix() -> pd.DataFrame:

@@ -390,7 +390,7 @@ def render_matrix_refresh_controls() -> None:
     """Manual refresh is explicitly targeted and visible only in admin mode."""
     if not is_admin_mode(st.query_params):
         return
-    from src.alert_domain.application.matrix.alert_matrix_service import MATRIX_ROWS
+    from src.alert_domain.application.matrix.service import MATRIX_ROWS
 
     with st.expander("指标刷新管理（管理员）", expanded=False):
         names = {row.row_key: row.display_name for row in MATRIX_ROWS}

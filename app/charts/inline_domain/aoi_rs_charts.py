@@ -16,7 +16,7 @@ from app.charts.inline_domain import (
     create_aoi_period_trend_chart,
     create_aoi_point_chart,
 )
-from src.inline_domain.core.aoi_rs.aoi_rs_calculator import (
+from src.inline_domain.core.aoi_rs.calculator import (
     attach_spec_values,
     build_period_throughput_df,
 )

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.inline_domain.core.spc.spc_calculator import (
+from src.inline_domain.core.spc.calculator import (
     PERIOD_SIGMA_SOURCE_POINT_VALUE,
     PERIOD_SIGMA_SOURCE_SHEET_MEAN,
     build_all_available_period_axis,
@@ -168,7 +168,7 @@ def test_build_all_available_period_axis_uses_unique_dates_inside_query_window()
 
 def test_build_period_capability_report_groups_month_week_day(monkeypatch) -> None:
     from unittest.mock import Mock
-    from src.inline_domain.core.spc import spc_calculator
+    from src.inline_domain.core.spc import calculator as spc_calculator
 
     cpk_spy = Mock(wraps=calculate_cpk)
     cpm_spy = Mock(wraps=calculate_cpm)

@@ -4,7 +4,7 @@ from datetime import date
 
 import pandas as pd
 
-from src.inline_domain.core.aoi_rs.aoi_rs_decoration import (
+from src.inline_domain.core.aoi_rs.decoration import (
     AOI_RS_OOS_DETAIL_COLUMNS,
     AOI_RS_OOS_KEY_COLUMNS,
     build_aoi_rs_oos_detail,

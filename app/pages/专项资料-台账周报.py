@@ -11,10 +11,10 @@ from hashlib import sha256
 from app.components.page_header import perform_hard_reset
 from app.sections.shared.document_upload import render_document_upload
 from src.shared_kernel.config import ConfigLoader
-from yield_domain.application.file_manager_service import FileManagerService
-from yield_domain.application.excel_service import ExcelService
-from yield_domain.application.ppt_service import PPTService
-from yield_domain.application.pdf_service import PDFService
+from src.yield_domain.application.file_manager_service import FileManagerService
+from src.yield_domain.application.excel_service import ExcelService
+from src.yield_domain.application.ppt_service import PPTService
+from src.yield_domain.application.pdf_service import PDFService
 
 st.set_page_config(layout="wide", initial_sidebar_state="collapsed")
 

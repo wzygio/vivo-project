@@ -16,8 +16,8 @@ from app.sections.inline_domain.aoi_rs import trend_alerts as trend_alert_sectio
 from app.utils.app_setup import AppSetup
 from src.inline_domain import composition as inline_composition
 from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
-from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportService
-from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+from src.inline_domain.application.aoi_rs.service import AoiRsReportService
+from src.inline_domain.application.monitor.service import MonitorAnalysisService
 from src.shared_kernel.infrastructure import db_handler
 
 

@@ -1,4 +1,3 @@
-# src/vivo_project/core/sheet_lot/simulation.py
 import logging
 from pathlib import Path
 from typing import Any, Dict

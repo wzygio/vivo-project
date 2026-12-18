@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.inline_domain.core.aoi_tt.aoi_tt_decoration import apply_aoi_tt_decoration
+from src.inline_domain.core.aoi_tt.decoration import apply_aoi_tt_decoration
 
 
 def test_decoration_clips_at_ucl_and_preserves_decisions() -> None:

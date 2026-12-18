@@ -15,10 +15,10 @@ from src.alert_domain.core.capability.cpk_summary import (
 )
 from src.shared_kernel.core.capability_facts import CPK_DETAIL_COLUMNS
 from src.shared_kernel.core.report_periods import exclude_period_records
-from src.alert_domain.core.capability.capability_trend import (
+from src.alert_domain.core.capability.trend import (
     _week_sunday, normalize_capability_history, week_owner_month,
 )
-from src.alert_domain.core.capability.capability_projects import EXACT, encode_projects, project_rollup
+from src.alert_domain.core.capability.projects import EXACT, encode_projects, project_rollup
 from src.alert_domain.core.capability.latest import public_capability_history
 from src.shared_kernel.config import ConfigLoader
 

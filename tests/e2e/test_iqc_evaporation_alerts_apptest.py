@@ -12,7 +12,7 @@ APP = '''
 import streamlit as st
 import pandas as pd
 from tests.unit.test_iqc_evaporation import source_frame
-from src.iqc_domain.application.eva_materials.evaporation import EvaporationReportService
+from src.iqc_domain.application.eva_materials.service import EvaporationReportService
 from src.iqc_domain.infrastructure.eva_materials.alert_workbook import EvaporationAlertWorkbook
 from app.sections.iqc_domain.eva_materials.evaporation_dashboard import render_evaporation_dashboard
 from pathlib import Path

@@ -1,12 +1,12 @@
 import pandas as pd
 import pytest
 
-from src.inline_domain.core.monitor.cpk_summary import build_current_cpk_detail, CPK_THRESHOLD
+from src.inline_domain.core.monitor.current_cpk_detail import build_current_cpk_detail, CPK_THRESHOLD
 from src.alert_domain.core.capability.cpk_summary import (
     build_current_cpk_records,
     build_cpk_summary_from_records, normalize_cpk_records,
 )
-from src.inline_domain.core.spc.spc_calculator import calculate_cpk
+from src.inline_domain.core.spc.calculator import calculate_cpk
 
 
 @pytest.mark.parametrize("total", [10.5, float("inf"), float("-inf")])
@@ -89,7 +89,7 @@ def test_year_boundary_includes_iso_week_from_previous_year():
 
 @pytest.mark.parametrize("metric", ["cpk", "cpm"])
 def test_monthly_history_uses_product_start_dates_and_preserves_gaps(metric):
-    from src.alert_domain.core.capability.capability_trend import normalize_capability_history
+    from src.alert_domain.core.capability.trend import normalize_capability_history
 
     rows = normalize_capability_history(pd.DataFrame([
         {"产品": product, "周期类型": "月度", "时间标签": label,

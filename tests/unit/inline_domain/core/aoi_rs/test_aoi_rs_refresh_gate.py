@@ -11,7 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.inline_domain.application.aoi_rs.decoration_service import prepare_aoi_rs_decoration
-from src.inline_domain.core.aoi_rs.aoi_rs_decoration import AOI_RS_OOS_KEY_COLUMNS
+from src.inline_domain.core.aoi_rs.decoration import AOI_RS_OOS_KEY_COLUMNS
 from src.inline_domain.infrastructure.shared import (
     alert_ledger_repository as oos_decoration,
 )

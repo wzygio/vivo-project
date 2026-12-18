@@ -42,7 +42,7 @@
 
 ## 实现与验证索引
 
-- 适配器与输入签名：[`spc_repository.py`](../../src/inline_domain/infrastructure/spc/spc_repository.py)。
+- 适配器与输入签名：[`spc/repository.py`](../../src/inline_domain/infrastructure/spc/repository.py)。
 - 装配与刷新入口：[`composition.py`](../../src/inline_domain/composition.py)。
 - 原子发布及附加来源证明：[`rolling_snapshot.py`](../../src/inline_domain/infrastructure/shared/rolling_snapshot.py)。
 - 配置：[`global.yaml`](../../config/global.yaml)、[`spc.yaml`](../../config/domain/inline_domain/spc.yaml)。

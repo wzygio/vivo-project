@@ -52,7 +52,7 @@ from src.inline_domain.core.spc.cpk_decoration import (
     capability_decoration_columns,
 )
 from src.inline_domain.core.monitor.cpk_latest import latest_capability_alerts
-from src.inline_domain.core.spc.spc_calculator import get_period_window_start
+from src.inline_domain.core.spc.calculator import get_period_window_start
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.core.decoration_revision import VERSION_SHEET, decision_revision, upload_revision
 from src.inline_domain.infrastructure.spc.capability_decoration_repository import update_capability_decisions

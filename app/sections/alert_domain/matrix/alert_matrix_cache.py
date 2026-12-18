@@ -11,10 +11,10 @@ from pydantic import ValidationError
 
 from src.shared_kernel.infrastructure.indicator_cache import get_indicator_product_revision
 from app.sections.shared.alert_results import read_alert_result, alert_result_signature
-from src.alert_domain.application.matrix.alert_matrix_service import AlertMatrixContext, compute_cell
+from src.alert_domain.application.matrix.service import AlertMatrixContext, compute_cell
 from src.alert_domain.composition import query_alert_matrix
 from src.alert_domain.core.matrix.registry import MATRIX_ROWS
-from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import DailyMatrixSnapshot
+from src.alert_domain.infrastructure.matrix.snapshot import DailyMatrixSnapshot
 from src.indicator_domain.application.qtime.cached_monitoring import (
     MISSING_DECISION_FILE_STAT,
     get_cached_shop_monitoring,

@@ -6,8 +6,8 @@ import pandas as pd
 import pytest
 
 from src.inline_domain.core.monitor.aoi_rs_periods import build_monitor_period_axis
-from src.inline_domain.core.aoi_rs.aoi_rs_calculator import build_period_density_df
-from src.inline_domain.core.aoi_rs.aoi_rs_special_decoration import build_decorated_period_trend_df
+from src.inline_domain.core.aoi_rs.calculator import build_period_density_df
+from src.inline_domain.core.aoi_rs.special_decoration import build_decorated_period_trend_df
 
 
 KEY = dict(factory="ARRAY", step_id="100", rs_code="RS")

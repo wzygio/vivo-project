@@ -150,7 +150,7 @@ def _save_manifest(directory: Path, manifest: dict) -> None:
 
 
 def run(plan: Plan, *, loader: Callable | None = None) -> int:
-    from src.inline_domain.core.spc.spc_calculator import get_period_window_start
+    from src.inline_domain.core.spc.calculator import get_period_window_start
     display_end = plan.end_time if plan.forwarded_future else None
     if plan.check:
         print(json.dumps({'status': 'validated', 'products': plan.products,

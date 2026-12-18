@@ -4,8 +4,8 @@ import pandas as pd
 import pytest
 from openpyxl import Workbook, load_workbook
 
-from src.alert_domain.infrastructure.capability.capability_workbook_migration import split_summary_workbook
-from src.alert_domain.infrastructure.capability.capability_rebuild_provenance import workbook_signature
+from src.alert_domain.infrastructure.capability.workbook_migration import split_summary_workbook
+from src.alert_domain.infrastructure.capability.rebuild_provenance import workbook_signature
 
 
 def test_split_preserves_alarm_formula_style_source_and_backups(tmp_path):

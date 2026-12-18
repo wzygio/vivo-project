@@ -6,7 +6,7 @@ import pandas as pd
 from pptx import Presentation
 
 from app.sections.inline_domain.aoi_tt.aoi_tt_weekly_export import build_aoi_tt_weekly_ppt
-from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportViewModel
+from src.inline_domain.application.aoi_tt.service import AoiTtReportViewModel
 from tests.unit.app.sections.shared.weekly_ppt_fixtures import template
 
 

@@ -198,7 +198,7 @@ def test_store_rejects_path_like_product_ids(tmp_path, product):
 
 
 def _isolated_report(monkeypatch, tmp_path, payload, *, start_date="2026-10-26", end_date="2026-11-04"):
-    from src.inline_domain.application.spc import spc_service
+    from src.inline_domain.application.spc import service as spc_service
     from src.inline_domain.application.spc.dtos import SpcQueryConfig
     captured = []
     monkeypatch.setattr(spc_service.ConfigLoader, "get_domain_resource_path", lambda *args: tmp_path/"ledger.xlsx")
@@ -324,7 +324,7 @@ def test_production_reports_require_same_batch_native_coverage(monkeypatch, tmp_
 
 
 def test_partial_native_coverage_is_rejected_before_capability_decisions_are_written(monkeypatch):
-    from src.inline_domain.application.spc import spc_service as service
+    from src.inline_domain.application.spc import service
     from src.inline_domain.application.spc.dtos import SpcQueryConfig
     native = {"start_date":"2026-10-26", "end_date":"2026-10-30", "source_generation":"same"}
     monkeypatch.setattr(service, "fetch_decorated_features", lambda **kwargs: {

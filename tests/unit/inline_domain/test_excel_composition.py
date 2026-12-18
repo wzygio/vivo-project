@@ -2,7 +2,7 @@ from src.inline_domain import composition
 from src.alert_domain import composition as alert_composition
 from src.inline_domain.application.monitor.excel_alarm_reader import ExcelAlarmReader
 from src.alert_domain.application.capability.cpk_workbook_service import CpkWorkbookMonitorService
-from src.alert_domain.infrastructure.capability.capability_summary_store import CapabilitySummaryStore
+from src.alert_domain.infrastructure.capability.summary_store import CapabilitySummaryStore
 from src.inline_domain.infrastructure.monitor.capability_snapshot_source import SnapshotCapabilitySource
 from tests.unit.inline_domain.application.resource_fixtures import write_inline_resource_config
 

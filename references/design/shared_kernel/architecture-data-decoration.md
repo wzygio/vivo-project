@@ -173,7 +173,7 @@ Infrastructure；必须有独立策略版本和回归测试，不能借“源校
 
 ## 6. AOI_RS 顺序修饰（2026-09-24）
 
-- 特殊规则独立位于 `core/aoi_rs/aoi_rs_special_decoration.py`；厂别范围由
+- 特殊规则独立位于 `core/aoi_rs/special_decoration.py`；厂别范围由
   `config/domain/inline_domain/aoi_rs.yaml` 的 `aoi_rs.special_decoration.factories` 配置，
   默认 `["OLED"]`，`[]` 表示全部关闭，可列出多个厂别。名称去除首尾空格并忽略大小写。
   以下顺序规则仅适用于名单内厂别；其余厂别继续在 Sheet/Lot 图各自执行原有三态

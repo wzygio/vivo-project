@@ -10,7 +10,7 @@ from secrets import token_hex
 
 import pandas as pd
 
-from src.iqc_domain.core.lifetime.lifetime import GROUP_COLUMNS, normalize_batch_header
+from src.iqc_domain.core.lifetime.report import GROUP_COLUMNS, normalize_batch_header
 from src.iqc_domain.core.lifetime.alerts import normalize_lifetime_ledger
 from src.shared_kernel.infrastructure.alert_workbook import write_locked_workbook
 from src.shared_kernel.infrastructure.file_lock import publication_lock

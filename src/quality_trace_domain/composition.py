@@ -20,7 +20,7 @@ def concentration_store():
 
 
 def build_concentration(store=None, visible=None):
-    from src.inline_domain.core.spc.spc_calculator import calculate_cpk, calculate_cpm
+    from src.inline_domain.core.spc.calculator import calculate_cpk, calculate_cpm
     from src.quality_trace_domain.application.concentration.service import query
     from src.shared_kernel.config import ConfigLoader
 

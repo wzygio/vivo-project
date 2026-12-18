@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from inline_domain.infrastructure.spc.spc_repository import SpcRepository
+from src.inline_domain.infrastructure.spc.repository import SpcRepository
 from src.inline_domain.infrastructure.shared.measurement_preparation import (
     InlineMeasurementPreparationRepository,
 )
@@ -49,7 +49,7 @@ def test_spc_repository_rejects_missing_preparation_port() -> None:
 
 
 def test_monitor_application_service_does_not_import_infrastructure() -> None:
-    path = INLINE_ROOT / "application" / "monitor" / "monitor_service.py"
+    path = INLINE_ROOT / "application" / "monitor" / "service.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
     infrastructure_imports = [
         node.module
@@ -63,7 +63,7 @@ def test_monitor_application_service_does_not_import_infrastructure() -> None:
 
 
 def test_aoi_rs_application_service_does_not_import_infrastructure() -> None:
-    path = INLINE_ROOT / "application" / "aoi_rs" / "aoi_rs_service.py"
+    path = INLINE_ROOT / "application" / "aoi_rs" / "service.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
     infrastructure_imports = [
         node.module

@@ -11,9 +11,9 @@ from functools import lru_cache
 from src.alert_domain.core.shared.results import UNAVAILABLE
 from src.indicator_domain.core.ijp.alerts import ALERT_COLUMNS
 from src.equipment_domain.core.parts_alerts import PARTS_PUBLIC_COLUMNS
-from src.iqc_domain.core.eva_materials.evaporation import REPORT_COLUMNS
+from src.iqc_domain.core.eva_materials.report import REPORT_COLUMNS
 from src.iqc_domain.core.lifetime.alerts import LIFETIME_ALERT_COLUMNS
-from src.iqc_domain.core.lifetime.lifetime import normalize_batch_header
+from src.iqc_domain.core.lifetime.report import normalize_batch_header
 from src.iqc_domain.infrastructure.lifetime.publication import read_lifetime_publication
 from src.iqc_domain.infrastructure.eva_materials.alert_workbook import EVAPORATION_DECISIONS
 from src.indicator_domain.infrastructure.ijp.alert_workbook import ijp_decisions

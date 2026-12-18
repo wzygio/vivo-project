@@ -12,8 +12,8 @@ from app.components.report_export import clear_report_export, render_report_expo
 from app.sections.inline_domain.aoi_tt.aoi_tt_dashboard import iter_aoi_tt_pdf_rows
 from app.sections.inline_domain.shared.constants import INLINE_FACTORY_OPTIONS
 from app.utils.admin_mode import is_admin_mode
-from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportViewModel
-from src.inline_domain.core.aoi_tt.aoi_tt_calculator import PARTICLE_SIZE_OPTIONS
+from src.inline_domain.application.aoi_tt.service import AoiTtReportViewModel
+from src.inline_domain.core.aoi_tt.calculator import PARTICLE_SIZE_OPTIONS
 from src.shared_kernel.config import ConfigLoader
 
 EXPORT_KEY = "aoi_tt_report_pdf"

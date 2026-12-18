@@ -12,14 +12,14 @@ import streamlit as st
 from src.inline_domain.application.shared.decorated_data import resolve_product_resource_dir, resolve_scope_decoration_path
 from src.inline_domain.application.shared.oos_history_service import OosHistoryService
 from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
-from src.inline_domain.core.aoi_rs.aoi_rs_calculator import (
+from src.inline_domain.core.aoi_rs.calculator import (
     build_lot_point_df,
     build_sheet_point_df,
 )
 from src.inline_domain.application.aoi_rs.decoration_service import prepare_aoi_rs_decoration
 from src.inline_domain.core.shared.date_exclusion import InlineDateExclusion
 from src.inline_domain.core.shared.decoration_window import DecorationWindow
-from src.inline_domain.core.aoi_rs.aoi_rs_special_decoration import (
+from src.inline_domain.core.aoi_rs.special_decoration import (
     AOI_RS_DECORATION_POLICY_VERSION,
     DEFAULT_SHEET_SPEC_RATIOS,
     build_decorated_period_trend_df,

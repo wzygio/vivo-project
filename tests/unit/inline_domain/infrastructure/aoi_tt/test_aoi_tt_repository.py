@@ -6,8 +6,8 @@ import pandas as pd
 import pytest
 
 from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
-from src.inline_domain.infrastructure.aoi_tt.aoi_tt_repository import AoiTtRepository
-from src.inline_domain.core.aoi_tt.aoi_tt_calculator import build_sheet_point_df
+from src.inline_domain.infrastructure.aoi_tt.repository import AoiTtRepository
+from src.inline_domain.core.aoi_tt.calculator import build_sheet_point_df
 
 
 class FakeRawMeasurements:

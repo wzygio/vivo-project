@@ -18,9 +18,9 @@ def page(monkeypatch):
     from app.utils import reloader, step_labels
     from app.utils.app_setup import AppSetup
     from src.inline_domain import composition
-    from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+    from src.inline_domain.application.monitor.service import MonitorAnalysisService
     from src.inline_domain.application.shared import decision_signature
-    from src.inline_domain.application.spc.spc_service import SpcReportService
+    from src.inline_domain.application.spc.service import SpcReportService
     from src.shared_kernel.config import ConfigLoader
     from src.shared_kernel.infrastructure import db_handler
 

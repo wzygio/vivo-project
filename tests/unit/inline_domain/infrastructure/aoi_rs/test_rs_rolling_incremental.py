@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
-from src.inline_domain.infrastructure.aoi_rs.snapshot_repository import AoiRsSnapshotRepository
+from src.inline_domain.infrastructure.aoi_rs.repository import AoiRsSnapshotRepository
 from src.inline_domain.infrastructure.aoi_rs.data_loader import RS_DETAIL_COLUMNS, PASS_THROUGH_COLUMNS
 from src.shared_kernel.data_forward import DataForwardPolicy
 

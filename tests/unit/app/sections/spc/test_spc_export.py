@@ -17,7 +17,7 @@ import pytest
 
 from app.components import report_export
 from app.sections.inline_domain.spc import spc_export
-from src.inline_domain.application.spc.spc_service import SpcReportViewModel
+from src.inline_domain.application.spc.service import SpcReportViewModel
 
 START = date(2026, 8, 1)
 END = date(2026, 9, 22)

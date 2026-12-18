@@ -24,7 +24,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+from src.inline_domain.application.monitor.service import MonitorAnalysisService
 from src.inline_domain.application.shared import decorated_data
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.inline_domain.infrastructure.shared.measurement_preparation import (
@@ -33,7 +33,7 @@ from src.inline_domain.infrastructure.shared.measurement_preparation import (
 from src.inline_domain.infrastructure.monitor.scrap_repository import (
     InlineScrapRepository,
 )
-from src.inline_domain.infrastructure.spc.spc_repository import SpcRepository
+from src.inline_domain.infrastructure.spc.repository import SpcRepository
 from src.shared_kernel.config import ConfigLoader
 
 PROD = "M678"

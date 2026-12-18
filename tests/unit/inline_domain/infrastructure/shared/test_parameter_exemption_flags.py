@@ -139,9 +139,9 @@ def test_spc_effective_exemption_preserves_manual_true_and_delete(tmp_path, kind
 def test_exemption_configuration_invalidates_report_cache(
     monkeypatch: pytest.MonkeyPatch, scope: str,
 ) -> None:
-    from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportService
+    from src.inline_domain.application.aoi_tt.service import AoiTtReportService
     from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
-    from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportService
+    from src.inline_domain.application.aoi_rs.service import AoiRsReportService
     from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
 
     class EmptyPort:

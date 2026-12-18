@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-from src.iqc_domain.core.eva_materials.evaporation import REPORT_COLUMNS
+from src.iqc_domain.core.eva_materials.report import REPORT_COLUMNS
 
 
 def previous_week_window(today: date) -> tuple[date, date]:

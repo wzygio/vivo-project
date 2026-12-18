@@ -16,12 +16,12 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from src.inline_domain.core.aoi_rs.aoi_rs_decoration import (
+from src.inline_domain.core.aoi_rs.decoration import (
     AOI_RS_OOS_DETAIL_COLUMNS,
     AOI_RS_OOS_KEY_COLUMNS,
 )
 from src.inline_domain.core.aoi_tt.alert_points import normalize_tt_identity, normalize_tt_ledger
-from src.inline_domain.core.aoi_tt.aoi_tt_decoration import (
+from src.inline_domain.core.aoi_tt.decoration import (
     AOI_TT_OOS_DETAIL_COLUMNS,
     AOI_TT_OOS_KEY_COLUMNS,
 )

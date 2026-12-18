@@ -13,11 +13,11 @@ from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
 from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
 from src.inline_domain.core.aoi_tt.alert_points import TT_ALERT_POLICY_VERSION
-from src.inline_domain.core.aoi_tt.aoi_tt_decoration import build_aoi_tt_oos_detail
-from src.inline_domain.core.aoi_rs.aoi_rs_calculator import (
+from src.inline_domain.core.aoi_tt.decoration import build_aoi_tt_oos_detail
+from src.inline_domain.core.aoi_rs.calculator import (
     build_lot_point_df, build_sheet_point_df,
 )
-from src.inline_domain.core.aoi_rs.aoi_rs_decoration import build_aoi_rs_oos_detail
+from src.inline_domain.core.aoi_rs.decoration import build_aoi_rs_oos_detail
 from src.inline_domain.core.shared.ooc_decoration import (
     build_sheet_ooc_detail, build_aoi_tt_ooc_detail, build_aoi_rs_ooc_detail,
 )
@@ -26,7 +26,7 @@ from src.inline_domain.core.aoi_tt.stations import (
     PARAM_CLASSIFICATION_SIGNATURE,
 )
 from src.shared_kernel.config import ConfigLoader
-from src.inline_domain.core.spc.spc_point_decoration import SPC_POINT_DECORATION_SIGNATURE
+from src.inline_domain.core.spc.point_decoration import SPC_POINT_DECORATION_SIGNATURE
 
 
 def monitor_date_window() -> tuple[str, str]:

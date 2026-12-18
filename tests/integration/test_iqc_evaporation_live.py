@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import bindparam, text
 
 from src.iqc_domain.composition import build_evaporation_service
-from src.iqc_domain.core.eva_materials.evaporation import REPORT_FIELDS, project_report, measurement_results
+from src.iqc_domain.core.eva_materials.report import REPORT_FIELDS, project_report, measurement_results
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 

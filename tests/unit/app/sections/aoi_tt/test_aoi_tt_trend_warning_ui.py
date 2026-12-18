@@ -53,8 +53,8 @@ def test_automatic_charts_preserve_station_denominator_with_different_tt_sheet_s
     import pandas as pd
     from app.sections.inline_domain.aoi_tt import aoi_tt_dashboard as dashboard
     from app.sections.inline_domain.aoi_tt import trend_alerts as ui
-    from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportViewModel
-    from src.inline_domain.core.aoi_tt.aoi_tt_calculator import build_period_trend_df
+    from src.inline_domain.application.aoi_tt.service import AoiTtReportViewModel
+    from src.inline_domain.core.aoi_tt.calculator import build_period_trend_df
     from src.inline_domain.core.aoi_tt.trend_alerts import INDICATOR_KEYS, evaluate_aoi_tt_trends
 
     rows = []

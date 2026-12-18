@@ -14,7 +14,7 @@ from src.shared_kernel.data_forward import DataForwardPolicy
 from src.inline_domain.infrastructure.shared.snapshot_window import IncompleteMonitorSnapshotError
 
 from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
-from src.inline_domain.infrastructure.aoi_rs.snapshot_repository import AoiRsSnapshotRepository
+from src.inline_domain.infrastructure.aoi_rs.repository import AoiRsSnapshotRepository
 
 
 @pytest.fixture(autouse=True)

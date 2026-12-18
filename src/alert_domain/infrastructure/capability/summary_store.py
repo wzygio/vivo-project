@@ -8,14 +8,14 @@ import threading
 
 import pandas as pd
 
-from src.alert_domain.core.capability.capability_trend import (
+from src.alert_domain.core.capability.trend import (
     MonthKey,
     _replace_rows,
     capability_history_for_storage,
     normalize_capability_history,
     update_weekly_history,
 )
-from src.alert_domain.core.capability.capability_projects import project_rollup
+from src.alert_domain.core.capability.projects import project_rollup
 from src.alert_domain.core.capability.cpk_summary import capability_summary_columns
 from src.inline_domain.infrastructure.monitor.excel_alarm_store import read_cached_alarm_workbook
 from src.alert_domain.infrastructure.history.summary_workbook_store import (

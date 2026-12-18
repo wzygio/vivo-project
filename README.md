@@ -40,7 +40,7 @@
 | 目录 | 层级 | 职责 |
 |------|------|------|
 | `app/` | **Presentation Layer** | 仅负责页面渲染与用户交互。包含 Streamlit 的 `pages/` 页面脚本、`components/` 可复用组件（如 `spc_sections.py`、`yield_sections.py`）以及 `charts/` 图表封装。禁止直接调用数据库或包含业务规则。 |
-| `src/inline_domain/` | **Domain Layer** | SPC 领域逻辑。`application/monitor/monitor_service.py` 暴露用例接口；`core/monitor/monitor_calculator.py` 封装 SPC 算法；`infrastructure/` 负责 SPC 原始数据的加载与仓储。 |
+| `src/inline_domain/` | **Domain Layer** | Inline reports and monitoring. Start with [SPC orchestration](src/inline_domain/application/spc/service.py), [calculations](src/inline_domain/core/spc/calculator.py) or the [repository](src/inline_domain/infrastructure/spc/repository.py). See [source and test naming](ARCHITECTURE.md#source-and-test-naming). |
 | `src/yield_domain/` | **Domain Layer** | Yield 领域逻辑。`application/` 提供良率分析、异常预警、Excel/PDF/PPT 导出等应用服务；`core/` 包含 `abnormal_detector.py`、`batch_statistics.py` 等核心算法；`infrastructure/` 负责 Yield 数据持久化。 |
 | `src/shared_kernel/` | **Shared Kernel** | 被多个领域共享的通用能力。包括 `config.py` 全局配置、`db_handler.py` 统一数据库连接、`excel_tools.py` 等通用工具。 |
 

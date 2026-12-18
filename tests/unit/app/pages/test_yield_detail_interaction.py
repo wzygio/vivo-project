@@ -16,7 +16,7 @@ def detail_page(monkeypatch, tmp_path):
     from src.shared_kernel.config import ConfigLoader
     from src.shared_kernel.infrastructure import db_handler
 
-    analysis = importlib.import_module("yield_domain.application.yield_service").YieldAnalysisService
+    analysis = importlib.import_module("src.yield_domain.application.yield_service").YieldAnalysisService
     config = SimpleNamespace(data_source=SimpleNamespace(product_code="Z553"), processing={})
     monkeypatch.setattr(ConfigLoader, "load_config", lambda product: config if product == config.data_source.product_code else None)
     monkeypatch.setattr(ConfigLoader, "get_domain_resource_dir", lambda domain: tmp_path)
@@ -75,7 +75,7 @@ def test_detail_controls_are_fragment_owned_and_keep_input_immutable(detail_page
 @pytest.mark.parametrize("grain", ["Sheet", "Lot"])
 @pytest.mark.parametrize("mode", ["empty", "failure"])
 def test_detail_unavailable_states_do_not_render_old_controls(detail_page, monkeypatch, grain, mode):
-    module = importlib.import_module("yield_domain.application.yield_service")
+    module = importlib.import_module("src.yield_domain.application.yield_service")
 
     def unavailable(**kwargs):
         if mode == "failure":

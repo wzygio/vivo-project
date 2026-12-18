@@ -1,7 +1,7 @@
 """Yield inputs shared by scheduled publication and the session-cached report."""
 from src.shared_kernel.config_model import AppConfig
 from src.shared_kernel.infrastructure.indicator_cache import build_indicator_product_cache_signature
-from yield_domain.application.excel_service import ExcelService
+from src.yield_domain.application.excel_service import ExcelService
 
 
 YIELD_SNAPSHOT_SIGNATURE_BASE = "yield_dashboard_manual_refresh_v1"

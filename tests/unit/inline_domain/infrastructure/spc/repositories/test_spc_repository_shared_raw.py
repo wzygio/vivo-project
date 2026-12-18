@@ -7,13 +7,12 @@ import pytest
 
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
-from src.inline_domain.infrastructure.aoi_tt.aoi_tt_repository import AoiTtRepository
-from src.inline_domain.infrastructure.ctq.ctq_repository import CtqRepository
+from src.inline_domain.infrastructure.aoi_tt.repository import AoiTtRepository
+from src.inline_domain.infrastructure.ctq.repository import CtqRepository
 from src.inline_domain.infrastructure.shared.measurement_preparation import (
     InlineMeasurementPreparationRepository,
 )
-from inline_domain.infrastructure.spc.spc_repository import SpcRepository
-from src.inline_domain.infrastructure.spc.spc_repository import spc_input_signature
+from src.inline_domain.infrastructure.spc.repository import SpcRepository, spc_input_signature
 from src.shared_kernel.config import ConfigLoader
 
 
@@ -83,7 +82,7 @@ def test_spc_source_signature_changes_when_measurement_policy_changes(tmp_path, 
 
 
 def test_spc_source_signature_includes_step_exclusion_policy(tmp_path, monkeypatch):
-    import src.inline_domain.infrastructure.spc.spc_repository as repository_module
+    import src.inline_domain.infrastructure.spc.repository as repository_module
 
     previous = spc_input_signature(tmp_path, "M626")
     monkeypatch.setattr(repository_module, "EXCLUDED_MEASUREMENT_STEP_ID", "another-step")

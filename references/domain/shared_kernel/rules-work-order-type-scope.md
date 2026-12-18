@@ -12,7 +12,7 @@
 | `indicator_domain` | 蒸镀腔室 Q-Time | 是（全局白名单） | `mdw.dwr_mes_productrequest_v.sub_prod_type`。每次 LL1 进片按 `sub_prod_id` 关联 OLED 工单主数据。 [腔室取数](../indicator_domain/qtime/rules-chamber-database.md) |
 | `indicator_domain` | 密集打点 | 是（全局白名单，缺少类型字段的旧工作簿按原范围读取） | 明细的 `WORKORDER_TYPE`。汇总按同产品的 `SHEET_ID` 保留工单范围可确认且明细均符合白名单的 Sheet。 [打点取数](../indicator_domain/point_test/rules-point-test-report.md) |
 | `iqc_domain` | 蒸镀 IQC | 是（全局白名单，用于确定物料批次与产品的关联） | `mdw.dwr_mes_productrequest.SUBPRODUCTIONTYPE`。 [蒸镀 IQC](../iqc_domain/eva_materials/rules-evaporation-product-scope.md) |
-| `iqc_domain` | 寿命测试 | 否 | —（M3 的 `wo_name` 用作报告字段）。 [寿命测试](../../../src/iqc_domain/infrastructure/lifetime/lifetime_repository.py) |
+| `iqc_domain` | 寿命测试 | 否 | —（M3 的 `wo_name` 用作报告字段）。 [寿命测试](../../../src/iqc_domain/infrastructure/lifetime/repository.py) |
 | `inline_domain` | SPC、CTQ、AOI_TT、AOI_RS、Monitor | 否 | —（Z622 ARRAY PDS 按 Glass ID 前九位圈定批次）。 [Z622 取数范围](../inline_domain/shared/data-source-z622-by-module-and-factory.md) |
 | `equipment_domain` | 关键备件、CVD | 否 | —（关键备件查询量测源，CVD 读取工作簿）。 [关键备件](../../../src/equipment_domain/infrastructure/data_loader.py) · [CVD](../../../src/equipment_domain/infrastructure/cvd_parts_loader.py) |
 | `shared_kernel` | 配置读取 | 不适用（提供全局白名单） | —（由业务模块应用 `ConfigLoader.get_work_order_types()` 的返回值）。 [配置入口](../../../src/shared_kernel/config.py) |

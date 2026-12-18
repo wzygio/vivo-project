@@ -4,8 +4,8 @@ import pandas as pd
 
 from src.shared_kernel.infrastructure import indicator_cache
 from app.sections.yield_domain.group_trend_data import load_product_group_trends
-from yield_domain.application.yield_service import YieldAnalysisService
-from yield_domain.core.mwd_trend.mwd_trend_processor import MWDTrendProcessor
+from src.yield_domain.application.yield_service import YieldAnalysisService
+from src.yield_domain.core.mwd_trend.processor import MWDTrendProcessor
 
 
 def test_board_entries_are_reused_and_product_revision_is_targeted(monkeypatch):

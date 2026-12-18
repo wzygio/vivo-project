@@ -10,9 +10,9 @@ from src.shared_kernel.infrastructure import indicator_cache
 from app.components import page_header
 from app.manager.session_manager import SessionManager
 from app.sections.alert_domain.matrix import alert_matrix, alert_matrix_cache
-from src.alert_domain.application.matrix import alert_matrix_service
+from src.alert_domain.application.matrix import service as alert_matrix_service
 from app.sections.alert_domain.capability import cpk_monitor_dashboard
-from src.alert_domain.infrastructure.matrix import alert_matrix_snapshot
+from src.alert_domain.infrastructure.matrix import snapshot as alert_matrix_snapshot
 from app.utils import step_labels
 from app.utils.app_setup import AppSetup
 from src.shared_kernel.config import ConfigLoader

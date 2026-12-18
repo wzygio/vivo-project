@@ -139,7 +139,7 @@ TTL 是复用上限，不是每隔 12 小时自动后台执行；失效后的下
 - [产品指标 revision](../../../src/shared_kernel/infrastructure/indicator_cache.py)
 - [页面查询与收起门控](../../../app/pages/自动预警看板.py)
 - [详情缓存与绘图入口](../../../app/sections/alert_domain/matrix/alert_matrix_detail.py)
-- [持久矩阵快照](../../../src/alert_domain/infrastructure/matrix/alert_matrix_snapshot.py)
+- [持久矩阵快照](../../../src/alert_domain/infrastructure/matrix/snapshot.py)
 - [跨会话复用测试](../../../tests/unit/app/pages/test_auto_warning_shared_cache.py)
 - [单元格隔离测试](../../../tests/unit/app/sections/monitor/test_matrix_cell_isolation.py)
 - [快照有效性与跨进程边界测试](../../../tests/unit/app/sections/monitor/test_alert_matrix_snapshot.py)（通过新建存储对象、清理内存缓存模拟进程边界）

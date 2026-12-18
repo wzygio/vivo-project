@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from src.inline_domain.application.monitor import cpk_monitor_service as module
+from src.inline_domain.application.monitor import current_cpk_inputs as module
 from src.alert_domain.core.capability.cpk_summary import CPK_SUMMARY_COLUMNS
 from src.alert_domain.composition import build_live_cpk_monitor_service
 from src.shared_kernel.infrastructure.alert_input_cache import clear_alert_input_caches

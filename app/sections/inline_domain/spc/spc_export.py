@@ -26,7 +26,7 @@ from src.inline_domain.application.shared.decision_signature import (
     get_scope_decision_signature,
 )
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
-from src.inline_domain.application.spc.spc_service import (
+from src.inline_domain.application.spc.service import (
     SpcReportService,
     SpcReportViewModel,
 )

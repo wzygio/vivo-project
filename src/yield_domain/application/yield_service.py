@@ -24,19 +24,19 @@ if TYPE_CHECKING:
     from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
 # --- Core (Processors) ---
-from yield_domain.core.mwd_trend.mwd_trend_processor import MWDTrendProcessor
-from yield_domain.core.mwd_trend.daily_generator import DEFAULT_VOLATILITY
+from src.yield_domain.core.mwd_trend.processor import MWDTrendProcessor
+from src.yield_domain.core.mwd_trend.daily_generator import DEFAULT_VOLATILITY
 from src.yield_domain.application.modifier_table_service import sync_modifier_table
-from yield_domain.core.mwd_trend.modifier_table import (
+from src.yield_domain.core.mwd_trend.modifier_table import (
     compute_scale_factors,
     resolve_monthly_targets,
     specified_signature,
 )
-from yield_domain.core.sheet_lot.sheet_lot_processor import (
+from src.yield_domain.core.sheet_lot.processor import (
     calculate_lot_defect_rates, 
     calculate_sheet_defect_rates
 )
-from yield_domain.core.mapping.mapping_processor import prepare_mapping_data
+from src.yield_domain.core.mapping.processor import prepare_mapping_data
 from src.yield_domain.core.defect_modifier import (
     apply_defect_multipliers
 )

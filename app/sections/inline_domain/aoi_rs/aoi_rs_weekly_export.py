@@ -15,7 +15,7 @@ from src.shared_kernel.infrastructure.indicator_cache import (
 )
 from app.components.product_labels import get_product_label_formatter
 from app.sections.inline_domain.shared.constants import INLINE_FACTORY_OPTIONS
-from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportService, AoiRsReportViewModel
+from src.inline_domain.application.aoi_rs.service import AoiRsReportService, AoiRsReportViewModel
 from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
 from src.inline_domain.application.aoi_rs.weekly_report import build_weekly_rs_tables
 from src.inline_domain.application.shared.decision_signature import get_scope_decision_signature

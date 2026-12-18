@@ -4,7 +4,7 @@ from datetime import date
 
 import pandas as pd
 
-from src.inline_domain.core.aoi_tt.aoi_tt_calculator import (
+from src.inline_domain.core.aoi_tt.calculator import (
     attach_spec_values,
     build_generated_particle_size_details,
     build_lot_point_df,

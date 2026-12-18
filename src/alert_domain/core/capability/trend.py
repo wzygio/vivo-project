@@ -2,7 +2,7 @@
 
 ISO 8601 defines week years, not ownership by calendar month. This module uses
 the calendar month containing an ISO week's Sunday. The additive helpers below
-serve the legacy split migration. Live trends use capability_projects.project_rollup.
+serve the legacy split migration. Live trends use projects.project_rollup.
 """
 
 from __future__ import annotations

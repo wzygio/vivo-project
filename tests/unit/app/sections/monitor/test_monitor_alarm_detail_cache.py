@@ -21,7 +21,7 @@ from app.sections.inline_domain.monitor.monitor_dashboard import (
     _stable_cache_key_fragment,
     get_cached_alarm_detail_tables,
 )
-from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+from src.inline_domain.application.monitor.service import MonitorAnalysisService
 from src.shared_kernel.config import ConfigLoader
 
 

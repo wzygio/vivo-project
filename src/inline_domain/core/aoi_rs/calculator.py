@@ -14,7 +14,7 @@ from datetime import date
 
 import pandas as pd
 
-from src.inline_domain.core.spc.spc_calculator import build_available_period_axis
+from src.inline_domain.core.spc.calculator import build_available_period_axis
 
 # type_flag 与图类型的映射（SHEET_ID/GLASS_ID 均适用于 By Sheet 图）
 SPEC_TYPE_BY_CHART = {

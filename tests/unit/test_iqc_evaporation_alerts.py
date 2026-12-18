@@ -5,8 +5,8 @@ import pytest
 
 from src.iqc_domain.core.eva_materials.alerts import build_evaporation_alerts
 from src.iqc_domain.core.eva_materials.alerts import previous_week_window
-from src.iqc_domain.core.eva_materials.evaporation import REPORT_COLUMNS
-from src.iqc_domain.application.eva_materials.alerts import publish_evaporation_alerts
+from src.iqc_domain.core.eva_materials.report import REPORT_COLUMNS
+from src.iqc_domain.application.eva_materials.alert_publication import publish_evaporation_alerts
 
 
 def test_either_ng_selects_once_and_only_exports_public_fields():

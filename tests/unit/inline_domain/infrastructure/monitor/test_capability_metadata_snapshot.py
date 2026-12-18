@@ -95,7 +95,7 @@ def test_capture_is_guarded_and_temporal_before_publish(tmp_path, captures):
 
 def test_z622_capture_includes_native_specs_and_pds_catalog(tmp_path, captures, monkeypatch):
     from types import SimpleNamespace
-    from src.inline_domain.infrastructure.spc import spc_repository
+    from src.inline_domain.infrastructure.spc import repository as spc_repository
 
     original = pd.read_sql
     def read_sql(query, connection, params=None):

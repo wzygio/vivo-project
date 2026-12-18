@@ -11,18 +11,18 @@ sys.path.insert(0, str(ROOT))
 
 import pandas as pd
 
-from src.alert_domain.application.capability.capability_history_rebuild import closed_week_labels, compute_weekly_records
-from src.alert_domain.infrastructure.capability.capability_rebuild_provenance import (
+from src.alert_domain.application.capability.history_rebuild import closed_week_labels, compute_weekly_records
+from src.alert_domain.infrastructure.capability.rebuild_provenance import (
     validate_rebuild_manifest, workbook_signature, write_rebuild_manifest,
 )
-from src.alert_domain.core.capability.capability_trend import (
+from src.alert_domain.core.capability.trend import (
     HISTORY_KEYS, capability_history_for_storage, normalize_capability_history,
     parse_capability_history_column, rollup_calendar_history, week_owner_month,
 )
 from src.alert_domain.core.capability.cpk_summary import capability_summary_columns
 from src.inline_domain.infrastructure.monitor.capability_metadata_snapshot import CapabilityMetadataSnapshot
 from src.inline_domain.infrastructure.monitor.capability_snapshot_source import SnapshotCapabilitySource
-from src.alert_domain.infrastructure.capability.capability_workbook_migration import split_summary_workbook
+from src.alert_domain.infrastructure.capability.workbook_migration import split_summary_workbook
 from src.inline_domain.infrastructure.monitor.cpk_latest_excel_store import CpkLatestExcelStore
 from src.inline_domain.infrastructure.monitor.cpm_latest_excel_store import CpmLatestExcelStore
 from src.inline_domain.infrastructure.monitor.excel_alarm_store import read_cached_alarm_workbook

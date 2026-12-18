@@ -22,18 +22,18 @@ from typing import Dict
 import pandas as pd
 
 from src.shared_kernel.config_model import AppConfig
-from yield_domain.core.mwd_trend.aggregation import (
+from src.yield_domain.core.mwd_trend.aggregation import (
     safe_trend_aggregator as _safe_trend_aggregator,
 )
-from yield_domain.core.mwd_trend.daily_generator import (
+from src.yield_domain.core.mwd_trend.daily_generator import (
     DEFAULT_VOLATILITY,
     generate_daily_counts,
 )
-from yield_domain.core.mwd_trend.data_preparation import (
+from src.yield_domain.core.mwd_trend.data_preparation import (
     pad_daily_data_to_end as _pad_daily_data_to_today,
     prepare_code_raw_data as _prepare_code_raw_data,
 )
-from yield_domain.core.mwd_trend.formatting import (
+from src.yield_domain.core.mwd_trend.formatting import (
     format_code_results as _format_code_results,
     format_group_results as _format_group_results,
 )

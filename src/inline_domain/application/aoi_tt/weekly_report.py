@@ -7,11 +7,11 @@ from datetime import date
 
 import pandas as pd
 
-from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportViewModel
+from src.inline_domain.application.aoi_tt.service import AoiTtReportViewModel
 from src.inline_domain.application.shared.weekly_summary import (
     WeeklySummaryRow, WeeklySummaryTable, format_weekly_average, judge_weekly_density,
 )
-from src.inline_domain.core.aoi_tt.aoi_tt_calculator import (
+from src.inline_domain.core.aoi_tt.calculator import (
     PARTICLE_SIZE_OPTIONS, build_period_trend_df, attach_spec_values,
 )
 from src.inline_domain.core.aoi_tt.stations import aoi_tt_station_mask, spc_ppa_mask

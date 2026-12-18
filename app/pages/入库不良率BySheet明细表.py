@@ -7,7 +7,7 @@ from src.shared_kernel.config import ConfigLoader
 from app.sections.yield_domain.resource_config import refresh_yield_product
 from src.shared_kernel.infrastructure.db_handler import DatabaseManager
 
-from yield_domain.application.yield_service import (
+from src.yield_domain.application.yield_service import (
     YieldAnalysisService,
     YieldDataLoadError,
     YieldDataModificationError,

@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from src.alert_domain.core.capability.capability_trend import (
+from src.alert_domain.core.capability.trend import (
     capability_history_for_storage,
     normalize_capability_history,
     rollup_calendar_history,

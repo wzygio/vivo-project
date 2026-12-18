@@ -11,8 +11,8 @@ import pandas as pd
 from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
 from src.inline_domain.application.aoi_rs.decoration_service import prepare_aoi_rs_decoration
 from src.inline_domain.application.shared.decision_signature import get_scope_decision_signature
-from src.inline_domain.core.aoi_rs.aoi_rs_calculator import build_lot_point_df, build_sheet_point_df
-from src.inline_domain.core.aoi_rs.aoi_rs_special_decoration import (
+from src.inline_domain.core.aoi_rs.calculator import build_lot_point_df, build_sheet_point_df
+from src.inline_domain.core.aoi_rs.special_decoration import (
     AOI_RS_DECORATION_POLICY_VERSION, project_factory_scoped_details,
 )
 from src.inline_domain.infrastructure.aoi_rs.data_loader import (

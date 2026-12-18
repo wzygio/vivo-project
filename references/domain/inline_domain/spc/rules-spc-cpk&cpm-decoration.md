@@ -130,7 +130,7 @@ SPC 页面和矩阵通过 `read_alert_result()` 读取预警。读取器用 `nor
 
 能力记录的发生日期使用 `period_label` 周度。总台账与型号分页是相同记录的两种视图，统计时只计总台账。同一项目跨周分别列示；删去不符合条件的风险台账行不回写或删除源明细工作簿的历史决策。
 
-此处规定的是风险台账导出口径，不自动改变监控汇总工作簿的维护和日期排除策略；汇总计算见 [周期能力汇总](../../../../src/alert_domain/core/capability/capability_trend.py)，历史存储见 [能力汇总工作簿适配器](../../../../src/alert_domain/infrastructure/capability/capability_summary_store.py)。
+此处规定的是风险台账导出口径，不自动改变监控汇总工作簿的维护和日期排除策略；汇总计算见 [周期能力汇总](../../../../src/alert_domain/core/capability/trend.py)，历史存储见 [能力汇总工作簿适配器](../../../../src/alert_domain/infrastructure/capability/summary_store.py)。
 
 ## 5. 读写失败及实现依据
 
@@ -144,7 +144,7 @@ SPC 主服务启用 `strict_persistence=True`：已有工作簿或 sheet 清单�
 | 编排上周重算与能力替换 | [capability_decoration_service.py](../../../../src/inline_domain/application/spc/capability_decoration_service.py)：`prepare_capability_decoration()`。 |
 | 匹配上周记录、计算增删改并跳过无变化的写入 | [capability_decoration_repository.py](../../../../src/inline_domain/infrastructure/spc/capability_decoration_repository.py)：`persist_capability_decoration()`。 |
 | 原生单元格更新、整行删除、追加及原子提交 | [capability_workbook_writer.py](../../../../src/inline_domain/infrastructure/spc/capability_workbook_writer.py)：`write_capability_rows()`。 |
-| 服务器日期与上一完整 ISO 周范围 | [spc_service.py](../../../../src/inline_domain/application/spc/spc_service.py)：`SpcReportService.fetch_spc_report_payload()`。 |
+| 服务器日期与上一完整 ISO 周范围 | [spc/service.py](../../../../src/inline_domain/application/spc/service.py)：`SpcReportService.fetch_spc_report_payload()`。 |
 | 统一明细读取、筛选及页面接入 | [cpk_latest.py](../../../../src/inline_domain/core/monitor/cpk_latest.py)：`normalize_latest_cpk()`、`latest_capability_alerts()`；[composition.py](../../../../src/inline_domain/composition.py)：`build_capability_latest_reader()`；[SPC监控报表.py](../../../../app/pages/SPC监控报表.py)。 |
 | 同周保存/读取生命周期、写入失败、正常/空/失败页面验证 | [test_spc_capability_ledger.py](../../../../tests/unit/inline_domain/application/spc/test_spc_capability_ledger.py)、[test_spc_page_alerts.py](../../../../tests/unit/app/pages/test_spc_page_alerts.py)。 |
 | 管理员下载完整台账 | [spc_console.py](../../../../app/sections/inline_domain/spc/spc_console.py) 的 `_render_ledger()` 按所选预警类型解析工作簿。 |

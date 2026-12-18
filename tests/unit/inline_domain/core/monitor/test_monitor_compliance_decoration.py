@@ -1,6 +1,6 @@
 import pandas as pd
 
-from src.inline_domain.core.monitor.monitor_calculator import sanitize_to_compliant
+from src.inline_domain.core.monitor.calculator import sanitize_to_compliant
 from src.shared_kernel.config import ConfigLoader
 
 

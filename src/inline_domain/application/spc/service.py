@@ -11,7 +11,7 @@ import streamlit as st
 from src.inline_domain.core.aoi_tt.stations import (
     PARAM_CLASSIFICATION_SIGNATURE,
 )
-from src.inline_domain.core.spc.spc_calculator import (
+from src.inline_domain.core.spc.calculator import (
     exclude_cpm_cpk_parameters,
     SPC_WEEKLY_POINT_POLICY,
     build_period_capability_report,
@@ -39,7 +39,7 @@ from src.inline_domain.application.shared.decorated_data import (
 )
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.core.shared.date_exclusion import InlineDateExclusion
-from src.inline_domain.core.spc.spc_point_decoration import (
+from src.inline_domain.core.spc.point_decoration import (
     SPC_POINT_DECORATION_SIGNATURE,
     SpcPointDecorationPolicy,
 )

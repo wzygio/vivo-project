@@ -23,7 +23,7 @@ AOI_TT 复用 [AOI_RS 趋势预警规则](../aoi_rs/rules-aoi-rs-trend-alerts.md
 
 - `src/inline_domain/core/shared/density_trend_alerts.py` 是 RS/TT 共用的判定实现，无 I/O。完整程序随 [RS 规则文档](../aoi_rs/rules-aoi-rs-trend-alerts.md#8-实现程序与接入位置) 同步维护。
 - `src/inline_domain/core/aoi_tt/trend_alerts.py` 先筛选 Total，再绑定 TT 三个指标键和输出列；评估结果不含 `particle_size`。
-- `application/aoi_tt/aoi_tt_service.py` 在现有明细修饰及粒径展开后，以 Total 指标集计算 `trend_evaluation_df`，缓存原生 DataFrame payload，在缓存外构建 ViewModel。策略版本、查询日期、产品 revision、决策签名、粒径配置及日期排除均参与现有缓存身份。TT 策略版本带 `tt-total-only-v1` 后缀，使原逐粒径预警缓存失效。
+- `application/aoi_tt/service.py` 在现有明细修饰及粒径展开后，以 Total 指标集计算 `trend_evaluation_df`，缓存原生 DataFrame payload，在缓存外构建 ViewModel。策略版本、查询日期、产品 revision、决策签名、粒径配置及日期排除均参与现有缓存身份。TT 策略版本带 `tt-total-only-v1` 后缀，使原逐粒径预警缓存失效。
 - 趋势台账与 Sheet／Lot 异常台账、周报警率及全指标矩阵分开维护。
 
 ## 日密度预警台账与 Flag

@@ -7,10 +7,10 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from src.inline_domain.application.spc import spc_service
+from src.inline_domain.application.spc import service as spc_service
 from src.inline_domain.application.shared import decorated_data
 from src.inline_domain.application.shared.decorated_features import fetch_decorated_features
-from src.inline_domain.application.spc.spc_service import (
+from src.inline_domain.application.spc.service import (
     SpcReportService,
     exclude_cpm_cpk_parameters,
     resolve_period_capability_end_date,
@@ -530,7 +530,7 @@ def test_capability_week_uses_calendar_today_across_historical_cutoffs_and_week_
 
 
 def test_same_week_recalculation_removes_resolved_alert(monkeypatch, tmp_path):
-    from src.inline_domain.infrastructure.spc.spc_repository import spc_input_signature
+    from src.inline_domain.infrastructure.spc.repository import spc_input_signature
     from src.inline_domain.infrastructure.monitor.cpk_latest_excel_store import CpkLatestExcelStore
     from src.inline_domain.core.monitor.cpk_latest import latest_capability_alerts
 

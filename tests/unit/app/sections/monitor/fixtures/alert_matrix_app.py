@@ -26,7 +26,7 @@ from app.sections.alert_domain.matrix.alert_matrix import render_alert_matrix_se
 from app.sections.alert_domain.matrix.alert_matrix_detail import (
     render_alert_matrix_detail,
 )
-from src.alert_domain.application.matrix.alert_matrix_service import (
+from src.alert_domain.application.matrix.service import (
     CELL_STATE_ALERT,
     CELL_STATE_ERROR,
     CELL_STATE_NO_DATA,

@@ -2,7 +2,7 @@
 import pandas as pd
 import pytest
 
-from src.inline_domain.core.aoi_tt.aoi_tt_decoration import (
+from src.inline_domain.core.aoi_tt.decoration import (
     apply_aoi_tt_decoration, build_aoi_tt_oos_detail,
 )
 from src.inline_domain.core.aoi_tt.alert_points import build_tt_alert_points, normalize_tt_identity

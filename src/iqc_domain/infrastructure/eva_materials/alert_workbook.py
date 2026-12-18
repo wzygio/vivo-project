@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.iqc_domain.core.eva_materials.evaporation import REPORT_COLUMNS
+from src.iqc_domain.core.eva_materials.report import REPORT_COLUMNS
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.alert_decision_sheet import AlertDecisionSheet
 from src.shared_kernel.infrastructure.alert_workbook import edit_alert_workbook, snapshot_metadata

@@ -4,11 +4,11 @@ import app.sections.yield_domain.yield_dashboard as yield_dashboard
 from app.charts.yield_domain.sheet_lot_chart import create_mapping_heatmap
 from app.sections.yield_domain.yield_dashboard import _prepare_mapping_matrices
 from src.shared_kernel.config import ConfigLoader
-from yield_domain.core.mapping.layout import (
+from src.yield_domain.core.mapping.layout import (
     MappingLayout,
     resolve_mapping_layout,
 )
-from yield_domain.core.mapping.panel_position import (
+from src.yield_domain.core.mapping.panel_position import (
     _stable_panel_position_seed,
     parse_panel_id_to_coords,
 )

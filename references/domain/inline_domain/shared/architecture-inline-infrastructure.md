@@ -118,11 +118,11 @@ param_name, site_name, unit_id, param_value`。**任何派生规则不回写原�
 
 | 模块 | Repository | 投影口径 |
 |---|---|---|
-| spc | `spc/spc_repository.py`（约 30 行） | 委托制备 port，`data_type_filter="SPC"` 由应用层固定 |
-| ctq | `ctq/ctq_repository.py` | 委托制备 port，`data_type_filter="CTQ"` 在 repository 注入 |
-| aoi_tt | `aoi_tt/aoi_tt_repository.py` | 按站点后缀从共享快照投影量测，保留 Lot；规格 DAO 独立提供 USL/UCL |
-| monitor | `monitor/monitor_repository.py`（门面）+ `monitor/scrap_repository.py`（报废） | 制备 port 传 `data_type_filter="ALL"`；报废读 `resources/inline_domain/scrap_sheets.xlsx`（全产品单文件）+ `config/domain/inline_domain.yaml → monitor.scrap_factory_mapping` 厂别推断，伪装为 OOC 行 |
-| aoi_rs | `aoi_rs/data_loader.py` | 独立 DAO，不在共享体系内 |
+| spc | `spc/repository.py` | 通用测量委托制备 port，应用层固定 `data_type_filter="SPC"`。Z622 的 ARRAY 专用 PDS 来源见 [ADR-0045](../../../../docs/ADR/0045-z622-spc-pds-source.md) |
+| ctq | `ctq/repository.py` | 委托制备 port，`data_type_filter="CTQ"` 在 repository 注入 |
+| aoi_tt | `aoi_tt/repository.py` | 按站点后缀从共享快照投影量测，保留 Lot；规格 DAO 独立提供 USL/UCL |
+| monitor | `monitor/repository.py`（门面）+ `monitor/scrap_repository.py`（报废） | 制备 port 传 `data_type_filter="ALL"`；报废读 `resources/inline_domain/scrap_sheets.xlsx`（全产品单文件）+ `config/domain/inline_domain.yaml → monitor.scrap_factory_mapping` 厂别推断，伪装为 OOC 行 |
+| aoi_rs | `aoi_rs/repository.py`、`aoi_rs/data_loader.py` | 独立读取明细、过站量和规格，管理产品级快照 |
 
 monitor 的量测类型 `AOI` 与 AOI_TT 共享站点归类。两者继续维护各自的去重粒度和统计口径。
 
@@ -168,7 +168,7 @@ aoi 模块的对齐（2026-08-14 起）：aoi_tt / aoi_rs 各有修饰工作簿
 （`resources/inline_domain/aoi_tt/aoi_tt_oos_decoration.xlsx` /
 `resources/inline_domain/aoi_rs/aoi_rs_oos_decoration.xlsx`，每产品一个 sheet），默认行为 = 自动截断
 （向后兼容），用户可置 flag=False 释放真实值或 Delete 删除；
-两个模块均以 `chart_kind`（lot/sheet）+ `point_id` 区分图点。OOS 和 OOC 的唯一决定来源是产品明细行的 `flag`。由 [AOI 明细合并](../../../../src/inline_domain/core/shared/aoi_ledger.py)保留历史决定，[刷新回执](../../../../src/inline_domain/infrastructure/shared/aoi_refresh.py)单独保存技术元数据。见 [AOI 明细页与行内决定](rules-inline-alert-decoration.md#aoi-明细页与行内决定)。
+两个模块均以 `chart_kind`（lot/sheet）+ `point_id` 区分图点。OOS 和 OOC 的唯一决定来源是产品明细行的 `flag`。由 [AOI 明细合并](../../../../src/inline_domain/core/shared/aoi_ledger.py)保留历史决定，[刷新回执](../../../../src/inline_domain/infrastructure/shared/aoi_refresh.py)单独保存技术元数据。见 [AOI 明细页与行内决定](rules-inline-alert-decoration.md#inline-明细页与行内决定)。
 修饰均在 service 层完成，section 层只消费修饰后数据渲染。
 
 ---

@@ -23,7 +23,7 @@ import pandas as pd
 from src.inline_domain.core.shared.alert_ledger_names import OOS_WORKBOOK_NAMES
 from src.inline_domain.core.shared.aoi_ledger import current_aoi_detail
 
-from src.inline_domain.core.aoi_rs.aoi_rs_calculator import attach_spec_values
+from src.inline_domain.core.aoi_rs.calculator import attach_spec_values
 from src.inline_domain.core.shared.auto_decoration import apply_tri_state_decoration
 
 AOI_RS_OOS_DECORATION_FILE_NAME = OOS_WORKBOOK_NAMES["aoi_rs"]

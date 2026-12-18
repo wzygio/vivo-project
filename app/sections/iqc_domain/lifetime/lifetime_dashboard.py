@@ -11,10 +11,10 @@ from app.components.product_labels import get_product_label_formatter
 from app.charts.iqc_domain.lifetime import build_lifetime_chart
 from app.sections.shared.alert_results import read_alert_result
 from app.sections.iqc_domain.lifetime.ledger_admin import render_lifetime_ledger_admin
-from src.iqc_domain.application.lifetime.lifetime import LifetimeReportService
+from src.iqc_domain.application.lifetime.service import LifetimeReportService
 from src.iqc_domain.composition import build_lifetime_alert_store, build_lifetime_service, load_lifetime_specs
 from src.iqc_domain.core.lifetime.alerts import LIFETIME_THRESHOLD, evaluate_lifetime_specs
-from src.iqc_domain.core.lifetime.lifetime import BATCH_COLUMN, filter_report
+from src.iqc_domain.core.lifetime.report import BATCH_COLUMN, filter_report
 from src.shared_kernel.config import ConfigLoader
 
 logger = logging.getLogger(__name__)

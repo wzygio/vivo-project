@@ -1,6 +1,6 @@
 # MWD 月周日趋势处理算法
 
-主流程入口：`src/yield_domain/core/mwd_trend/mwd_trend_processor.py`
+主流程入口：`src/yield_domain/core/mwd_trend/processor.py`
 
 完整的数据流、公式、跨月数字示例和边界见
 [MWD 指定良损算法逻辑](../../../design/yield_domain/mwd_trend/algorithm-mwd-trend-specified-loss.md)。
@@ -90,7 +90,7 @@ Code 使用 `daily_generator.generate_daily_counts`，执行以下算法：
 月内日度不良数合计 = 容量允许范围内的月度目标整数
 ```
 
-Group 不执行上述日度生成算法。`mwd_trend_processor.py` 将 Code 最终日度按
+Group 不执行上述日度生成算法。`mwd_trend/processor.py` 将 Code 最终日度按
 `(日期, defect_group)` 求和得到 Group 日度；日期和每日投入直接复用 Code
 `daily_full`，不再从 Panel 准备原始 Group 日度宽表。随后聚合 Group 周度和月度基础
 值；Group Sheet 只覆写最终 Group 月度结果。
@@ -133,10 +133,10 @@ Mapping 入口再次应用同一倍率边界；非有限值或无法解析的倍
 
 - `modifier_table.py`：修饰表读取、校验、回写、回退目标和 Mapping 倍率；
 - `daily_generator.py`：Code 插值、稳定扰动、逐月归一化和整数分配；
-- `mwd_trend_processor.py`：Code 编排、Code 到 Group 日度汇总及 Group 月度覆写；
+- `mwd_trend/processor.py`：Code 编排、Code 到 Group 日度汇总及 Group 月度覆写；
 - `aggregation.py`：从最终日度聚合周度、月度；
 - `formatting.py`：生成前端使用的数据结构；
-- `mapping/mapping_processor.py`：应用 Code 月度倍率后继续既有级联逻辑；
+- `mapping/processor.py`：应用 Code 月度倍率后继续既有级联逻辑；
 - `application/yield_service.py`：通过 `get_modifier_context` 共享修饰表同步、两级目标和
   Mapping 倍率缓存。
 

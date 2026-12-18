@@ -36,7 +36,7 @@ from app.sections.inline_domain.ctq.ctq_dashboard import (
 )
 from app.utils.app_setup import AppSetup
 from app.utils.step_labels import get_cached_step_description_map
-from src.inline_domain.application.ctq.ctq_service import (
+from src.inline_domain.application.ctq.service import (
     CtqReportBuildError,
     CtqReportService,
 )
@@ -45,7 +45,7 @@ from src.inline_domain.application.shared.decorated_features import fetch_decora
 from src.inline_domain.application.shared.decision_signature import get_scope_decision_signature
 from src.inline_domain.composition import build_ctq_repository, refresh_raw_measurements
 from src.inline_domain.infrastructure.shared.outlier_filter_rules import outlier_filter_input_signature
-from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+from src.inline_domain.application.monitor.service import MonitorAnalysisService
 from src.inline_domain.infrastructure.shared.alert_ledger_repository import (
     AlertLedgerReadError,
 )

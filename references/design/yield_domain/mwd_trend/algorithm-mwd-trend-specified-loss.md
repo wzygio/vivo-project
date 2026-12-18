@@ -100,7 +100,7 @@ Group 使用独立的解析策略：应用层调用同一函数时设置
 
 主要程序：
 
-- `mwd_trend/mwd_trend_processor.py::create_code_level_mwd_trend_data`
+- `mwd_trend/processor.py::create_code_level_mwd_trend_data`
 - `mwd_trend/data_preparation.py::prepare_code_raw_data`
 - `mwd_trend/daily_generator.py::generate_daily_counts`
 - `mwd_trend/daily_generator.py::allocate_integer_counts`
@@ -442,10 +442,10 @@ Code 最终日度整数
 
 对应程序：
 
-- `mwd_trend_processor.py::_build_group_daily_from_code_data`：从 Code 日度汇总
+- `mwd_trend/processor.py::_build_group_daily_from_code_data`：从 Code 日度汇总
   Group 日度；
 - `aggregation.py::safe_trend_aggregator`：从 Group 日度生成周度和月度基础值；
-- `mwd_trend_processor.py::_apply_group_monthly_overrides`：只覆写最终月度值。
+- `mwd_trend/processor.py::_apply_group_monthly_overrides`：只覆写最终月度值。
 
 仅当 Group Sheet 对该 Group 的当月有指定良损时，才转换为该月覆写整数：
 

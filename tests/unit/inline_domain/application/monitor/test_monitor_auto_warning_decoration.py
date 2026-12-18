@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.inline_domain.application.monitor import monitor_service
+from src.inline_domain.application.monitor import service as monitor_service
 from src.inline_domain.application.shared import decorated_data
-from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
+from src.inline_domain.application.monitor.service import MonitorAnalysisService
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 
 

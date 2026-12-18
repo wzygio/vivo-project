@@ -27,7 +27,7 @@ from app.sections.alert_domain.matrix.alert_matrix import (
     render_alert_matrix_filter_bar,
     render_matrix_refresh_controls,
 )
-from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import has_daily_matrix_snapshot
+from src.alert_domain.infrastructure.matrix.snapshot import has_daily_matrix_snapshot
 
 st.set_page_config(page_title="自动预警看板", layout="wide", initial_sidebar_state="collapsed")
 AppSetup.initialize_app()

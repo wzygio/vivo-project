@@ -1,6 +1,6 @@
 # Sheet/Lot 不良率处理算法
 
-对应程序：`src/yield_domain/core/sheet_lot/sheet_lot_processor.py`
+对应程序：`src/yield_domain/core/sheet_lot/processor.py`
 
 ## 一、Lot 级：`calculate_lot_defect_rates`
 

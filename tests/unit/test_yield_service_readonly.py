@@ -11,8 +11,8 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from yield_domain.application import yield_service
-from yield_domain.application.yield_service import YieldAnalysisService
+from src.yield_domain.application import yield_service
+from src.yield_domain.application.yield_service import YieldAnalysisService
 
 
 @pytest.fixture(autouse=True)

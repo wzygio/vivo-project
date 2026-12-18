@@ -8,8 +8,8 @@ import pytest
 
 from src.inline_domain.application.shared.decorated_features import fetch_decorated_features
 from src.inline_domain.application.monitor.live_source import LiveMonitorSource, _cached_live_payload
-from src.inline_domain.application.ctq.ctq_service import CtqReportService
-from src.inline_domain.application.spc.spc_service import SpcReportService
+from src.inline_domain.application.ctq.service import CtqReportService
+from src.inline_domain.application.spc.service import SpcReportService
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.shared_kernel.config import ConfigLoader
 from src.inline_domain.infrastructure.shared.date_exclusion import apply_inline_date_exclusion
@@ -166,7 +166,7 @@ def test_oos_monitor_consumes_filtered_counts_and_denominators_from_readers(inpu
 @pytest.mark.parametrize("kind", ["spc", "ctq"])
 def test_new_cache_policy_preserves_native_payload_during_service_reload(inputs, kind):
     _policy, rows, specs, _root = inputs
-    module = importlib.import_module(f"src.inline_domain.application.{kind}.{kind}_service")
+    module = importlib.import_module(f"src.inline_domain.application.{kind}.service")
     original_symbols = module.__dict__.copy()
     service = getattr(module, "SpcReportService" if kind == "spc" else "CtqReportService")
     fetch = getattr(service, f"fetch_{kind}_report_payload")

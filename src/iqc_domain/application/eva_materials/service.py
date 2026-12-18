@@ -6,7 +6,7 @@ from typing import Protocol
 
 import pandas as pd
 
-from src.iqc_domain.core.eva_materials.evaporation import REPORT_COLUMNS, project_report
+from src.iqc_domain.core.eva_materials.report import REPORT_COLUMNS, project_report
 
 
 class IqcSourceUnavailable(RuntimeError):

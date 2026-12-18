@@ -152,7 +152,7 @@ def test_lifetime_publication_refreshes_batch_index_after_success(monkeypatch):
 
     from api.inspection import producers_auxiliary as producers
     from src.iqc_domain import composition as iqc
-    from src.iqc_domain.application.lifetime import alerts
+    from src.iqc_domain.application.lifetime import alert_publication as alerts
 
     calls = []
     store = SimpleNamespace(reserve_sample_numbers=object())

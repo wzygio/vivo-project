@@ -22,11 +22,11 @@ sys.modules.setdefault("streamlit_echarts", _streamlit_echarts_stub)
 from app.sections.inline_domain.monitor.monitor_dashboard import (
     get_cached_alarm_detail_tables,
 )
-from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportService
-from src.inline_domain.application.aoi_tt.aoi_tt_service import AoiTtReportService
-from src.inline_domain.application.ctq.ctq_service import CtqReportService
-from src.inline_domain.application.monitor.monitor_service import MonitorAnalysisService
-from src.inline_domain.application.spc.spc_service import SpcReportService
+from src.inline_domain.application.aoi_rs.service import AoiRsReportService
+from src.inline_domain.application.aoi_tt.service import AoiTtReportService
+from src.inline_domain.application.ctq.service import CtqReportService
+from src.inline_domain.application.monitor.service import MonitorAnalysisService
+from src.inline_domain.application.spc.service import SpcReportService
 
 GLOBAL_CACHE_TTL_SECONDS = 12 * 60 * 60
 

@@ -15,7 +15,7 @@ from datetime import date
 
 import pandas as pd
 
-from src.inline_domain.core.aoi_rs.aoi_rs_calculator import (
+from src.inline_domain.core.aoi_rs.calculator import (
     attach_spec_values,
     build_lot_point_df,
     build_period_density_df,
@@ -26,7 +26,7 @@ from src.inline_domain.core.shared.decoration_window import DecorationWindow, de
 from src.inline_domain.core.shared.oos_decoration import (
     merge_detail_with_decoration_flags,
 )
-from src.inline_domain.core.aoi_rs.aoi_rs_decoration import (
+from src.inline_domain.core.aoi_rs.decoration import (
     AOI_RS_OOS_KEY_COLUMNS,
     apply_aoi_rs_decoration as apply_standard_decoration,
     normalize_aoi_rs_points,

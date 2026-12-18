@@ -17,7 +17,7 @@ import hashlib
 
 import pandas as pd
 
-from src.inline_domain.core.spc.spc_calculator import build_available_period_axis
+from src.inline_domain.core.spc.calculator import build_available_period_axis
 
 _INDICATOR_KEYS = ["factory", "step_id", "tt_name", "particle_size"]
 # 规格表无 factory 列（step_id 全局唯一隐含厂别），规格匹配备用键

@@ -116,7 +116,7 @@ def capture_capability_metadata(
     for product in selected:
         cat = catalog.loc[catalog.prod_code.astype(str).eq(product), CATALOG_COLUMNS].copy()
         if product == "Z622":
-            from src.inline_domain.infrastructure.spc.spc_repository import build_z622_metadata_repository
+            from src.inline_domain.infrastructure.spc.repository import build_z622_metadata_repository
 
             cat = build_z622_metadata_repository().get_parameter_catalog(product)
         cat["ref_param_name"] = cat.ref_param_name.astype(str).str.strip().str.upper()

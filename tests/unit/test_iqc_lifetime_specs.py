@@ -4,7 +4,7 @@ from io import BytesIO
 import pandas as pd
 import pytest
 
-from src.iqc_domain.application.lifetime.alerts import publish_lifetime_alerts
+from src.iqc_domain.application.lifetime.alert_publication import publish_lifetime_alerts
 from src.iqc_domain.composition import load_lifetime_specs
 from src.iqc_domain.core.lifetime.alerts import evaluate_lifetime_specs, lifetime_spec_alerts
 from src.iqc_domain.infrastructure.lifetime.workbooks import LifetimeAlertWorkbook, read_lifetime_specs

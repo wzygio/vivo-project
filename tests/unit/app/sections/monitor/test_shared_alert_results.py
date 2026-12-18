@@ -66,7 +66,7 @@ def test_two_callers_share_selection_cache_and_receive_safe_copies(saved_spc, mo
 
 def test_matrix_state_and_details_use_common_saved_selection(saved_spc, monkeypatch):
     from app.sections.shared.alert_results import read_alert_result
-    from src.alert_domain.application.matrix.alert_matrix_service import AlertMatrixContext, MATRIX_ROWS
+    from src.alert_domain.application.matrix.service import AlertMatrixContext, MATRIX_ROWS
     from app.sections.alert_domain.matrix import detail_inputs as details
     day = date(2026, 10, 27)
     context = AlertMatrixContext(day, alert_result_loader=read_alert_result)

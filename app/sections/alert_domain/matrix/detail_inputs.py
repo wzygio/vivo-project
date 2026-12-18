@@ -37,7 +37,7 @@ def _resolve_db_manager(db_manager: Any) -> Any:
 
 def _report_end_date() -> date:
     """与各单产品报表页一致的时间窗终点（起点由各域 get_default_*_start_date 推导）。"""
-    from src.inline_domain.application.monitor.monitor_service import (
+    from src.inline_domain.application.monitor.service import (
         MonitorAnalysisService,
     )
 
@@ -56,7 +56,7 @@ def _load_spc_view(db_manager: Any, prod_code: str):
         get_scope_decision_signature,
     )
     from src.inline_domain.application.spc.dtos import SpcQueryConfig
-    from src.inline_domain.application.spc.spc_service import SpcReportService
+    from src.inline_domain.application.spc.service import SpcReportService
     from src.inline_domain.composition import build_spc_input_signature, build_spc_repository
 
     end_date = _report_end_date()
@@ -105,7 +105,7 @@ def _load_oos_charts(
             CTQ_OOS_ALERT_KEY_COLUMN_MAP,
             get_default_ctq_start_date,
         )
-        from src.inline_domain.application.ctq.ctq_service import CtqReportService
+        from src.inline_domain.application.ctq.service import CtqReportService
         from src.inline_domain.application.shared.decision_signature import (
             get_scope_decision_signature,
         )
@@ -140,7 +140,7 @@ def _load_oos_charts(
             AOI_TT_ALERT_KEY_MAP,
             get_default_aoi_tt_start_date,
         )
-        from src.inline_domain.application.aoi_tt.aoi_tt_service import (
+        from src.inline_domain.application.aoi_tt.service import (
             AoiTtReportService,
         )
         from src.inline_domain.application.aoi_tt.dtos import AoiTtQueryConfig
@@ -177,7 +177,7 @@ def _load_oos_charts(
             AOI_RS_ALERT_PASS_THROUGH_KEY_MAP,
             get_default_aoi_rs_start_date,
         )
-        from src.inline_domain.application.aoi_rs.aoi_rs_service import (
+        from src.inline_domain.application.aoi_rs.service import (
             AoiRsReportService,
         )
         from src.inline_domain.application.aoi_rs.dtos import AoiRsQueryConfig
@@ -255,7 +255,7 @@ def _spc_detail_signature(prod_code: str, cell_signature: str) -> str:
 
 def _yield_detail_signature(prod_code: str, cell_signature: str) -> str:
     """详情包含跨指标图像；其缓存独立跟踪完整输入，不扩大矩阵判据的依赖。"""
-    from yield_domain.application.yield_service import YieldAnalysisService
+    from src.yield_domain.application.yield_service import YieldAnalysisService
 
     config = ConfigLoader.load_config(prod_code)
     product_dir = ConfigLoader.get_domain_resource_dir("yield_domain") / prod_code
@@ -271,7 +271,7 @@ def _yield_detail_signature(prod_code: str, cell_signature: str) -> str:
 
 def _load_yield_charts(db_manager: Any, prod_code: str) -> dict:
     """Only acquire chart data. The saved selection already contains the alert records."""
-    from yield_domain.application.yield_service import YieldAnalysisService
+    from src.yield_domain.application.yield_service import YieldAnalysisService
 
     config = ConfigLoader.load_config(prod_code)
     product_dir = ConfigLoader.get_domain_resource_dir("yield_domain") / prod_code

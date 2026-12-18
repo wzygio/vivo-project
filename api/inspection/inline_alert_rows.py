@@ -3,7 +3,7 @@ from datetime import date
 import logging
 
 from src.inline_domain import composition as inline
-from src.inline_domain.core.monitor.cpk_summary import CPK_THRESHOLD
+from src.inline_domain.core.monitor.current_cpk_detail import CPK_THRESHOLD
 from src.inline_domain.infrastructure.monitor import published_alert_rows as store
 from src.shared_kernel.config import ConfigLoader
 from src.shared_kernel.infrastructure.api_workbook_cache import BoundedWorkbookCache, WorkbookVersionError

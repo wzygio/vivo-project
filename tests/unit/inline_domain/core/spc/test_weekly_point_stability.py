@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from src.inline_domain.core.monitor.monitor_calculator import preprocess_sheet_features
-from src.inline_domain.core.spc.spc_calculator import build_period_capability_report
+from src.inline_domain.core.monitor.calculator import preprocess_sheet_features
+from src.inline_domain.core.spc.calculator import build_period_capability_report
 from src.inline_domain.application.spc.dtos import SpcQueryConfig
 from src.inline_domain.infrastructure.shared.measurement_preparation import InlineMeasurementPreparationRepository
 

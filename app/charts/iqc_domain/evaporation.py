@@ -7,7 +7,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.colors import qualitative
 
-from src.iqc_domain.core.eva_materials.evaporation import TREND_CHARACTERISTICS
+from src.iqc_domain.core.eva_materials.report import TREND_CHARACTERISTICS
 
 POINT_COLUMNS = (
     '物料号', '物料描述', '产品型号', '特性项目', '检验时间',

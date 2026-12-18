@@ -7,7 +7,7 @@ from typing import Any, Optional
 import numpy as np
 import pandas as pd
 
-from yield_domain.core.mapping.layout import MappingLayout, resolve_mapping_layout
+from src.yield_domain.core.mapping.layout import MappingLayout, resolve_mapping_layout
 
 
 _LINE_HOTSPOT_RANDOM_MAX = 2

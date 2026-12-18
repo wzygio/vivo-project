@@ -71,7 +71,7 @@ def _split_summary_workbook_locked(source: Path, targets: Mapping[str, Path], *,
     try:
         if source.read_bytes()[:2] == b"PK":
             from openpyxl import load_workbook
-            from src.alert_domain.infrastructure.capability.capability_rebuild_provenance import workbook_signature
+            from src.alert_domain.infrastructure.capability.rebuild_provenance import workbook_signature
             if (expected_source_signature is not None
                     and workbook_signature(pd.read_excel(source, sheet_name=None)) != expected_source_signature):
                 raise RuntimeError("Source workbook changed after historical planning")
@@ -165,7 +165,7 @@ def _split_com(source: Path, stages: Mapping[str, Path], revised: Mapping[str, p
         excel.AutomationSecurity = 3
         original = excel.Workbooks.Open(str(source), UpdateLinks=0, ReadOnly=True)
         if expected_source_signature is not None:
-            from src.alert_domain.infrastructure.capability.capability_rebuild_provenance import workbook_signature
+            from src.alert_domain.infrastructure.capability.rebuild_provenance import workbook_signature
             frames = {}
             for worksheet in original.Worksheets:
                 values = worksheet.UsedRange.Value

@@ -6,7 +6,7 @@ import pandas as pd
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from src.iqc_domain.application.lifetime.lifetime import LifetimeSourceUnavailable
+from src.iqc_domain.application.lifetime.service import LifetimeSourceUnavailable
 
 logger = logging.getLogger(__name__)
 REPORT_SQL = """

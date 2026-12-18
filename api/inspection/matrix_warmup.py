@@ -17,7 +17,7 @@ for import_path in (REPO_ROOT, REPO_ROOT / "src"):
         sys.path.insert(0, str(import_path))
 
 from src.alert_domain.composition import warm_alert_matrix
-from src.alert_domain.infrastructure.matrix.alert_matrix_snapshot import DailyMatrixSnapshot
+from src.alert_domain.infrastructure.matrix.snapshot import DailyMatrixSnapshot
 
 
 def main(

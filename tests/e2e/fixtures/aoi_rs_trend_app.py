@@ -7,8 +7,8 @@ import pandas as pd
 import streamlit as st
 
 from app.sections.inline_domain.aoi_rs.trend_alerts import render_aoi_rs_trend_alerts
-from src.inline_domain.application.aoi_rs.aoi_rs_service import AoiRsReportBuildError, AoiRsReportViewModel
-from src.inline_domain.core.aoi_rs.aoi_rs_calculator import build_lot_point_df, build_period_trend_df, build_sheet_point_df
+from src.inline_domain.application.aoi_rs.service import AoiRsReportBuildError, AoiRsReportViewModel
+from src.inline_domain.core.aoi_rs.calculator import build_lot_point_df, build_period_trend_df, build_sheet_point_df
 from src.inline_domain.core.aoi_rs.trend_alerts import evaluate_aoi_rs_trends
 from src.shared_kernel.config import ConfigLoader
 

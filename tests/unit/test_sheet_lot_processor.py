@@ -1,6 +1,6 @@
 import pandas as pd
 
-from yield_domain.core.sheet_lot.sheet_lot_processor import (
+from src.yield_domain.core.sheet_lot.processor import (
     _filter_lots_by_warehousing_window,
 )
 
