@@ -135,7 +135,7 @@ def _id(raw: object) -> str:
     return value
 
 
-def group(rows: Iterable[Row], enabled: list[str]) -> Preview:
+def group(rows: Iterable[Row], enabled: list[str], *, selected_product: str | None = None) -> Preview:
     lines: dict[tuple[str | None, str, str], list[int]] = {}
     # None is an API-wide lookup. Never merge these rows into an explicitly scoped batch.
     groups = {p: {"lot_ids": [], "sheet_ids": []} for p in [None, *enabled]}
@@ -147,12 +147,14 @@ def group(rows: Iterable[Row], enabled: list[str]) -> Preview:
         try:
             if product is not None and not isinstance(product, str):
                 raise InputError("请将产品型号以文本格式保存。")
-            code = (product or "").strip().upper() or None
+            code = (product or "").strip().upper() or selected_product
+            if selected_product and code != selected_product:
+                raise InputError("文件中的产品与所选产品不一致，请核对或选择全部启用产品。")
             if code not in groups:
                 raise InputError("产品不在可选范围。")
             pair = {"lot": _id(lot), "sheet": _id(sheet)}
             if not any(pair.values()):
-                raise InputError("缺少 Lot 和 Sheet。")
+                raise InputError("所选 ID 列为空，请核对查询对象和列映射。")
         except InputError as exc:
             errors.append({"行号": number, "原因": str(exc)})
             continue

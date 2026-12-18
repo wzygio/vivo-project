@@ -39,20 +39,22 @@ def test_second_chunk_failure_preserves_snapshot_on_force_refresh(repository, mo
     row().to_parquet(repository.snapshot_path)
     original = repository.snapshot_path.read_bytes()
     calls = []
-    def fetch(*args):
+    def fetch(*args, lot_ids):
+        assert lot_ids is None
         calls.append(args)
         if len(calls) == 2:
             raise RuntimeError("private SQL")
         return row().assign(panel_id="NEW")
     monkeypatch.setattr(module, "load_panel_details", fetch)
     result = repository.get_panel_details(query(), force_refresh=True)
+    assert len(calls) == 2
     assert result.panel_id.tolist() == ["OLD"]
     assert result.attrs["data_health"]["status"] == "stale"
     assert repository.snapshot_path.read_bytes() == original
 
 
 def test_no_snapshot_failure_is_unavailable(repository, monkeypatch):
-    monkeypatch.setattr(module, "load_panel_details", lambda *args: (_ for _ in ()).throw(RuntimeError("private")))
+    monkeypatch.setattr(module, "load_panel_details", lambda *args, lot_ids: (_ for _ in ()).throw(RuntimeError("private")))
     result = repository.get_panel_details(query())
     assert result.empty
     assert result.attrs["data_health"]["status"] == "unavailable"
@@ -61,7 +63,7 @@ def test_no_snapshot_failure_is_unavailable(repository, monkeypatch):
 
 def test_empty_success_is_fresh_and_reusable(repository, monkeypatch):
     calls = []
-    monkeypatch.setattr(module, "load_panel_details", lambda *args: calls.append(args) or pd.DataFrame())
+    monkeypatch.setattr(module, "load_panel_details", lambda *args, lot_ids: calls.append(args) or pd.DataFrame())
     result = repository.get_panel_details(query())
     assert result.empty
     assert result.attrs["data_health"]["status"] == "fresh"
@@ -74,11 +76,11 @@ def test_empty_success_is_fresh_and_reusable(repository, monkeypatch):
 
 
 def test_incremental_failure_keeps_original_health_and_bytes(repository, monkeypatch):
-    monkeypatch.setattr(module, "load_panel_details", lambda *args: row())
+    monkeypatch.setattr(module, "load_panel_details", lambda *args, lot_ids: row())
     fresh = repository.get_panel_details(query())
     before = repository.snapshot_path.read_bytes()
     repository.SNAPSHOT_TTL_HOURS = -1
-    monkeypatch.setattr(module, "load_panel_details", lambda *args: (_ for _ in ()).throw(RuntimeError("private")))
+    monkeypatch.setattr(module, "load_panel_details", lambda *args, lot_ids: (_ for _ in ()).throw(RuntimeError("private")))
     stale = repository.get_panel_details(query())
     assert stale.attrs["data_health"]["status"] == "stale"
     assert stale.attrs["data_health"]["refreshed_at"] == fresh.attrs["data_health"]["refreshed_at"]
@@ -110,7 +112,7 @@ def test_incremental_refresh_uses_global_days_in_source_time(repository, monkeyp
 def test_source_health_survives_display_shift(repository, monkeypatch):
     repository.data_forward_policy = DataForwardPolicy(enabled=True, offset_days=4)
     windows = []
-    def fetch(db, start, end, *args):
+    def fetch(db, start, end, *args, lot_ids):
         windows.append((start, end))
         return row()
     monkeypatch.setattr(module, "load_panel_details", fetch)

@@ -16,7 +16,7 @@
 
 输入为 11 位 Sheet。ARRAY 成员按原号精确匹配。OLED 和 TP 各自检查在 Sheet 后拼接 `1`、`2` 的两个 Glass。只返回真实命中的 `glass_ids`，原始 11 位编号保留在 `matched_inputs`。例如只找到尾号 2 时，不把尾号 1 计入命中。IQC 限 OLED。
 
-只有 Lot 时，趋势因子返回 `not_applicable / sheet_required`。所有 Sheet 长度都不符合时返回 `not_applicable / sheet_length`。有效与无效片号混合时，仅处理有效片号。可读取的趋势来源标记 `partial / sheet_length`。
+报表选择 Lot 时先[按批号查片](overview-quality-trace.md#报表按批号查片)，用本产品查到的片号核对趋势。无对应片号或来源不可用分别提示 `lot_sheets_empty` 或 `lot_sheets_unavailable`。API 未启用补片且只有 Lot 时，趋势因子返回 `not_applicable / sheet_required`。所有 Sheet 长度都不符合时返回 `not_applicable / sheet_length`。有效与无效片号混合时，仅处理有效片号。可读取的趋势来源标记 `partial / sheet_length`。
 
 ## AOI 共用的日趋势规则
 

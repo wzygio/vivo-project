@@ -66,8 +66,10 @@ const counters = () => {
       await page.keyboard.press('Escape');
     };
     if (!published) await set('.st-key-quality_trace_lots textarea', '001，001');
-    await set('.st-key-quality_trace_sheets textarea', process.env.TRACE_E2E_SHEET);
-    await text(published ? '待查询 1 个 ID，已合并 0 个重复项。' : '待查询 2 个 ID，已合并 1 个重复项。').waitFor();
+    await page.locator('.st-key-quality_trace_id_type').getByText('Sheet ID').click();
+    await set('.st-key-quality_trace_sheets textarea', Array(published ? 1 : 2).fill(process.env.TRACE_E2E_SHEET).join('，'));
+    await text(published ? '待查询 1 个 ID，已合并 0 个重复项。' : '待查询 1 个 ID，已合并 1 个重复项。').waitFor();
+    assert.equal(await page.locator('.st-key-quality_trace_lots textarea').count(), 0);
     await check('preview');
     assert.equal(counters().request, 0);
     await submit.click();
@@ -82,10 +84,10 @@ const counters = () => {
     if (published) assert(result.matches.some(m => m.factor === 'SPC-CPK'));
     await check('manual');
     if (!published) {
-      assert.equal(result.matches.length, 18);
+      assert.equal(result.matches.length, 16);
       assert.deepEqual([...new Set(result.matches.map(m => m.product))].sort(), ['M678', 'Z517']);
-      assert.equal(result.summary.matched_count, 2);
-      assert.equal(result.input_rows.length, 2);
+      assert.equal(result.summary.matched_count, 1);
+      assert.equal(result.input_rows.length, 1);
       await page.screenshot({ path: path.join(output, 'manual.png'), fullPage: true });
       await set('input[placeholder^="输入 ID、站点"]', 'nothing');
       await text('当前筛选未找到匹配明细。').waitFor();
@@ -154,13 +156,13 @@ const counters = () => {
       await page.getByText(/有 1 行输入需要修正/).waitFor();
       assert(await submit.isDisabled());
       await csv('product,lot_id,sheet_id,unrelated\nZ517,001,00000000002,hidden');
-      await text('待查询 2 个 ID，已合并 0 个重复项。').waitFor();
+      await text('待查询 1 个 ID，已合并 0 个重复项。').waitFor();
       assert.equal(counters().request, 7);
       await submit.click();
       await waitResult('Z517');
       const fromCsv = await download();
       assert.deepEqual(fromCsv.matches, result.matches.filter(m => m.product === 'Z517'));
-      assert.deepEqual(fromCsv.input_rows.map(i => i.rows), [[2], [2]]);
+      assert.deepEqual(fromCsv.input_rows.map(i => i.rows), [[2]]);
       assert(!JSON.stringify(fromCsv).includes('hidden'));
       await check('csv');
       await file.setInputFiles({
@@ -168,7 +170,7 @@ const counters = () => {
         buffer: Buffer.from(process.env.TRACE_E2E_XLSX, 'base64'),
       });
       await button('下载本次查询 JSON').waitFor({ state: 'detached' });
-      await text('待查询 2 个 ID，已合并 0 个重复项。').waitFor();
+      await text('待查询 1 个 ID，已合并 0 个重复项。').waitFor();
       await page.screenshot({ path: path.join(output, 'xlsx.png'), fullPage: true });
       assert.equal(counters().request, 8);
       await submit.click();
@@ -195,7 +197,7 @@ const counters = () => {
       assert.equal(counters().page, steps.initial.page);
       await page.setViewportSize({ width: 1440, height: 1000 });
       await csv('custom\n00000000002');
-      await page.getByText('请选择 Lot 或 Sheet 所在的列。').waitFor();
+      await page.getByText('请选择 Sheet 所在的列。').waitFor();
       const selectColumn = async (label, name) => {
         const control = page.getByRole('combobox', { name: label, exact: true });
         await control.click();
@@ -231,10 +233,24 @@ const counters = () => {
       assert.equal(counters().request, 13);
       await submit.click();
       await waitResult();
-      await text('趋势关联需要 Sheet ID。请补充后重新查询。').waitFor();
-      assert.deepEqual((await download()).meta.modules, result.meta.modules);
+      await page.getByText(/已为 1 \/ 1 个 Lot 关联 1 个 Sheet/).waitFor();
+      const expanded = await download();
+      assert.deepEqual(expanded.meta.modules, result.meta.modules);
+      assert.deepEqual(expanded.lot_sheets.Z517.L3Z66A006, ['L3Z66A00601']);
+      assert(expanded.matches.some(m => m.matched_sheet_ids.includes('L3Z66A00601')));
+      assert(expanded.matches.every(m => m.matched_inputs.every(i => i.type === 'lot')));
       assert.equal(counters().request, 14);
       await check('all_modules_lot');
+      await text('上传文件').click();
+      await csv('product,lot_id,sheet_id\nZ517,L3Z66A006,00000000002\nZ517,L3Z66A006,00000000003');
+      await text('待查询 1 个 ID，已合并 1 个重复项。').waitFor();
+      await submit.click();
+      await waitResult('Z517');
+      const lotUpload = await download();
+      assert.deepEqual(lotUpload.input_rows, [{type: 'lot', id: 'L3Z66A006', rows: [2, 3]}]);
+      assert.deepEqual(lotUpload.matches, expanded.matches.filter(m => m.product === 'Z517'));
+      assert.equal(counters().request, 15);
+      await check('upload_lot');
     }
     fs.writeFileSync(path.join(output, 'checks.json'), JSON.stringify(steps, null, 2));
   } finally {

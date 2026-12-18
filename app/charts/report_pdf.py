@@ -44,16 +44,19 @@ class IndicatorPdfReport:
     def __init__(
         self,
         document: pymupdf.Document,
-        start_date: date,
-        end_date: date,
+        start_date: date | None = None,
+        end_date: date | None = None,
         *,
         report_name: str = "AOI_RS",
         title: str | None = None,
+        period_label: str = "",
     ) -> None:
         self.document = document
         self.report_name = report_name
         self.title = title or f"{report_name}监控报表"
-        self.period = f"报表期间：{start_date} ~ {end_date}"
+        if not period_label and (start_date is None or end_date is None):
+            raise ValueError("A report period or explicit label is required")
+        self.period = period_label or f"报表期间：{start_date} ~ {end_date}"
         self.font = pymupdf.Font("cjk")
         self._scope: tuple[str, str] | None = None
         self._page_number: int | None = None
@@ -70,7 +73,7 @@ class IndicatorPdfReport:
                 return
         raise ValueError("Report heading does not fit the PDF layout")
 
-    def _new_page(self, subtitle: str) -> pymupdf.Page:
+    def new_page(self, subtitle: str) -> pymupdf.Page:
         page = self.document.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
         page.insert_font(fontname=FONT_NAME, fontbuffer=self.font.buffer)
         self._text(
@@ -86,6 +89,7 @@ class IndicatorPdfReport:
             size=12,
         )
         self._page_number = page.number
+        self._scope = None
         self._row_count = 0
         return page
 
@@ -106,7 +110,7 @@ class IndicatorPdfReport:
             subtitle = f"产品：{product}"
             if factory:
                 subtitle += f"    厂别：{factory}"
-            self._new_page(subtitle)
+            self.new_page(subtitle)
             self._scope = scope
         page = self.document[self._page_number]
         top = 105 + self._row_count * ROW_HEIGHT
@@ -128,7 +132,7 @@ class IndicatorPdfReport:
     ) -> None:
         # Empty products stay visible in the report rather than silently disappearing.
         for offset in range(0, len(products), 18):
-            page = self._new_page("数据范围说明")
+            page = self.new_page("数据范围说明")
             self._text(
                 page,
                 pymupdf.Rect(MARGIN, 110, PAGE_WIDTH - MARGIN, 150),
@@ -168,15 +172,13 @@ def _export_figure(source: go.Figure, title: str) -> go.Figure:
     return figure
 
 
-def build_chart_report_pdf(
-    rows: Iterable[ReportChartRow], *, title: str, start_date: date, end_date: date, temp_root: Path,
-    products: Sequence[str] = (), factories: Sequence[str] = (),
-) -> bytes:
-    """Batch-render the selected figures and embed the images before cleanup."""
+def append_chart_rows(
+    writer: IndicatorPdfReport, rows: Iterable[ReportChartRow], *, temp_root: Path,
+) -> set[str]:
+    """Render in bounded batches and release images before adding other sections."""
     temp_root.mkdir(parents=True, exist_ok=True)
     pending = iter(rows)
-    with TemporaryDirectory(prefix="report_export_", dir=temp_root) as path, pymupdf.open() as document:
-        writer = IndicatorPdfReport(document, start_date, end_date, report_name=title, title=title)
+    with TemporaryDirectory(prefix="report_export_", dir=temp_root) as path:
         image_bytes = 0
         exported_products: set[str] = set()
         while batch := list(islice(pending, ROWS_PER_BATCH)):
@@ -201,6 +203,17 @@ def build_chart_report_pdf(
                 offset = end
             for image in images:
                 image.unlink()
+        return exported_products
+
+
+def build_chart_report_pdf(
+    rows: Iterable[ReportChartRow], *, title: str, start_date: date, end_date: date, temp_root: Path,
+    products: Sequence[str] = (), factories: Sequence[str] = (),
+) -> bytes:
+    """Batch-render the selected figures and embed the images before cleanup."""
+    with pymupdf.open() as document:
+        writer = IndicatorPdfReport(document, start_date, end_date, report_name=title, title=title)
+        exported_products = append_chart_rows(writer, rows, temp_root=temp_root)
         if not len(document):
             raise ReportExportError("当前筛选条件下暂无可导出的图像。")
         writer.append_empty_products([product for product in products if product not in exported_products], factories)

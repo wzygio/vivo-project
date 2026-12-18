@@ -56,6 +56,28 @@ def test_full_request_uses_only_explicit_ids_and_all_pages(config, monkeypatch):
     assert "fixture" not in str(result)
 
 
+def test_lot_request_keeps_mapping_on_all_pages(monkeypatch):
+    ids = {"lot_ids": ["L3Z66A006"], "sheet_ids": []}
+    pages = [_page("A", True), _page("B")]
+    for page in pages:
+        page["lot_sheets"] = {"Z517": {"L3Z66A006": ["L3Z66A00601"]}}
+        page["matches"][0].update(matched_inputs=[{"type": "lot", "id": "L3Z66A006"}],
+                                  matched_sheet_ids=["L3Z66A00601"])
+
+    def read(session, payload):
+        assert payload["expand_lots"] and not payload["sheet_ids"]
+        return pages[int("cursor" in payload)]
+
+    monkeypatch.setattr(client, "_read", read)
+    result = client.query("Z517", ids, ["id_history"])
+    assert result["lot_sheets"] == pages[0]["lot_sheets"]
+    pages[1]["lot_sheets"]["Z517"] = {}
+    with pytest.raises(client.QueryError):
+        client.query("Z517", ids, ["id_history"])
+    with pytest.raises(client.QueryError):
+        client.query("Z517", dict(ids, sheet_ids=["00000000001"]), [])
+
+
 @pytest.mark.parametrize("change", ["version", "query_id", "product", "missing", "duplicate", "cursor", "wrong_id"])
 def test_inconsistent_pages_never_exposed(config, monkeypatch, change):
     pages = [_page("A", True), _page("B")]

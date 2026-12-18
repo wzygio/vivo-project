@@ -1,6 +1,7 @@
 """Read-only cross-domain orchestration over authorized, explicit ID batches."""
 
 from src.quality_trace_domain.application.history.id_history import FACTORS
+from src.quality_trace_domain.application.lot_sheets import resolve_lots
 from src.quality_trace_domain.core.history.events import public_event
 
 TRENDS = {
@@ -11,6 +12,29 @@ TRENDS = {
     "IQC-LIFETIME": "IQC_LIFETIME",
     "IQC-MATERIAL": "IQC_MATERIAL",
 }
+
+
+def query_lot_history(product, lots, *, lookup_sheets, read_history):
+    """Keep direct Lot events and link Sheet evidence back to the submitted Lots."""
+    mapping = resolve_lots(product, lots, lookup_sheets)
+    parents = {sheet: lot for lot, sheets in (mapping or {}).items() for sheet in sheets}
+    data = read_history({"lot": lots, "sheet": tuple(parents)})
+    for event in data["matches"]:
+        refs = event["matched_inputs"]
+        sheets = [ref["id"] for ref in refs if ref["type"] == "sheet"]
+        if sheets:
+            event["matched_sheet_ids"] = sheets
+            matched = dict.fromkeys(
+                parents[ref["id"]] if ref["type"] == "sheet" else ref["id"] for ref in refs
+            )
+            event["matched_inputs"] = [{"type": "lot", "id": lot} for lot in matched]
+    if not parents:
+        for item in data["coverage"]:
+            if item["status"] == "not_applicable" and (
+                item["section"] == "trend_history" or item["factor"].startswith("SPC-")
+            ):
+                item["reason"] = "lot_sheets_unavailable" if mapping is None else "lot_sheets_empty"
+    return {**data, "lot_sheets": mapping}
 
 
 def query_history(

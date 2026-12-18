@@ -3,7 +3,7 @@
 import pandas as pd
 import plotly.graph_objects as go
 
-from src.iqc_domain.core.lifetime.alerts import LIFETIME_THRESHOLD
+from src.iqc_domain.core.lifetime.alerts import DECAY_METRICS, LIFETIME_THRESHOLD
 from src.iqc_domain.core.lifetime.report import (
     FORECAST_ANCHOR_HOURS,
     FORECAST_TARGET_HOURS,
@@ -11,6 +11,29 @@ from src.iqc_domain.core.lifetime.report import (
 )
 
 COLORS = ('#477da8', '#47a99d', '#6e8dad', '#a2a59b', '#d27479', '#ac8ac4', '#bc944f')
+METRICS = (*DECAY_METRICS, 'JNCD')
+
+
+def ordered_screens(scope: pd.DataFrame) -> list[str]:
+    order = {'W': 0, 'R': 1, 'G': 2, 'B': 3}
+    return sorted(scope['测试画面'].unique(), key=lambda x: (order.get(x, 4), x))
+
+
+def screen_metrics(screen: str) -> tuple[str, ...]:
+    return METRICS if screen == 'W' else DECAY_METRICS
+
+
+def build_screen_chart(
+    group: pd.DataFrame, metric: str, specs: dict[tuple[str, str], float],
+    evaluations: pd.DataFrame,
+) -> go.Figure | None:
+    """Use the same valid measurements, spec line and markers in the page and PDF."""
+    if not group[metric].notna().any():
+        return None
+    screen = group['测试画面'].iloc[0]
+    hour = specs.get((group['产品型号'].iloc[0], screen)) if metric in DECAY_METRICS else None
+    points = evaluations.loc[evaluations['指标'].eq(metric) & evaluations['测试画面'].eq(screen)]
+    return build_lifetime_chart(group, metric=metric, spec_hour=hour, spec_points=points)
 
 
 def _spec_value_label(value: float) -> str:

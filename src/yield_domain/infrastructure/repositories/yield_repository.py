@@ -42,6 +42,49 @@ def build_yield_snapshot_path(
     )
 
 
+def _visible_panels(frame, forward, cutoff):
+    """Apply the same display-day and shipment cutoff to reports and batch membership."""
+    time_col, event_col = "warehousing_time", "warehousing_event_time"
+    shifted = forward.shift_frame(frame, (time_col, event_col))
+    # first_ship_date owns business-day grouping; actual shipment may be later.
+    days = shifted[time_col].dt.normalize()
+    event_time = pd.to_datetime(shifted.get(event_col, pd.Series(pd.NaT, index=shifted.index)))
+    visible = days.lt(cutoff.normalize()) | (days.eq(cutoff.normalize()) & event_time.le(cutoff))
+    return shifted.loc[visible].drop(columns=[event_col], errors="ignore")
+
+
+def read_lot_sheets(path: Path, product: str, lots: Sequence[str]) -> dict[str, list[str]]:
+    """Read only observed Lot/Sheet pairs. Never refresh the snapshot or select by defect."""
+    import pyarrow as pa
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+
+    pairs: dict[str, set[str]] = {}
+    with pq.ParquetFile(path) as snapshot:
+        # An empty Yield snapshot may contain just the event-time column.
+        if not snapshot.metadata.num_rows:
+            return {}
+        columns = ["prod_code", "lot_id", "sheet_id", "warehousing_time", "warehousing_event_time"]
+        if not set(columns).issubset(snapshot.schema_arrow.names):
+            raise ValueError("Missing Panel identity columns")
+        requested = pa.array(lots, type=pa.string())
+        forward = ConfigLoader.get_data_forward_policy()
+        cutoff = ConfigLoader.get_report_cutoff_policy().boundary()
+        for batch in snapshot.iter_batches(columns=columns):
+            mask = pc.and_(pc.equal(batch["prod_code"], product),
+                           pc.is_in(batch["lot_id"], value_set=requested))
+            selected = batch.filter(mask)
+            if not selected.num_rows:
+                continue
+            visible = _visible_panels(selected.to_pandas(), forward, cutoff)
+            unique = visible[["lot_id", "sheet_id"]].drop_duplicates()
+            for lot, sheet in unique.itertuples(index=False, name=None):
+                if not isinstance(sheet, str) or len(sheet) != 11 or not sheet.startswith(lot):
+                    raise ValueError("Invalid Panel identity")
+                pairs.setdefault(lot, set()).add(sheet)
+    return {lot: sorted(pairs[lot]) for lot in lots if lot in pairs}
+
+
 class PanelRepository:
     """
     [仓储层] PanelRepository
@@ -186,13 +229,8 @@ class PanelRepository:
                     refreshed_at=cache_health["refreshed_at"], error_code="YIELD_SOURCE_UNAVAILABLE",
                 )
         if not result.empty:
-            result = self.data_forward_policy.shift_frame(result, (time_col, event_col))
             cutoff = ConfigLoader.get_report_cutoff_policy().boundary()
-            # first_ship_date owns business-day grouping; actual shipment may be later.
-            historical = result[time_col].dt.normalize().lt(cutoff.normalize())
-            event_time = pd.to_datetime(result.get(event_col, pd.Series(pd.NaT, index=result.index)))
-            latest = result[time_col].dt.normalize().eq(cutoff.normalize()) & event_time.le(cutoff)
-            result = result.loc[historical | latest].drop(columns=[event_col], errors="ignore").copy()
+            result = _visible_panels(result, self.data_forward_policy, cutoff)
             result = result[(result[time_col] >= req_start) & (result[time_col] <= req_end)].copy()
             result = self._apply_data_policy(result).reset_index(drop=True)
         return attach_data_health(result.drop(columns=[event_col], errors="ignore"), health)

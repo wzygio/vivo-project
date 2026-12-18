@@ -3,12 +3,17 @@
 import logging
 from collections.abc import Callable
 from datetime import date
+from hashlib import sha256
 
 import pandas as pd
 import streamlit as st
 
 from app.components.product_labels import get_product_label_formatter
-from app.charts.iqc_domain.lifetime import build_lifetime_chart
+from app.charts.iqc_domain.lifetime import METRICS, build_screen_chart, ordered_screens, screen_metrics
+from app.charts.iqc_domain.lifetime_pdf import build_lifetime_pdf
+from app.charts.report_pdf import ReportExportError
+from app.components.report_export import clear_report_export, render_report_export_actions
+from app.utils.admin_mode import is_admin_mode
 from app.sections.shared.alert_results import read_alert_result
 from app.sections.iqc_domain.lifetime.ledger_admin import render_lifetime_ledger_admin
 from src.iqc_domain.application.lifetime.service import LifetimeReportService
@@ -18,6 +23,7 @@ from src.iqc_domain.core.lifetime.report import BATCH_COLUMN, filter_report
 from src.shared_kernel.config import ConfigLoader
 
 logger = logging.getLogger(__name__)
+EXPORT_KEY = 'iqc_lifetime_pdf'
 
 
 @st.cache_data(ttl=ConfigLoader.get_cache_ttl_seconds(), max_entries=1, show_spinner=False)
@@ -37,24 +43,65 @@ def _select(
     return st.multiselect(label, options, placeholder='全部', key=key, format_func=format_func)
 
 
+def _selectors(
+    frame: pd.DataFrame, enabled_products: list[str], key: str, prefix: str = '',
+) -> tuple[list[str], list[str], list[str]]:
+    product_column, status_column, batch_column = st.columns(3)
+    with product_column:
+        products = _select(
+            prefix + '产品型号', enabled_products, f'{key}_products',
+            format_func=get_product_label_formatter(),
+        )
+    with status_column:
+        scope = filter_report(frame, products, [])
+        statuses = _select(prefix + '产品状态', sorted(scope['产品状态'].dropna().unique().tolist()),
+                           f'{key}_statuses')
+    with batch_column:
+        scope = filter_report(scope, [], [], statuses)
+        batches = _select(prefix + BATCH_COLUMN, sorted(scope[BATCH_COLUMN].unique().tolist()),
+                          f'{key}_batches')
+    return products, batches, statuses
+
+
+@st.fragment
+def render_lifetime_export(
+    frame: pd.DataFrame, enabled_products: list[str], specs: dict[tuple[str, str], float],
+) -> None:
+    with st.expander('报告导出（PDF）'):
+        st.caption('各项留空表示全部，导出范围独立于下方查询。报告包含批次概览、曲线和全部匿名明细，不含预警。')
+        products, batches, statuses = _selectors(frame, enabled_products, EXPORT_KEY, '导出')
+        selected = filter_report(frame, products, batches, statuses)
+        if selected.empty:
+            clear_report_export(EXPORT_KEY)
+            st.info('所选范围暂无可导出的寿命测试记录。')
+            return
+        scope = tuple(p for p in enabled_products if not products or p in products)
+        label = (f'{selected["产品型号"].nunique()} 款产品有数据，'
+                 f'{selected.groupby(["产品型号", BATCH_COLUMN]).ngroups} 个产品批次组，'
+                 f'共 {len(selected)} 条记录。')
+        st.caption('待导出范围内，' + label)
+        revision = sha256(pd.util.hash_pandas_object(selected, index=False).values.tobytes()).digest()
+        today = date.today()
+
+        def build() -> bytes:
+            if not set(scope).issubset(ConfigLoader.get_enabled_products(strict=True)):
+                raise ReportExportError('产品范围已变化，请刷新页面后重试。')
+            return build_lifetime_pdf(
+                selected, specs, products=scope, generated=today,
+                temp_root=ConfigLoader.get_project_root() / 'output' / 'tmp',
+            )
+
+        render_report_export_actions(
+            key=EXPORT_KEY, selection=(scope, tuple(batches), tuple(statuses), revision, specs, today),
+            filename=f'寿命测试报表_{today}.pdf', build=build, scope_label='已生成报告，' + label,
+        )
+
+
 def _render_filters(
     frame: pd.DataFrame, enabled_products: list[str],
 ) -> tuple[list[str], list[str], list[str]] | None:
     with st.container(border=True):
-        product_column, status_column, batch_column = st.columns(3)
-        with product_column:
-            products = _select(
-                '产品型号', enabled_products, 'iqc_lifetime_products',
-                format_func=get_product_label_formatter(),
-            )
-        with status_column:
-            scope = filter_report(frame, products, [])
-            statuses = _select('产品状态', sorted(scope['产品状态'].dropna().unique().tolist()),
-                               'iqc_lifetime_statuses')
-        with batch_column:
-            scope = filter_report(scope, [], [], statuses)
-            batches = _select(BATCH_COLUMN, sorted(scope[BATCH_COLUMN].unique().tolist()),
-                              'iqc_lifetime_batches')
+        products, batches, statuses = _selectors(frame, enabled_products, 'iqc_lifetime')
         submitted = st.button('查询', type='primary', key='iqc_lifetime_query')
     applied_key = 'iqc_lifetime_submitted_filters'
     if submitted:
@@ -82,7 +129,7 @@ def _render_trends(frame: pd.DataFrame, specs: dict[tuple[str, str], float]) -> 
     ):
         with st.expander(f'{product} · {batch}', expanded=True):
             evaluations = evaluate_lifetime_specs(scope, specs)
-            for metric in ('效率衰减', '亮度衰减', 'JNCD'):
+            for metric in METRICS:
                 _render_metric_charts(scope, metric, index, specs, evaluations)
 
 
@@ -90,34 +137,27 @@ def _render_metric_charts(
     scope: pd.DataFrame, metric: str, group_index: int,
     specs: dict[tuple[str, str], float], evaluations: pd.DataFrame,
 ) -> None:
-    if metric == 'JNCD':
-        scope = scope.loc[scope['测试画面'].eq('W')]
-    order = {'W': 0, 'R': 1, 'G': 2, 'B': 3}
-    screens = sorted(scope['测试画面'].unique(), key=lambda x: (order.get(x, 4), x))
+    screens = [s for s in ordered_screens(scope) if metric in screen_metrics(s)]
     with st.expander(metric, expanded=True):
-        if scope.empty:
+        if not screens:
             st.info('该组暂无 W 画面测点。')
             return
         for offset in range(0, len(screens), 2):
             for screen, column in zip(screens[offset:offset + 2], st.columns(2)):
                 group = scope.loc[scope['测试画面'].eq(screen)]
-                hour = specs.get((group['产品型号'].iloc[0], screen)) if metric != 'JNCD' else None
-                points = evaluations.loc[
-                    evaluations['指标'].eq(metric) & evaluations['测试画面'].eq(screen)
-                ]
                 with column:
                     _render_screen_chart(group, str(screen), metric,
-                                         f'{group_index}_{metric}_{screen}', hour, points)
+                                         f'{group_index}_{metric}_{screen}', specs, evaluations)
 
 
 def _render_screen_chart(
     group: pd.DataFrame, screen: str, metric: str, chart_index: str,
-    spec_hour: float | None, spec_points: pd.DataFrame,
+    specs: dict[tuple[str, str], float], evaluations: pd.DataFrame,
 ) -> None:
     st.text(screen)
     st.caption(f'{group["样品编号"].nunique()} 个样品 · {len(group)} 个测点')
-    if group[metric].notna().any():
-        figure = build_lifetime_chart(group, metric=metric, spec_hour=spec_hour, spec_points=spec_points)
+    figure = build_screen_chart(group, metric, specs, evaluations)
+    if figure is not None:
         st.plotly_chart(figure, width='stretch',
                         key=f'iqc_lifetime_chart_{chart_index}',
                         config={'displayModeBar': False, 'scrollZoom': False})
@@ -162,6 +202,7 @@ def render_lifetime_dashboard(
                      else fetch_report_payload(tuple(enabled_products), build_lifetime_alert_store().numbering_version()))
     except Exception as exc:
         logger.error('LIFETIME_REPORT_UNAVAILABLE exception_type=%s', type(exc).__name__)
+        clear_report_export(EXPORT_KEY)
         st.error('寿命测试数据暂时无法读取，请稍后刷新重试。')
         return
     # Apply the allowlist even when "all" is selected; never send disabled facts to UI.
@@ -172,6 +213,10 @@ def render_lifetime_dashboard(
         logger.error('LIFETIME_SPECS_UNAVAILABLE exception_type=%s', type(exc).__name__)
         st.warning('寿命规格暂时无法读取，曲线仅展示测试数据和预测线。')
         specs = {}
+    if is_admin_mode():
+        render_lifetime_export(frame, enabled_products, specs)
+    else:
+        clear_report_export(EXPORT_KEY)
     render_lifetime_interaction(frame, enabled_products, specs)
 
 

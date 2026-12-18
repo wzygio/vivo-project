@@ -23,6 +23,7 @@ class QualityQuery(BaseModel):
     )
     lot_ids: tuple[Identifier, ...] = Field(default=(), max_length=1000)
     sheet_ids: tuple[Identifier, ...] = Field(default=(), max_length=1000)
+    expand_lots: bool = Field(default=False, strict=True, description="仅传 Lot 时，按产品补齐入库片号")
     factors: tuple[str, ...] = Field(default=(), max_length=24)
     history_factory: Literal["ARRAY", "OLED", "TP"] | None = None
     history_start: date | None = None
@@ -37,6 +38,8 @@ class QualityQuery(BaseModel):
 
     @model_validator(mode="after")
     def batch(self):
+        if self.expand_lots and (not self.lot_ids or self.sheet_ids):
+            raise ValueError("Lot expansion requires Lot inputs only")
         if not 1 <= len(self.lot_ids) + len(self.sheet_ids) <= 1000:
             raise ValueError("Invalid ID count")
         if self.history_start and self.history_end and self.history_start > self.history_end:
@@ -64,6 +67,7 @@ class Match(BaseModel):
     event_id: str
     source: Literal["official", "replay", "clue"]
     matched_inputs: list[InputRef] = Field(min_length=1)
+    matched_sheet_ids: list[Identifier] = Field(default_factory=list)
     entity_type: str = ""
     entity_id: str = ""
     factory: str
@@ -121,3 +125,4 @@ class QualityResponse(BaseModel):
     matches: list[Match]
     coverage: list[Coverage]
     summary: Summary
+    lot_sheets: dict[str, dict[Identifier, list[Identifier]] | None] = Field(default_factory=dict)

@@ -19,7 +19,7 @@ def concentration_store():
     return ConcentrationStore(ConfigLoader.get_project_root() / "data" / "quality_trace_domain" / "concentration")
 
 
-def build_concentration(store=None, visible=None):
+def build_concentration(store=None, visible=None, *, lookup_sheets=None):
     from src.inline_domain.core.spc.calculator import calculate_cpk, calculate_cpm
     from src.quality_trace_domain.application.concentration.service import query
     from src.shared_kernel.config import ConfigLoader
@@ -30,24 +30,30 @@ def build_concentration(store=None, visible=None):
     def capability(*values):
         return calculate_cpk(*values), calculate_cpm(*values)
 
-    def run(products, modules, factories, sheets, today):
+    def run(products, modules, factories, sheets, today, *, lots=()):
         switches = read_switches(reader) if visible is None else {}
 
         def public(product, module):
             labels = CAPABILITY_DISPLAY_NAMES.values() if module == "SPC" else [DISPLAY_NAMES[module]]
             return all(switches[name, product] is False for name in labels)
 
-        return query(products, modules, factories, sheets, today, read=storage.read,
+        lookup = lookup_sheets
+        if lots and lookup is None:
+            from src.yield_domain.composition import lookup_lot_sheets
+
+            lookup = lookup_lot_sheets
+        return query(products, modules, factories, sheets, today, lots=lots, lookup_sheets=lookup,
+                     read=storage.read,
                      visible=visible or public, capability=capability,
                      sigma_source=ConfigLoader.get_spc_period_sigma_source() if "SPC" in modules else "")
 
     return run
 
 
-def build_history():
+def build_history(*, lookup_sheets=None):
     reader = BoundedWorkbookCache()
 
-    def read(product, ids, sections, factories, domains, today, **filters):
+    def read_ids(ids, *, product, sections, factories, domains, today, **filters):
         from src.quality_trace_domain.application.history.service import query_history
         from src.quality_trace_domain.infrastructure.history.publications import (
             lookup,
@@ -106,6 +112,20 @@ def build_history():
             id_query=partial(lookup, reader=reader),
             trend_query=partial(read_trend, trend),
             **filters,
+        )
+
+    def read(product, ids, sections, factories, domains, today, *, expand_lots=False, **filters):
+        query = partial(
+            read_ids, product=product, sections=sections, factories=factories,
+            domains=domains, today=today, **filters,
+        )
+        if not expand_lots:
+            return query(ids)
+        from src.quality_trace_domain.application.history.service import query_lot_history
+        from src.yield_domain.composition import lookup_lot_sheets
+
+        return query_lot_history(
+            product, ids["lot"], lookup_sheets=lookup_sheets or lookup_lot_sheets, read_history=query
         )
 
     return read

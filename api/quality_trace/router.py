@@ -89,16 +89,22 @@ def register_quality(app: FastAPI, authenticate, enabled_products, clock, reads,
         ids = {"lot": query.lot_ids, "sheet": query.sheet_ids}
         options = {
             name: getattr(query, name)
-            for name in ("factors", "history_start", "history_end")
+            for name in ("factors", "history_start", "history_end", "expand_lots")
             if getattr(query, name)
         }
         sections = tuple(selected)
         allowed_ids = {k: set(v) for k, v in ids.items()}
         rows, coverage = [], []
+        lot_sheets = dict.fromkeys(products) if query.expand_lots else {}
         for product in products:
             try:
                 data = service(product, ids, sections, factories, domains, day, **options)
                 events, sources = _project(data, product, factories, selected, allowed_ids)
+                if query.expand_lots:
+                    mapping = data["lot_sheets"]
+                    if not set(mapping or {}) <= allowed_ids["lot"]:
+                        raise ValueError("Unrequested Lot")
+                    lot_sheets[product] = mapping
             except (ValueError, TypeError, KeyError, OSError, OverflowError) as exc:
                 LOG.warning("QUALITY_PRODUCT_UNAVAILABLE product=%s cause=%s", product, type(exc).__name__)
                 coverage.extend(
@@ -121,12 +127,15 @@ def register_quality(app: FastAPI, authenticate, enabled_products, clock, reads,
         failures = list(
             dict.fromkeys(c["factor"] for c in coverage if c["status"] in ("partial", "unavailable"))
         )
-        version = signature([products, sections, domains, rows, coverage])
+        if any(mapping is None for mapping in lot_sheets.values()):
+            failures.append("lot_sheets")
+        version = signature([products, sections, domains, rows, coverage, lot_sheets])
         query_id = signature([query.model_dump(mode="json", exclude={"cursor"}), version])[:24]
         page, cursor = snapshots.page(rows, query, principal, "quality-traces:" + version)
         summary = summarize(rows, coverage, sections, len(query.lot_ids) + len(query.sheet_ids))
         return QualityResponse(
             matches=page,
+            lot_sheets=lot_sheets,
             coverage=coverage,
             summary=summary,
             meta={

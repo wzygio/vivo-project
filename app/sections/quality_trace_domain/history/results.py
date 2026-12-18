@@ -14,6 +14,8 @@ STATUS = {
     "not_applicable": "不适用", "unavailable": "来源不可用", "partial": "覆盖不完整",
 }
 REASON = {
+    "lot_sheets_empty": "该产品的入库明细中未找到对应片号",
+    "lot_sheets_unavailable": "暂时无法读取批片关系",
     "sheet_required": "请补充 Sheet ID", "result_unavailable": "暂时无法取得结果",
     "source_changed": "来源已更新，请重新查询", "no_control_limit": "缺少控制限",
     "membership_unverified": "周期成员未能核实", "sheet_length": "趋势关联需提供 11 位 Sheet ID",
@@ -48,6 +50,7 @@ def _event_row(event: dict, preview: Preview, batch: str | None) -> dict:
         evidence.append(" / ".join(part for part in (observed, limit) if part))
     return {
         "产品": event["product"], "因子": event["factor"], "输入 ID 与行号": "、".join(inputs),
+        "关联 Sheet": ", ".join(event.get("matched_sheet_ids") or []),
         "命中对象": _value(event.get("entity_id")), "Glass": ", ".join(event.get("glass_ids") or []),
         "厂别": _value(event.get("factory")), "站点": _value(event.get("step_id")),
         "参数": _value(event.get("parameter")), "时间或周期": _value(event.get("period") or event.get("occurred_at")),
@@ -90,7 +93,7 @@ def _matches(result: dict, preview: Preview) -> None:
                     continue
                 row = _event_row(event, preview, meta["product"])
                 if not search or any(search in row[k].casefold() for k in
-                                     ("产品", "输入 ID 与行号", "命中对象", "Glass", "站点", "参数")):
+                                     ("产品", "输入 ID 与行号", "关联 Sheet", "命中对象", "Glass", "站点", "参数")):
                     rows.append(row)
             if rows:
                 shown += len(rows)
@@ -98,6 +101,27 @@ def _matches(result: dict, preview: Preview) -> None:
                 st.dataframe(rows, hide_index=True, width="stretch")
     if not shown:
         st.info("当前筛选未找到匹配明细。")
+
+
+def _lot_sheets(mappings: dict, lots: list[str]) -> None:
+    unavailable = [product for product, mapping in mappings.items() if mapping is None]
+    if unavailable:
+        st.warning("以下产品暂时无法读取批片关系，片级追溯可能不完整。" + "、".join(unavailable))
+    rows = [
+        {"产品": product, "Lot ID": lot, "Sheet 数": len(sheets), "Sheet ID": "、".join(sheets)}
+        for product, mapping in mappings.items() for lot, sheets in (mapping or {}).items()
+    ]
+    resolved = {row["Lot ID"] for row in rows}
+    count = sum(row["Sheet 数"] for row in rows)
+    st.caption(f"已为 {len(resolved)} / {len(lots)} 个 Lot 关联 {count} 个 Sheet，按产品分别统计。")
+    missing = [lot for lot in lots if lot not in resolved]
+    if missing:
+        st.warning("以下批号在可读取的入库明细中未找到片号，无法进行片级追溯。"
+                   "可核对批号或切换到 Sheet ID 查询。")
+        st.text("、".join(missing))
+    if rows:
+        with st.expander("查看 Lot 与 Sheet 对照表"):
+            st.dataframe(rows, hide_index=True, width="stretch")
 
 
 def render(result: dict, preview: Preview) -> None:
@@ -110,8 +134,8 @@ def render(result: dict, preview: Preview) -> None:
     st.caption("追溯模块　" + "、".join(meta["modules"]))
     if not meta["complete"] or meta["failed_sources"]:
         st.warning("部分来源不可用或证据不完整。请核对各因子覆盖情况。")
-    if "trend_history" in meta["sections"] and not preview.groups[product]["sheet_ids"]:
-        st.info("趋势关联需要 Sheet ID。请补充后重新查询。")
+    if result.get("lot_sheets"):
+        _lot_sheets(result["lot_sheets"], preview.groups[product]["lot_ids"])
     submitted, matched, events = st.columns(3)
     submitted.metric("查询 ID", summary["input_count"])
     matched.metric("命中 ID", summary["matched_count"])

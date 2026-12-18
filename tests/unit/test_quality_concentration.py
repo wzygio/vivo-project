@@ -61,6 +61,55 @@ def test_only_selected_points_weekly_and_chamber_comparisons(store):
     assert result["complete"]
 
 
+def test_lot_api_expands_once_and_matches_direct_sheet_analysis(store):
+    spc(store)
+    calls = []
+    lots = [s[:9] for s in SHEETS]
+
+    def lookup(product, requested):
+        calls.append((product, requested))
+        return {s[:9]: [s, s] for s in SHEETS if s[:9] in requested}
+
+    service = build_concentration(store, visible=lambda *_: True, lookup_sheets=lookup)
+    principal = ApiClient("demo", sha256(b"demo").hexdigest(), ("Z517",), ("ARRAY",))
+    app = create_app(concentration_service=service, clients_provider=lambda: [principal],
+                     enabled_products=lambda: ["Z517"], clock=lambda: datetime(2026, 12, 14, 12))
+    with TestClient(app, headers={"X-API-Key": "demo"}) as client:
+        for body in ({}, {"lot_ids": ["bad"]}, {"lot_ids": lots, "sheet_ids": SHEETS},
+                     {"lot_ids": SHEETS}, {"lot_ids": lots * 112}):
+            assert client.post(PATH, json=body).status_code == 422
+        direct = client.post(PATH, json={"module": "SPC", "sheet_ids": SHEETS}).json()
+        assert not calls
+        response = client.post(PATH, json={"module": "SPC", "lot_ids": lots + lots})
+        assert response.status_code == 200 and calls == [("Z517", tuple(lots))]
+        assert not any(lot in response.text for lot in lots)
+        data = response.json()
+        assert data["lot_summary"] == {"resolved_lots": 9, "sheets_by_product": {"Z517": 9}}
+        assert data["input_count"] == 9
+        assert data["series"] == direct["series"] and data["coverage"] == direct["coverage"]
+
+
+def test_lot_no_mapping_partial_failure_and_hidden_scope_skip_partitions(store):
+    spc(store)
+    opened = []
+
+    def lookup(product, lots):
+        opened.append(product)
+        if product == "Missing":
+            raise OSError
+        return {lots[0]: SHEETS[:1]} if product == "Z517" else {}
+
+    service = build_concentration(store, visible=lambda p, m: p != "Hidden", lookup_sheets=lookup)
+    data = service(("Z517", "Missing", "Empty", "Hidden"), ("SPC",), ("ARRAY",), (), DAY,
+                   lots=(SHEETS[0][:9], "Z99999999"))
+    assert opened == ["Z517", "Missing", "Empty"]
+    assert data["lot_summary"] == {"resolved_lots": 1, "sheets_by_product": {
+        "Z517": 1, "Missing": None, "Empty": 0, "Hidden": 0}}
+    assert not data["complete"]
+    assert [item["status"] for item in data["coverage"]] == ["ok", "unavailable", "no_match", "no_match"]
+    assert {row["product"] for row in data["series"]} == {"Z517"}
+
+
 def test_single_group_zero_sigma_and_unknown_chamber_are_not_positive(store):
     points = pd.DataFrame([point(i, 6., chamber="UNKNOWN") for i in range(4)])
     publish_inline(store, "spc", "Z517", START, DAY, SimpleNamespace(raw_measurements_df=points))

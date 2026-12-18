@@ -1,5 +1,8 @@
 """Normal, empty, failed and invalidated concentration sessions."""
+from io import BytesIO
+
 import pytest
+from openpyxl import Workbook
 from streamlit.testing.v1 import AppTest
 
 from app.sections.quality_trace_domain.concentration import dashboard as ui
@@ -69,3 +72,61 @@ def test_transport_rejects_other_scope_and_drops_private_fields(monkeypatch):
     result["series"][0]["factory"] = "OLED"
     with pytest.raises(ui.client.QueryError):
         ui.client.concentration(body, ["Z517"])
+
+
+def test_lot_xlsx_product_groups_and_switch_invalidate_results(monkeypatch):
+    calls = []
+    products = ["Z517", "M678"]
+
+    def query(payload, enabled):
+        calls.append(payload)
+        product = payload["product"]
+        result = sample(payload, [product])
+        result.update(input_count=len(payload["lot_ids"]), lot_summary={
+            "resolved_lots": len(payload["lot_ids"]), "sheets_by_product": {product: 30}})
+        return result
+
+    monkeypatch.setattr(ui.ConfigLoader, "get_enabled_products", lambda **_: products)
+    monkeypatch.setattr(ui.client, "access_revision", lambda: b"test")
+    monkeypatch.setattr(ui.client, "concentration", query)
+    book = Workbook()
+    book.active.append(["product", "lot_id", "sheet_id"])
+    book.active.append(["Z517", "000000001", "00000000101"])
+    book.active.append(["M678", "000000002", "00000000201"])
+    book.active.append([None, "000000001", "00000000102"])
+    output = BytesIO()
+    book.save(output)
+    page = AppTest.from_string(APP, default_timeout=10).run()
+    page.radio(key="concentration_id_type").set_value("Lot ID").run()
+    page.radio(key="concentration_mode").set_value("上传文件").run()
+    page.file_uploader[0].set_value(("ids.xlsx", output.getvalue(), "application/octet-stream")).run()
+    assert not calls and "sheet_id" not in page.selectbox[-1].options
+    page.selectbox(key="concentration_product").select("Z517").run()
+    assert page.button(key="concentration_submit").disabled and not calls
+    page.selectbox(key="concentration_product").select(None).run()
+    page.button(key="concentration_submit").click().run()
+    assert not page.exception
+    assert [(p["product"], p["lot_ids"]) for p in calls] == [
+        ("Z517", ["000000001"]), ("M678", ["000000001", "000000002"])]
+    assert all("sheet_ids" not in payload for payload in calls)
+    page.selectbox(key="concentration_batch").select("M678").run()
+    assert not page.exception and len(calls) == 2 and page.get("plotly_chart")
+    page.radio(key="concentration_id_type").set_value("Sheet ID").run()
+    assert not page.get("plotly_chart") and page.button(key="concentration_submit").disabled
+
+
+def test_lot_without_visible_sheets_does_not_claim_no_concentration(monkeypatch):
+    monkeypatch.setattr(ui.ConfigLoader, "get_enabled_products", lambda **_: ["Z517"])
+    monkeypatch.setattr(ui.client, "access_revision", lambda: b"test")
+    monkeypatch.setattr(ui.client, "concentration", lambda *_: {
+        "complete": False, "input_count": 1, "series": [], "coverage": [],
+        "lot_summary": {"resolved_lots": 0, "sheets_by_product": {"Z517": 0}},
+    })
+    page = AppTest.from_string(APP).run()
+    page.radio(key="concentration_id_type").set_value("Lot ID").run()
+    page.text_area[0].set_value("00000000101").run()
+    assert page.button(key="concentration_submit").disabled
+    page.text_area[0].set_value("000000001").run()
+    page.button(key="concentration_submit").click().run()
+    assert any("未找到入库片号" in w.value for w in page.warning)
+    assert not page.exception and not page.get("plotly_chart")

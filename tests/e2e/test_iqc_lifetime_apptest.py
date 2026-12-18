@@ -76,6 +76,38 @@ def manual_expanders(app):
     return [item for item in app.expander if item.label != '寿命测试预警中心']
 
 
+def test_pdf_export_independent_filters_and_invalidation(monkeypatch):
+    from app.sections.iqc_domain.lifetime import lifetime_dashboard as dashboard
+
+    calls = []
+    monkeypatch.setattr(dashboard, 'render_lifetime_ledger_admin', lambda: None)
+    monkeypatch.setattr(dashboard, 'build_lifetime_pdf',
+                        lambda frame, *args, **kwargs: calls.append(frame) or b'%PDF-test')
+    app = AppTest.from_string(APP).run()
+    assert not app.get('download_button') and len(app.multiselect) == 3
+    app.query_params['admin'] = 'true'
+    app.session_state['extended'] = True
+    app.run()
+    assert not calls and not app.get('plotly_chart')
+    app.button(key='iqc_lifetime_pdf_generate').click().run()
+    assert not app.exception and len(calls) == 1 and len(calls[0]) == 48
+    assert len(app.get('download_button')) == 1 and not app.get('plotly_chart')
+    app.multiselect(key='iqc_lifetime_pdf_statuses').set_value(['模组']).run()
+    assert not app.get('download_button') and not app.get('plotly_chart')
+    app.button(key='iqc_lifetime_pdf_generate').click().run()
+    assert set(calls[-1]['产品型号']) == {'M626'}
+    app.button(key='iqc_lifetime_query').click().run()
+    assert len(app.dataframe[0].value) == 48 and len(app.get('download_button')) == 1
+    app.session_state['mode'] = 'missing_jncd'
+    app.run()
+    assert not app.get('download_button')
+    app.button(key='iqc_lifetime_pdf_generate').click().run()
+    assert len(app.get('download_button')) == 1
+    app.session_state['mode'] = 'failure'
+    app.run()
+    assert not app.get('download_button') and 'iqc_lifetime_pdf_generation_status' not in app.session_state
+
+
 def test_filter_empty_failure_and_recovery():
     app = AppTest.from_string(APP).run()
     assert not app.exception

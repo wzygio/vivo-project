@@ -258,3 +258,21 @@ def test_legacy_batch_header_preserves_registered_sample_numbers(tmp_path):
     workbook.save(store.path)
     workbook.close()
     assert store.sample_numbers(identities.iloc[[1]]).tolist() == [2]
+
+
+def test_excel_numeric_sample_ids_keep_registered_numbers(tmp_path, monkeypatch):
+    from src.iqc_domain.infrastructure.lifetime import sample_numbers as numbers
+    from src.iqc_domain.infrastructure.lifetime.workbooks import LifetimeAlertWorkbook
+
+    store = LifetimeAlertWorkbook(tmp_path / 'numbers.xlsx')
+    identities = pd.DataFrame([['M678', '001', 'W', 'a'], ['M678', '001', 'W', 'b']])
+    store.reserve_sample_numbers(identities)
+    sheets = numbers.read_workbook_sheets(store.path, preserve_text=True)
+    monkeypatch.setattr(numbers, 'read_workbook_sheets', lambda *args, **kwargs: sheets)
+    registry = sheets[numbers.NUMBER_SHEET]
+    registry['样品编号'] = [1.0, 2.0]
+    assert store.sample_numbers(identities.iloc[[1]]).tolist() == [2]
+    for invalid in (1.5, 2.0, 0.0, float('nan')):
+        registry.loc[0, '样品编号'] = invalid
+        with pytest.raises(ValueError, match='REGISTRY_INVALID'):
+            store.sample_numbers(identities)

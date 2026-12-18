@@ -1,6 +1,6 @@
 # 统一追溯 API 与报表
 
-核对日期为 2026-12-14。本文维护调用契约、部署和故障处理。功能范围、数据来源和证据规则见[不良追溯整体框架](../../quality_trace_domain/history/overview-quality-trace.md)。
+核对日期为 2026-12-18。本文维护调用契约、部署和故障处理。功能范围、数据来源和证据规则见[不良追溯整体框架](../../quality_trace_domain/history/overview-quality-trace.md)。
 
 ## 接口与启动变更
 
@@ -15,8 +15,8 @@
 
 ## 使用入口
 
-- 在现有报表门户“自动预警”下打开“不良追溯分析”。在“查询项目”选择全部、ID 超规或趋势关联，在“追溯模块”多选需要排查的模块。留空或手动全选时查询所有适用模块。批量输入时将 Lot 和 Sheet 分栏粘贴，使用换行、逗号或空白分隔。可以只查一种 ID。每次请求最多 1,000 个不同的 ID。
-- 文件入口支持不超过 2 MiB 的未加密 CSV 或单工作表 XLSX，最多 10,000 行、64 列。建议使用 `product,lot_id,sheet_id` 表头，编号用文本保存。可以指定文件首行是否为列名，映射已有列。产品列可选，指定型号的行按型号分组查询，缺少型号的行合并查询全部启用产品。单列文件须指定类型。文件在 Streamlit 进程内解析，预览行号和重复项，先修正错误再提交。只有产品、类型化 ID 和查询条件会传给 API。
+- 在报表门户“自动预警”下打开“不良追溯分析”。选择查询项目和追溯模块，模块留空或全选时查询全部适用模块。“查询对象”在 Lot ID 和 Sheet ID 之间单选，两种输入方式共用。切换对象后旧结果失效，上传文件需重新选择。批量输入支持换行、逗号或空白分隔，每次请求最多 1,000 个不同的输入 ID。仅点击查询后才取数，Lot 模式自动补片，Sheet 模式按片直查。
+- 文件入口支持不超过 2 MiB 的未加密 CSV 或单工作表 XLSX，最多 10,000 行、64 列。按当前对象下载 `product,lot_id` 或 `product,sheet_id` 模板，编号用文本保存。旧双列文件仅读所选类型，所选列为空的行需修正。可指定首行是否为列名，映射自定义列。产品列可选，指定型号的行按型号分组，缺少型号的行合并查询全部启用产品。文件在 Streamlit 进程内解析，只有产品、类型化 ID 和查询条件会传给 API。
 - 在[独立 Skill](../../../../skills/trace-id-history/SKILL.md)中直接输入 ID，或显式要求按入库超规追溯。后一种方式先调用[入库追溯 GET](../yield_trace/interaction-yield-trace-api.md)，按产品提取 Lot 和 Sheet，随后批量 POST。筛选日期及厂别只限定入库来源。无目标时不提交空查询。两段各自的覆盖、失败与原预警引用由 Skill 保留。任何直查路径都无需 Yield 权限。
 - Agent 按 [Skill 报告交付规则](../../../../skills/trace-id-history/SKILL.md#agent-必须遵守的报告交付规则)原样交付单文件 HTML。命令行使用 `--report-file 报告.html` 保存报告，桌面导出复用同一模板。报告按批次汇总，保留覆盖缺口和判读说明。
 
@@ -53,7 +53,7 @@ API 重启会短暂中断请求，原分页游标失效。报表重启会清空�
 
 **统一追溯只校验请求头 `X-API-Key`。** 任何已登记的有效密钥均可查询全部启用产品、厂别与六个追溯模块。该接口不再按密钥的产品、厂别或子域清单二次限制。异常明细与入库取号接口仍使用各自的授权规则。
 
-厂别、项目和因子只限定业务范围。IQC 对应 OLED 蒸镀批次，两项均可直接查询。仅有 Lot 时趋势因子提示需要 Sheet。没有可核验的批次映射时标示覆盖缺口。保留公开数据范围、匿名要求、限流和分页校验，来源失效不回退到原始数据。
+厂别、项目和因子只限定业务范围。IQC 对应 OLED 蒸镀批次，两项均可直接查询。趋势因子使用直接输入或按批号查到的 Sheet。没有可核验的批次映射时标示覆盖缺口。保留公开数据范围、匿名要求、限流和分页校验，来源失效不触发数据库回查。
 
 IQC 查询直接读取[离线蒸镀批次索引](../../quality_trace_domain/history/rules-trend-history.md#iqc-共用的批次映射)。`no_batch_evidence` 表示未查到可核实的批次，`batch_unverified` 表示部分半片映射不确定。已有批次时，`source_incomplete` 表示正式预警未覆盖所有相关 Glass，`material_unverified` 表示材料关联证据不足。这些状态均不能作为产品合格的依据。
 
@@ -69,10 +69,11 @@ IQC 查询直接读取[离线蒸镀批次索引](../../quality_trace_domain/hist
 {"product":"Z517","module":"SPC","factory":"ARRAY","sheet_ids":["L3Z66900T19","L3Z66900T20"]}
 ```
 
-- `sheet_ids` 必填，1 至 1,000 项，每项为 11 位片号，保留前导零，合并重复项。`product`、`module`、`factory` 可省略。模块可选 `SPC`、`AOI_TT`、`AOI_RS`、`Q-Time`，厂别可选 ARRAY、OLED、TP。不接受 Lot、入库筛选或自定义时间窗。
-- `input_count` 为去重输入片数。`coverage` 按产品、模块、厂别列出窗口、关联输入片数、可追溯腔室的载体数以及状态 `ok/no_match/partial/unavailable`。Q-Time 关联片数仅表示前 9 位相同。`complete=false` 提醒报告缺口。全部来源不可用返回 503。参数无效返回 422，限流或并发繁忙返回 429，超时返回 503，超过 50,000 个分组返回 413，建议限定产品、模块和厂别，保持选片总体不变。
+- `sheet_ids`（11 位片号）和 `lot_ids`（9 位入库批号）只能有一个非空，每次提交 1 至 1,000 个编号，保留前导零，合并重复项。`product`、`module`、`factory` 可省略。模块可选 `SPC`、`AOI_TT`、`AOI_RS`、`Q-Time`，厂别可选 ARRAY、OLED、TP。不接受入库缺陷筛选或自定义时间窗。
+- 例如 `{"product":"Z517","module":"SPC","factory":"OLED","lot_ids":["L3Z66A006"]}`。服务端在所选产品内自动关联入库片号，按完整选片集合计算。无需传历史查询的 `expand_lots`。`input_count` 为去重后的输入批数或片数。Lot 模式的 `lot_summary.resolved_lots` 是查到片号的不同输入批数，`sheets_by_product` 按产品返回去重入库片数，0 为未找到，`null` 为批片来源不可用。响应及下载只含统计，不列出原始片号。
+- `coverage` 按产品、模块、厂别列出窗口、过货匹配片数、可追溯腔室的载体数以及状态 `ok/no_match/partial/unavailable`。Q-Time 关联片数仅表示前 9 位相同。`complete=false` 提醒报告缺口，包括有输入批号未关联到片号的情况。全部来源不可用返回 503。参数无效返回 422，限流或并发繁忙返回 429，超时返回 503，超过 50,000 个分组返回 413，建议限定产品、模块和厂别，保持选片总体不变。
 - `series` 每项对应一个产品、模块、厂别、站点、参数及维度。Q-Time 以起站和终站分别作为站点和参数。`dimension` 取 week、chamber 或 day，腔室对比另有 `period` 标记周。每个 `groups` 项包含分组名、过货数、占比、指标、CPK、CPM、其他组加权均值和判定。计数单位看 `unit`。返回全部分组，集中项优先，空指标不补零。详见[算法和阈值](../../quality_trace_domain/concentration/algorithm-concentration.md)。
-- 打开“自动预警 → 集中性分析”，单选监控模块和厂别，粘贴片号再查询。切换图表复用结果，条件或凭证变化、会话结果满五分钟后需重新提交。可下载全部分组 JSON。
+- 打开“自动预警 → 集中性分析”，单选监控模块和厂别，默认查询 Sheet ID，可切换到 Lot ID。批量输入与 CSV、XLSX 上传沿用[同一套输入规则](#使用入口)。指定产品后文件中的空产品行使用该产品，冲突行需修正。选择全部产品时，空产品行适用于所有启用产品，与产品专属行合并去重后分别分析。多组结果可切换产品查看并下载当前组 JSON。切换图表复用结果，条件或凭证变化、会话结果满五分钟后需重新提交。
 - [集中性 Skill](../../../../skills/trace-concentration/SKILL.md#独立分发和配置) 仅从自身 `SKILL.md` 同目录的 `.env` 读取 `API_URL` 和 `API_KEY`。分发包预设内网地址，密钥留空供使用者填写。直接选片和入库取号共用此配置，离线复绘不需凭证。Streamlit 报表沿用上面的独立配置。
 
 首次使用前需要新版巡检发布[查询分片](../../quality_trace_domain/concentration/architecture-concentration.md)。就绪检查只核对路由和配置。
@@ -97,7 +98,9 @@ IQC 查询直接读取[离线蒸镀批次索引](../../quality_trace_domain/hist
 
 - `product` 可选。指定时只查该产品，省略或为 `null` 时，服务端按启用顺序查询所有启用产品，无需先通过入库接口取号。响应中 `meta.product` 为请求型号或 `null`，`meta.products` 列出实际查询范围。命中和覆盖明细各自携带 `product`。同号在多产品命中时保留各自事件，未命中时不推定所属型号。
 - `sections` 为查询项目，省略时自动选择适用项目，显式指定时至少一项。`modules` 为模块数组，省略或 `[]` 时查询项目下全部适用模块。两项与 `factors` 共同限定实际读取范围。`meta.sections`、`meta.modules` 给出有效选择。只查某一模块时可直接传入例如 `{"lot_ids":["L3Z66900T"],"modules":["Q-Time"]}`，自动限定为 ID 超规。只查趋势时指定 Q-Time 等不兼容组合返回 422。
-- 两类 ID 均使用字符串，保留前导零。两类数组不会建立父子关系。手动传入的 Lot 不自动补片。只传 Lot 时，趋势项标记 `not_applicable / sheet_required`。
+- 两类 ID 均使用字符串，保留前导零。API 默认 `expand_lots=false`，允许分别或同时传入两类 ID，显式数组之间不推断父子关系。此时只传 Lot，趋势项标记 `not_applicable / sheet_required`。已有 Skill 调用保持此行为。
+- 报表的 Lot 查询发送 `expand_lots=true`，此时只接受非空 `lot_ids`，同时提供非空 `sheet_ids` 返回 422。按产品查找入库明细中的全部实际片号，无需入库预警，跳过集中性筛选。补出的 Sheet 不计入输入限额。批号与片号分别参加适用因子的查询。
+- `lot_sheets` 按产品返回批号到片号列表的映射。仅列出找到片号的批号。产品值为 `{}` 表示未找到，`null` 表示来源不可用，后者会使 `meta.complete=false`。未补出片号时，片级因子说明为 `lot_sheets_empty` 或 `lot_sheets_unavailable`，仍可核对直接批号事件。未启用补片时整个映射为空。分页版本包含批片关系。
 - 每个请求按类型去重后合计 1 至 1,000 个 ID。Lot 和 Sheet 同号时分别计数。禁止混入入库缺陷筛选等未知字段。
 - `factors` 可进一步限定具体因子。模块名称与因子名称区分大小写。IQC 模块用下划线，因子用连字符。
 
@@ -116,10 +119,10 @@ IQC 查询直接读取[离线蒸镀批次索引](../../quality_trace_domain/hist
 {"sheet_ids":["L3Z66900T19"],"sections":["trend_history"],"modules":["SPC"]}
 ```
 
-以下请求只查 Lot，保留默认范围。趋势项会提示缺少 Sheet。若只关心 ID 超规，可加 `"sections":["id_history"]`。
+以下请求与报表选择 Lot ID 后查询全部模块一致。若只关心 ID 超规，可加 `"sections":["id_history"]`。补片命中时，`matched_inputs` 保留输入 Lot，`matched_sheet_ids` 列出本事件实际命中的片号。一个事件关联同批多片时，该批只计一次。报表与下载 JSON 同时保留原始输入行号。
 
 ```json
-{"lot_ids":["L3Z66A006"]}
+{"lot_ids":["L3Z66A006"],"expand_lots":true}
 ```
 
 ### 日期、分页与统计

@@ -26,7 +26,15 @@ from tests.e2e.test_anomaly_api_sheet_membership_e2e import _live_server
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def _fixture(product, ids, sections, factories, domains, today):
+def _fixture(product, ids, sections, factories, domains, today, *, expand_lots=False):
+    if expand_lots:
+        from src.quality_trace_domain.application.history.service import query_lot_history
+
+        return query_lot_history(
+            product, ids["lot"],
+            lookup_sheets=lambda p, lots: {lots[0]: [lots[0] + "01"]} if p == "Z517" else {},
+            read_history=lambda batch: _fixture(product, batch, sections, factories, domains, today),
+        )
     kind = "sheet" if ids["sheet"] else "lot"
     code = ids[kind][0]
     if code == "ERROR":

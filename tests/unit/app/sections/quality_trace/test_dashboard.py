@@ -19,6 +19,7 @@ def _submit(monkeypatch):
             "meta": {"product": product, "query_id": "T1", "sections": ["trend_history"], "version": "V1",
                      "products": ["Z517", "M678"], "modules": ["SPC"],
                      "complete": False, "failed_sources": ["SPC-CPK"], "elapsed_ms": 1, "pages": 1},
+            "lot_sheets": {"Z517": {}, "M678": {}},
             "matches": [], "coverage": [
                 {"product": "Z517", "section": "trend_history", "status": "partial", "factor": "SPC-CPK",
                  "reason": "membership_unverified", "gaps": [["2026-01-01", "2026-01-07"]]},
@@ -45,7 +46,7 @@ def test_coverage_gaps_and_hidden_error_details(monkeypatch):
     coverage = page.dataframe[-1].value
     assert list(coverage["说明"]) == ["周期成员未能核实", "证据不足，需核实来源"]
     assert list(coverage["覆盖缺口"])[0] == "2026-01-01 至 2026-01-07"
-    assert any("补充" in note.value for note in page.info)
+    assert any("未找到片号" in note.value for note in page.warning)
     assert list(coverage["产品"]) == ["Z517", "Z517"]
     assert all(box.label != "产品型号" for box in page.selectbox)
     page.multiselect(key="quality_trace_modules").select("Q-Time").run()
@@ -108,6 +109,7 @@ def test_upload_maps_selected_columns_and_links_events_to_every_row(monkeypatch)
     monkeypatch.setattr(client, "query", query)
     monkeypatch.setattr(dashboard.ConfigLoader, "get_enabled_products", lambda **_: ["Z517"])
     page = AppTest.from_string(APP).run()
+    page.radio(key="quality_trace_id_type").set_value("Sheet ID").run()
     page.radio(key="quality_trace_mode").set_value("上传文件").run()
     page.selectbox(key="quality_trace_steps").select("趋势关联").run()
     page.multiselect(key="quality_trace_modules").select("SPC").select("AOI_RS").run()
@@ -125,6 +127,25 @@ def test_upload_maps_selected_columns_and_links_events_to_every_row(monkeypatch)
     page.text_input[0].set_value("no-match").run()
     assert page.info[0].value == "当前筛选未找到匹配明细。"
     assert len(calls) == 1
+
+
+def test_switch_type_clears_submission_and_upload_reads_only_selected_id(monkeypatch):
+    page = _submit(monkeypatch)
+    assert [box.label for box in page.text_area] == ["Lot ID"]
+    page.radio(key="quality_trace_id_type").set_value("Sheet ID").run()
+    assert [box.label for box in page.text_area] == ["Sheet ID"]
+    assert not page.get("download_button") and page.button(key="quality_trace_submit").disabled
+    page.radio(key="quality_trace_mode").set_value("上传文件").run()
+    data = b"lot_id,sheet_id\n009,00000000001\n009,00000000002"
+    page.file_uploader[0].set_value(("ids.csv", data, "text/csv")).run()
+    assert "lot_id" not in page.selectbox[-1].options
+    assert page.dataframe[0].value.iloc[0]["Sheet"] == 2
+    page.radio(key="quality_trace_id_type").set_value("Lot ID").run()
+    assert page.button(key="quality_trace_submit").disabled
+    page.file_uploader[0].set_value(("ids.csv", data, "text/csv")).run()
+    assert "sheet_id" not in page.selectbox[-1].options
+    page.button(key="quality_trace_submit").click().run()
+    assert not page.exception and len(page.get("download_button")) == 2
 
 
 @pytest.mark.parametrize("label,expected", [

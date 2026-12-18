@@ -67,7 +67,11 @@ def concentration(payload: dict, products: list[str]) -> dict:
             session.trust_env = False
             data = Analysis.model_validate(_read(session, payload, "concentration"))
         selected = [payload["product"]] if payload["product"] else products
-        if (data.input_count != len(payload["sheet_ids"])
+        lots = payload.get("lot_ids")
+        if (data.input_count != len(lots or payload["sheet_ids"])
+                or bool(lots) != bool(data.lot_summary)
+                or (data.lot_summary and (set(data.lot_summary.sheets_by_product) != set(selected)
+                                          or data.lot_summary.resolved_lots > data.input_count))
                 or {row.product for row in data.coverage} != set(selected)
                 or any(row.product not in selected or row.module != payload["module"]
                        or row.factory != payload["factory"] for row in (*data.series, *data.coverage))):
@@ -106,8 +110,15 @@ def _collect(session: requests.Session, payload: dict) -> dict:
         summary = page["summary"]
         cursor = meta["next_cursor"]
         products, sections, modules = _scope(meta, payload)
+        mappings = page.get("lot_sheets", {})
+        if payload.get("expand_lots"):
+            if set(mappings) != set(products) or any(
+                mapping is not None and not set(mapping) <= set(payload["lot_ids"])
+                for mapping in mappings.values()
+            ):
+                raise QueryError(_INVALID)
         identity = (products, sections, modules, meta["query_id"], meta["version"],
-                    meta["complete"], meta["failed_sources"], summary, page["coverage"])
+                    meta["complete"], meta["failed_sources"], summary, page["coverage"], mappings)
         if first is None:
             first = identity
         if (identity != first
@@ -136,7 +147,7 @@ def _collect(session: requests.Session, payload: dict) -> dict:
     return {
         "meta": {**meta, "returned_count": len(matches), "pages": len(seen) + 1,
                  "elapsed_ms": round(1000 * (monotonic() - started))},
-        "summary": summary, "coverage": page["coverage"], "matches": matches,
+        "summary": summary, "coverage": page["coverage"], "matches": matches, "lot_sheets": mappings,
     }
 
 
@@ -144,6 +155,10 @@ def query(product: str | None, ids: dict[str, list[str]], sections: list[str],
           modules: list[str] | None = None) -> dict:
     """Return an all-pages response, including explicit source coverage gaps."""
     payload = {**ids, "limit": 200}
+    if ids["lot_ids"]:
+        if ids["sheet_ids"]:
+            raise QueryError("每次只能选择一种查询对象。")
+        payload["expand_lots"] = True
     if product is not None:
         payload["product"] = product
     if sections:

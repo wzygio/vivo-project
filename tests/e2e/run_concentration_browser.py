@@ -90,12 +90,17 @@ def main() -> None:
                      for i in range(9) for value in ((3., 10.) if i < 6 else (5., 7.))]
             report = SimpleNamespace(raw_measurements_df=pd.DataFrame(facts))
             publish_inline(store, "spc", product, today, today, report)
-        service = build_concentration(store, visible=lambda *_: True)
+        def lookup(product, lots):
+            if product == products[0] and "Z00000000" in lots:
+                return {"Z00000000": [f"Z{i:010d}" for i in range(9)]}
+            return {}
 
-        def counted(*args):
+        service = build_concentration(store, visible=lambda *_: True, lookup_sheets=lookup)
+
+        def counted(*args, **kwargs):
             with counts.open("a", encoding="ascii") as f:
                 f.write("query\n")
-            return service(*args)
+            return service(*args, **kwargs)
 
         app = create_app(concentration_service=counted, trace_service=SimpleNamespace(read=selected),
                          enabled_products=lambda: products,

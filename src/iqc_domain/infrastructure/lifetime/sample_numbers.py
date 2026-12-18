@@ -47,6 +47,9 @@ def lifetime_sample_numbers(path: Path, identities: pd.DataFrame, *, persist: bo
         occupied = set()
         for product, batch, screen, digest, number in registry.itertuples(index=False, name=None):
             group = (str(product), str(batch), str(screen))
+            # Excel COM returns numeric cells as doubles, including whole sample IDs.
+            if isinstance(number, float) and number.is_integer():
+                number = int(number)
             if not re.fullmatch(r'[0-9a-f]{64}', str(digest)) or not str(number).isdecimal():
                 raise ValueError('LIFETIME_SAMPLE_REGISTRY_INVALID')
             number = int(number)

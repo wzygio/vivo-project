@@ -137,6 +137,54 @@ def test_valid_key_is_the_only_access_check():
         assert c.post(URL, content=b" " * (2 * 1024 * 1024 + 1)).status_code == 413
 
 
+def test_lot_expansion_is_opt_in_and_product_scoped(monkeypatch):
+    from src.quality_trace_domain import composition
+    from src.quality_trace_domain.infrastructure.history import publications
+    from src.inline_domain import composition as inline
+
+    lot = "L3Z66A006"
+    sheets = [lot + "01", lot + "02"]
+    opened = []
+
+    def lookup(product, lots):
+        assert lots == (lot,)
+        return {lot: sheets} if product == "Z517" else {}
+
+    def trend(product, domain, ids, *args):
+        opened.append((product, ids))
+        return {"status": "hit", "matches": [{
+            "matched_inputs": [{"type": "sheet", "id": sheet} for sheet in ids],
+            "factory": "ARRAY", "period": "2026-12-01",
+        }]}
+
+    def direct(product, domain, kind, ids, *args):
+        assert ids["lot"] == {lot}
+        assert ids["sheet"] == (set(sheets) if product == "Z517" else set())
+        return {"status": "hit", "matches": [{
+            "matched_ids": [lot], "entity_type": "lot", "entity_id": lot, "factory": "ARRAY",
+        }]}
+
+    monkeypatch.setattr(composition, "hidden_row", lambda *args: False)
+    monkeypatch.setattr(inline, "query_aoi", trend)
+    monkeypatch.setattr(publications, "_factor", direct)
+    principal = ApiClient("fixture", sha256(b"quality-fixture").hexdigest(), ("Z517",), ("ARRAY",), ("SPC",))
+    app = create_app(
+        service=object(), clients_provider=lambda: (principal,), enabled_products=lambda: ["Z517", "M678"],
+        quality_service=composition.build_history(lookup_sheets=lookup),
+    )
+    body = dict(lot_ids=[lot, lot], expand_lots=True, factors=["AOI_RS-TREND", "Q-Time-ARRAY"])
+    with TestClient(app, headers=HEAD) as c:
+        assert c.post(URL, json=dict(body, sheet_ids=sheets)).status_code == 422
+        assert c.post(URL, json=dict(body, sheet_ids=sheets, lot_ids=[])).status_code == 422
+        data = c.post(URL, json=body).json()
+    assert opened == [("Z517", tuple(sheets))]
+    assert data["lot_sheets"] == {"Z517": {lot: sheets}, "M678": {}}
+    assert data["summary"]["input_count"] == data["summary"]["matched_count"] == 1
+    assert len(data["matches"]) == 3
+    assert [r["matched_sheet_ids"] for r in data["matches"]] == [[], sheets, []]
+    assert all(r["matched_inputs"] == [{"type": "lot", "id": lot}] for r in data["matches"])
+
+
 def test_only_lot_requires_sheet_without_yield():
     principal = ApiClient("spc", sha256(b"quality-fixture").hexdigest(), ("Z517",), ("OLED",), ("SPC",))
     app = create_app(

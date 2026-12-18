@@ -1,6 +1,6 @@
 # 选片集中性查询的架构和数据流
 
-对应[不良追溯需求 Task2 Step3](../../../../docs/dev_docs/dev_spec/api/feat-不良追溯AI.md)。核对日期为 2026-12-14。判定条件见[集中性算法](algorithm-concentration.md)，鉴权、字段和使用入口见[统一追溯 API](../../api/quality_trace/interaction-quality-trace.md#集中性查询)。
+对应[不良追溯需求 Task2 Step3](../../../../docs/dev_docs/dev_spec/api/feat-不良追溯AI.md)。核对日期为 2026-12-18。判定条件见[集中性算法](algorithm-concentration.md)，鉴权、字段和使用入口见[统一追溯 API](../../api/quality_trace/interaction-quality-trace.md#集中性查询)。
 
 ## 解决的问题
 
@@ -14,10 +14,11 @@ flowchart LR
     B["Q-Time 刷新后的站间展示明细"] --> C
     D["入库追溯 GET 可选取号"] --> E["Skill 按产品合并选片"]
     E --> F["集中性 POST"]
-    G["页面单选模块和厂别、粘贴片号"] --> F
+    G["页面单选模块、厂别和 ID 类型，粘贴或上传文件"] --> F
     F --> H["验证凭证、产品与公开范围"]
     C --> I["按 ID 跳过无关行组，过滤匹配记录"]
-    H --> I
+    H --> N["Lot 模式按产品查找入库片号，Sheet 模式直接使用片号"]
+    N --> I
     I --> J["按站点和参数分组，计算指标和对照"]
     J --> K["公开分组、判定和覆盖"]
     K --> L["Streamlit 按选择绘制一张图"]
@@ -33,6 +34,8 @@ flowchart LR
 6. 与 [API 主机](../../../../api/anomaly/main.py)共用鉴权、限流、并发、超时和就绪检查。全部查询来源不可用返回 503，部分失败保留其余来源。首轮巡检前不会由 HTTP 补算。日期落后、RS 缺分母或 Q-Time 规格不足的范围标为部分覆盖。分组自身的样本量和可比性另看判定字段。
 
 ## 入库来源和原始 ID
+
+报表与历史查询共用[批量输入和文件上传控件](../../../../app/sections/quality_trace_domain/id_entry.py)。集中性接口接受 9 位入库 Lot 或 11 位 Sheet。提交 Lot 时，同一产品只读取一次[良率批片关系](../history/overview-quality-trace.md#报表按批号查片)，不按缺陷或预警筛片。每个产品将查到的全部片号合并去重后交给原集中性算法，批号数量不参与过货占比。查不到片号的批次提示缺口，不推算片号或执行空选片分析。关联片数和实际过货匹配片数分开显示。
 
 [集中性 Skill](../../../../skills/trace-concentration/SKILL.md#查询与复绘) 通过[入库接口](../../api/yield_trace/interaction-yield-trace-api.md)取得授权范围内的预警。`--defect-desc` 精确匹配 Code 级缺陷名称，可叠加缺陷分组。筛选条件随入库分页传递。后续集中性请求仍只接收产品、选片、模块和厂别。
 

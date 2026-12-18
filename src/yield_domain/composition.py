@@ -9,6 +9,22 @@ def create_yield_data_port(db_manager=None, data_dir: Path = Path("data")) -> Yi
     return YieldReportDataAdapter(db_manager, data_dir)
 
 
+def lookup_lot_sheets(product: str, lots: tuple[str, ...]) -> dict[str, list[str]]:
+    """Use the active Yield data policy and the same Panel facts as the Sheet report."""
+    from src.shared_kernel.config import ConfigLoader
+    from src.yield_domain.application.dtos import YieldDataPolicy
+    from src.yield_domain.infrastructure.repositories.yield_repository import (
+        build_yield_snapshot_path,
+        read_lot_sheets,
+    )
+
+    policy = YieldDataPolicy.from_app_config(ConfigLoader.load_config(product))
+    path = build_yield_snapshot_path(ConfigLoader.get_project_root() / "data", product, policy)
+    if policy.lot_ids is not None:
+        lots = tuple(lot for lot in lots if lot in policy.lot_ids)
+    return read_lot_sheets(path, product, lots) if lots else {}
+
+
 def build_period_trend_service(db_manager=None):
     from src.shared_kernel.config import ConfigLoader
     from src.yield_domain.application.period_trend import PeriodTrendService

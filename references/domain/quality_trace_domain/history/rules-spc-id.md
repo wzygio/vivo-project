@@ -2,7 +2,7 @@
 
 [ID 超规历史](rules-id-history.md) · [SPC 单片发布规则](../../inline_domain/spc/rules-spc-point-decoration.md)
 
-只查特定 Sheet 本身的越界记录。提交 `sheet_ids`，设置 `sections=["id_history"]`、`modules=["SPC"]`。只有 Lot 时本项不适用。
+只查特定 Sheet 本身的越界记录。提交 `sheet_ids`，设置 `sections=["id_history"]`、`modules=["SPC"]`。也可提交 `lot_ids` 并启用[按批号查片](overview-quality-trace.md#报表按批号查片)。只有 Lot 且未取得 Sheet 时本项不适用。
 
 | 因子 | 复核条件 | 报告应如何描述 |
 | --- | --- | --- |

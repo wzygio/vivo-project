@@ -8,7 +8,8 @@ from plotly.subplots import make_subplots
 import streamlit as st
 
 from app.components.product_labels import get_product_label_formatter
-from app.sections.quality_trace_domain.history import client
+from app.sections.quality_trace_domain import id_entry
+from app.sections.quality_trace_domain.history import client, inputs
 from src.shared_kernel.config import ConfigLoader
 
 _STATE = "concentration_result"
@@ -55,15 +56,31 @@ def _title(item: dict) -> str:
 
 
 def _results(data: dict, module: str) -> None:
+    summary = data.get("lot_summary")
+    if summary:
+        counts = summary["sheets_by_product"]
+        total = sum(count or 0 for count in counts.values())
+        resolved = summary["resolved_lots"]
+        st.caption(f"已为 {resolved} / {data['input_count']} 个 Lot 关联 {total} 个 Sheet，按产品分别统计。")
+        missing = [p for p, n in counts.items() if n is None]
+        if missing:
+            st.warning("以下产品暂时无法读取批片关系。" + "、".join(missing))
+        if resolved < data["input_count"]:
+            st.warning(f"有 {data['input_count'] - resolved} 个批号未找到入库片号，未参与分析。"
+                       "请核对批号或切换到 Sheet ID 查询。")
+        if not total:
+            return
     if not data["complete"]:
-        st.warning("部分来源缺失、指标无法计算或数据未更新至今日，请核对覆盖范围。")
+        st.warning("选片、过货数据或指标可能不完整，请核对覆盖范围。")
     if module == "Q-Time":
         st.info("批次线索 · 按片号前 9 位关联同批所有子批，按完整 Lot 计数，无法确认单片等待时间。")
     if module == "SPC" and not any(c["chamber_count"] for c in data["coverage"]):
         st.caption("当前选片没有可核验的过货腔室。")
     with st.expander("查询覆盖范围", expanded=not data["complete"]):
         st.dataframe([{"产品": c["product"], "状态": STATUS[c["status"]], "起始日": c["start"],
-                       "截止日": c["end"], "关联输入片数": c["matched_sheets"]}
+                       "截止日": c["end"],
+                       **({"入库关联片数": counts[c["product"]]} if summary else {}),
+                       "过货匹配片数": c["matched_sheets"]}
                       for c in data["coverage"]], hide_index=True, width="stretch")
     series = data["series"]
     if not series:
@@ -97,6 +114,34 @@ def _results(data: dict, module: str) -> None:
                        "concentration.json", "application/json", on_click="ignore")
 
 
+def _clear() -> None:
+    st.session_state.pop(_STATE, None)
+    st.session_state.pop("concentration_chart", None)
+    st.session_state.pop("concentration_batch", None)
+
+
+def _payloads(preview: inputs.Preview, products: list[str], module: str, factory: str) -> list[dict]:
+    """Combine unscoped and product-specific rows before calculating each comparison."""
+    for (_, kind, code), lines in preview.lines.items():
+        length = 9 if kind == "lot" else 11
+        if not re.fullmatch(rf"[A-Za-z0-9_-]{{{length}}}", code):
+            raise inputs.InputError(f"第 {lines[0]} 行的 {kind.title()} ID 无效，请填写 {length} 位编号。")
+    groups = preview.groups
+    scopes = products if None in groups and len(groups) > 1 else groups
+    payloads = []
+    for product in scopes:
+        payload = dict(product=product, module=module, factory=factory)
+        for field in ("lot_ids", "sheet_ids"):
+            common = groups.get(None, {}).get(field, []) if product else []
+            ids = list(dict.fromkeys(common + groups.get(product, {}).get(field, [])))
+            if len(ids) > inputs.MAX_IDS:
+                raise inputs.InputError("同一产品合并后超过 1,000 个 ID，请缩小查询范围。")
+            if ids:
+                payload[field] = ids
+        payloads.append(payload)
+    return payloads
+
+
 @st.fragment
 def render_report() -> None:
     try:
@@ -113,31 +158,46 @@ def render_report() -> None:
                              format_func=lambda p: format_product(p) if p else "全部启用产品")
     module = middle.selectbox("监控模块", ["SPC", "AOI_TT", "AOI_RS", "Q-Time"], key="concentration_module")
     factory = right.selectbox("厂别", ["ARRAY", "OLED", "TP"], key="concentration_factory")
-    raw = st.text_area("Sheet ID", placeholder="粘贴 11 位片号，用换行、逗号或空格分隔",
-                       key="concentration_ids", max_chars=20000)
-    ids = list(dict.fromkeys(s for s in re.split(r"[\s,，]+", raw) if s))
-    ready = 0 < len(ids) <= 1000 and all(re.fullmatch(r"[a-zA-Z0-9_-]{11}", s) for s in ids)
-    if ids and not ready:
-        st.warning("请核对 11 位片号，每次最多可比较 1,000 个不同的片号。")
-    payload = dict(product=product, module=module, factory=factory, sheet_ids=ids)
-    signature = (products, client.access_revision(), payload)
+    try:
+        preview = id_entry.preview(
+            products, prefix="concentration", clear=_clear, product=product, default_type=1,
+            lot_help="输入 9 位入库批号。查询时按产品关联全部已入库的 Sheet，合并去重后分析集中性。",
+        )
+        ready = id_entry.validate(preview, "concentration")
+        payloads = _payloads(preview, products, module, factory) if ready else []
+    except inputs.InputError as exc:
+        st.warning(str(exc))
+        payloads = []
+    signature = (products, client.access_revision(), payloads)
     state = st.session_state.get(_STATE)
     if state and (signature != state[0] or monotonic() - state[1] >= 300):
-        st.session_state.pop(_STATE)
+        _clear()
         state = None
-    if st.button("查询", type="primary", key="concentration_submit", disabled=not ready):
-        st.session_state.pop(_STATE, None)
-        st.session_state.pop("concentration_chart", None)
-        try:
-            with st.spinner(f"正在分析 {len(ids)} 个片号…"):
-                data = client.concentration(payload, products)
-        except client.QueryError as exc:
-            st.error(str(exc))
-            return
-        state = st.session_state[_STATE] = (signature, monotonic(), data)
+    if st.button("查询", type="primary", key="concentration_submit", disabled=not payloads):
+        _clear()
+        batches, errors = {}, {}
+        with st.spinner("正在分析集中性…"):
+            for payload in payloads:
+                scope = payload["product"] or "全部启用产品"
+                try:
+                    batches[scope] = client.concentration(payload, products)
+                except client.QueryError as exc:
+                    errors[scope] = str(exc)
+        state = st.session_state[_STATE] = (signature, monotonic(), batches, errors)
     if state is not None:
+        batches, errors = state[2:]
+        for scope, message in errors.items():
+            st.error(f"{scope} · {message}" if len(payloads) > 1 else message)
+        if not batches:
+            return
+        scope = next(iter(batches))
+        if len(batches) > 1:
+            scope = st.selectbox("查看产品结果", list(batches), key="concentration_batch",
+                                 on_change=st.session_state.pop, args=("concentration_chart", None))
+        elif len(payloads) > 1:
+            st.subheader(f"{scope} · 集中性分析")
         try:
-            _results(state[2], module)
+            _results(batches[scope], module)
         except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             st.session_state.pop(_STATE, None)
             st.error("分组结果暂时无法展示，请重新查询。")
